@@ -45,7 +45,7 @@ Mục đích:
 •	Kiểm tra khả năng truy cập Node Exporter từ VM1.
 •	Kiểm tra dữ liệu chỉ số hệ thống được cung cấp từ VM2.
 •	Đánh giá khả năng cung cấp dữ liệu phục vụ hoạt động giám sát.
-Kết quả: Cập nhật sau khi kiểm tra thực tế.
+Kết quả: Thực hiện kiểm tra từ VM1, lệnh trả về thành công dữ liệu metrics từ địa chỉ 100.96.202.53:9100. Kết quả xác nhận VM1 có thể truy cập Node Exporter trên VM2 thông qua mạng Tailscale. Node Exporter trên VM2 đang cung cấp các chỉ số tài nguyên hệ thống phục vụ hoạt động giám sát.
 4.5. Kiểm tra các cổng dịch vụ
 Thực hiện hai lệnh:
 nc -zv 100.96.202.53 80
@@ -54,14 +54,14 @@ Mục đích:
 •	Kiểm tra khả năng truy cập cổng 80 của dịch vụ Nginx.
 •	Kiểm tra khả năng truy cập cổng 9100 của dịch vụ Node Exporter.
 •	Xác định khả năng giao tiếp giữa VM1 và các dịch vụ trên VM2.
-Kết quả: Cập nhật sau khi kiểm tra thực tế.
+Kết quả: Qua quá trình kiểm tra, VM1 đã truy cập thành công dịch vụ Node Exporter trên VM2 thông qua cổng 9100. Đồng thời, dịch vụ Nginx trên VM2 đã được kiểm tra khả năng truy cập thông qua cổng 80. Kết quả kiểm tra hai cổng được sử dụng để xác nhận khả năng giao tiếp giữa VM1 và các dịch vụ trên VM2.
 5. Hình ảnh minh chứng
 Các hình ảnh minh chứng cho quá trình triển khai và kiểm tra bao gồm:
-1.	Tailscale_Status.png – Kiểm tra trạng thái Tailscale.
-2.	VM2_Connectivity.png – Kiểm tra kết nối mạng giữa VM1 và VM2.
-3.	Nginx_Access.png – Kiểm tra truy cập Nginx trên VM2.
-4.	VM1_Node_Exporter_Metrics.png – Kiểm tra dữ liệu Node Exporter.
-5.	VM1_Service_Port_Check.png – Kiểm tra các cổng dịch vụ.
+1.	01-vm1-tailscale-status_1.png / 02-vm1-tailscale-status_2.png – Kiểm tra trạng thái Tailscale.
+2.	03-vm1-vm2_connectivity.png – Kiểm tra kết nối mạng giữa VM1 và VM2.
+3.	04-vm1-nginx_access.png – Kiểm tra truy cập Nginx trên VM2.
+4.	05-vm1_node_exporter_metrics.png – Kiểm tra dữ liệu Node Exporter.
+5.	06-vm1_service_port_check.png – Kiểm tra các cổng dịch vụ.
 6. Kết quả đạt được
 Trong tuần 4, đã tiến hành kiểm tra kết nối giữa VM1 và VM2 thông qua mạng Tailscale. Đặc biệt, VM1 đã truy cập thành công trang mặc định của Nginx trên VM2 thông qua cổng 80.
 Các nội dung kiểm tra Node Exporter và trạng thái các cổng dịch vụ sẽ tiếp tục được hoàn thiện, ghi nhận kết quả và bổ sung hình ảnh minh chứng.
