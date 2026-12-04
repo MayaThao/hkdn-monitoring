@@ -129,18 +129,18 @@ Tổng hợp và kết thúc đợt kiểm thử
 | Alert Rule             | Điều kiện được cấu hình để phát sinh cảnh báo                              |
 | Alertmanager           | Thành phần tiếp nhận và xử lý thông báo cảnh báo                           |
 | Dashboard              | Giao diện trực quan hóa dữ liệu giám sát, ví dụ trên Grafana               |
-| Cloud Monitoring       | Nhóm dịch vụ hoặc chức năng giám sát tài nguyên trên nền tảng Cloud        |
+| Cloud Simulation       | Nhóm dịch vụ hoặc chức năng giám sát tài nguyên trên nền tảng Cloud        |
 
 ### 7.1. Vai trò tổng quát của các thành phần trong đề tài
 
-| Thành phần        | Vai trò                                                                           |
-| ----------------- | --------------------------------------------------------------------------------- |
-| Prometheus        | Thu thập, lưu trữ và hỗ trợ truy vấn metric                                       |
-| Node Exporter     | Cung cấp metric liên quan đến máy chủ                                             |
-| Grafana           | Hiển thị dữ liệu giám sát dưới dạng dashboard                                     |
-| Alertmanager      | Tiếp nhận và xử lý thông báo cảnh báo                                             |
-| Blackbox Exporter | Hỗ trợ kiểm tra khả năng truy cập endpoint hoặc dịch vụ theo cấu hình             |
-| Cloud Monitoring  | Phục vụ giám sát tài nguyên trên môi trường Cloud theo phạm vi triển khai thực tế |
+| Thành phần        | Vai trò                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| Prometheus        | Thu thập, lưu trữ và hỗ trợ truy vấn metric                                                    |
+| Node Exporter     | Cung cấp metric liên quan đến máy chủ                                                          |
+| Grafana           | Hiển thị dữ liệu giám sát dưới dạng dashboard                                                  |
+| Alertmanager      | Tiếp nhận và xử lý thông báo cảnh báo                                                          |
+| Blackbox Exporter | Hỗ trợ kiểm tra khả năng truy cập endpoint hoặc dịch vụ theo cấu hình                          |
+| Cloud Simulation  | Mô phỏng việc thêm/bớt target giám sát trên VM; không kết nối hay giám sát nền tảng Cloud thật |
 
 ## 8. Các nội dung cần có trong khung Test Plan
 
