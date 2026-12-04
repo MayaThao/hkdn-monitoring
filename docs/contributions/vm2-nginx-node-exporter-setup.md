@@ -86,8 +86,6 @@ Kết quả cần kiểm tra:
 
 Địa chỉ IP Host-only `192.168.56.20` được sử dụng cho kết nối trong phạm vi máy tính đang chạy VM2.
 
-Do VM1 và VM2 được triển khai trên hai máy tính vật lý khác nhau nên hai máy không thể kết nối với nhau thông qua mạng Host-only.
-
 Để VM1 truy cập các dịch vụ trên VM2, hệ thống sử dụng Tailscale với địa chỉ IP `100.96.202.53`.
 
 ### 4.2. Cập nhật danh sách gói phần mềm
@@ -382,7 +380,7 @@ Trên Terminal của VM1, thực hiện lệnh:
 ping -c 4 100.96.202.53
 ```
 
-Lệnh này gửi 4 gói tin ICMP đến địa chỉ IP Host-only của VM2.
+Lệnh này gửi 4 gói tin ICMP đến địa chỉ Tailscale của VM2 để kiểm tra khả năng kết nối mạng giữa VM1 và VM2.
 
 Nếu nhận được phản hồi từ VM2, kết nối mạng giữa hai máy ảo đang hoạt động.
 
@@ -416,8 +414,6 @@ Lệnh này gửi yêu cầu đến endpoint Metrics của Node Exporter trên V
 
 Nếu nhận được các dòng dữ liệu Metrics, VM1 đã có thể truy cập Node Exporter trên VM2.
 
-**Lưu ý:** Các bước 7.2, 7.3 và 7.4 là nội dung kiểm tra cần có minh chứng kết quả thực tế từ VM1 trước khi xác nhận hoàn thành.
-
 ## 8. Kết quả thực hiện
 
 Sau quá trình triển khai trên VM2, ghi nhận các kết quả sau:
@@ -433,8 +429,6 @@ Sau quá trình triển khai trên VM2, ghi nhận các kết quả sau:
 - Dịch vụ Node Exporter hoạt động với trạng thái `active (running)`.
 - Đã xác nhận Node Exporter lắng nghe trên cổng TCP 9100.
 - Đã kiểm tra endpoint `/metrics` và nhận được dữ liệu Metrics của hệ thống.
-
-Phần kiểm tra truy cập từ VM1 cần được đối chiếu với kết quả thực tế và bổ sung hình ảnh minh chứng tương ứng.
 
 ## 9. Danh mục hình ảnh minh chứng
 
@@ -452,8 +446,7 @@ infra/evidence/28-11-2026/vm2-nginx-node-exporter-setup/
 | 04 | 04-vm2-node-exporter-service-status.png| Kiểm tra trạng thái hoạt động và cấu hình tự khởi động Node Exporter |
 | 05 | 05-vm2-node-exporter-port-9100.png| Kiểm tra cổng TCP 9100 của Node Exporter |
 | 06 | 06-vm2-node-exporter-metrics.png | Kiểm tra dữ liệu Metrics |
-
-Các ảnh trên là tên file đề xuất. Cần kiểm tra nội dung thực tế của từng ảnh trước khi đưa vào repository. Nếu chưa có ảnh kiểm tra kết nối từ VM1, cần chụp bổ sung.
+| 07 | 07-vm1-access-vm2.png | VM1 truy cập Node Exporter trên VM2 qua Tailscale |
 
 ## 10. Kết luận
 
