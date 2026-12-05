@@ -439,18 +439,17 @@ sudo nano /etc/prometheus/prometheus.yml
 Bổ sung các job thu thập dữ liệu từ VM3:
 
 ```yaml
-  - job_name: 'vm3-node'
-    static_configs:
-      - targets: ['100.75.248.109:9100']
-        labels:
-          instance: 'vm-db'
+  - - job_name: 'node'
+  static_configs:
+    - targets: ['100.75.248.109:9100']
+      labels:
+        host: 'vm-db'
 
-  - job_name: 'vm3-mysql'
-    static_configs:
-      - targets: ['100.75.248.109:9104']
-        labels:
-          instance: 'vm-db'
-```
+- job_name: 'mysql'
+  static_configs:
+    - targets: ['100.75.248.109:9104']
+      labels:
+        host: 'vm-db'
 
 Kiểm tra cấu hình Prometheus:
 
