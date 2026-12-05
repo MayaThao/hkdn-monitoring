@@ -141,8 +141,8 @@ Các tài nguyên được chuẩn bị để đưa vào repository:
 |---|---|
 | Dashboard JSON | `monitoring/grafana/dashboards/linux-server-monitoring.json` |
 | Data Source provisioning | `monitoring/grafana/provisioning/datasources/prometheus.yml` |
-| Ảnh minh chứng | `monitoring/evidence/12-05-2026/` |
-| Báo cáo công việc | `docs/contributions/n3-3c-scrum-58-grafana.md` |
+| Ảnh minh chứng | `monitoring/evidence/2026-12-05/` |
+| Báo cáo công việc | `docs/contributions/n3-3b-scrum-58-grafana.md` |
 
 File dashboard JSON đã được sao chép vào repository và kiểm tra cú pháp bằng PowerShell `ConvertFrom-Json`, không phát hiện lỗi.
 
