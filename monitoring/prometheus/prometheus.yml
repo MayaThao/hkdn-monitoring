@@ -1,0 +1,53 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['localhost:9093']
+
+rule_files:
+  - "/etc/prometheus/alert_rules.yml"
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          role: monitoring
+          host: vm-monitoring
+          environment: Server
+
+  - job_name: 'alertmanager'
+    static_configs:
+      - targets: ['localhost:9093']
+        labels:
+          role: monitoring
+          host: vm-monitoring
+          environment: Server
+
+  - job_name: 'node'
+    static_configs:
+      - targets: ['localhost:9100']
+        labels:
+          host: vm-monitoring
+          environment: Server
+
+      - targets: ['100.96.202.53:9100']
+        labels:
+          host: vm-web
+          environment: Server
+
+      - targets: ['100.75.248.109:9100']
+        labels:
+          host: vm-db
+          environment: Server
+
+  - job_name: 'mysql'
+    static_configs:
+      - targets: ['100.75.248.109:9104']
+        labels:
+          host: vm-db
+          environment: Data Center Simulation

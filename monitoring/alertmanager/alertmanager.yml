@@ -1,0 +1,30 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: telegram-group
+  group_by: ['alertname', 'host', 'severity']
+  group_wait: 30s
+  group_interval: 1m
+  repeat_interval: 4h
+
+  routes:
+    - matchers:
+        - alertname="Watchdog"
+      receiver: null-receiver
+
+receivers:
+  - name: null-receiver
+
+  - name: telegram-group
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/telegram_bot_token
+        chat_id: -5441789523
+        send_resolved: true
+
+inhibit_rules:
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ['scenario', 'host']
