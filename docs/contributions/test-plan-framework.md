@@ -119,17 +119,17 @@ Tổng hợp và kết thúc đợt kiểm thử
 
 Để xây dựng khung Test Plan phù hợp với đề tài, cần hiểu sơ bộ vai trò của những thành phần chính trong hệ thống giám sát.
 
-| Thuật ngữ / Thành phần | Ý nghĩa khái quát                                                          |
-| ---------------------- | -------------------------------------------------------------------------- |
-| Metric                 | Số liệu đo lường theo thời gian, ví dụ CPU, RAM, Disk, Network hoặc Uptime |
-| Exporter               | Thành phần cung cấp metric để Prometheus thu thập                          |
-| Scrape                 | Quá trình Prometheus định kỳ lấy dữ liệu từ một target                     |
-| Target                 | Đối tượng hoặc endpoint được Prometheus cấu hình để thu thập dữ liệu       |
-| PromQL                 | Ngôn ngữ truy vấn dữ liệu của Prometheus                                   |
-| Alert Rule             | Điều kiện được cấu hình để phát sinh cảnh báo                              |
-| Alertmanager           | Thành phần tiếp nhận và xử lý thông báo cảnh báo                           |
-| Dashboard              | Giao diện trực quan hóa dữ liệu giám sát, ví dụ trên Grafana               |
-| Cloud Simulation       | Nhóm dịch vụ hoặc chức năng giám sát tài nguyên trên nền tảng Cloud        |
+| Thuật ngữ / Thành phần | Ý nghĩa khái quát                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------|
+| Metric                 | Số liệu đo lường theo thời gian, ví dụ CPU, RAM, Disk, Network hoặc Uptime        |
+| Exporter               | Thành phần cung cấp metric để Prometheus thu thập                                 |
+| Scrape                 | Quá trình Prometheus định kỳ lấy dữ liệu từ một target                            |
+| Target                 | Đối tượng hoặc endpoint được Prometheus cấu hình để thu thập dữ liệu              |
+| PromQL                 | Ngôn ngữ truy vấn dữ liệu của Prometheus                                          |
+| Alert Rule             | Điều kiện được cấu hình để phát sinh cảnh báo                                     |
+| Alertmanager           | Thành phần tiếp nhận và xử lý thông báo cảnh báo                                  |
+| Dashboard              | Giao diện trực quan hóa dữ liệu giám sát, ví dụ trên Grafana                      |
+| Cloud Simulation       | Mô phỏng việc thêm/bớt target giám sát trên VM; không giám sát nền tảng Cloud thật|
 
 ### 7.1. Vai trò tổng quát của các thành phần trong đề tài
 
