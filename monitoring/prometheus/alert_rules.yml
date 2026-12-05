@@ -1,0 +1,243 @@
+groups:
+  - name: as09-scrape-target-alerts
+    rules:
+      - alert: ScrapeTargetFailure
+        expr: |
+          up{job=~"node|mysql|prometheus|alertmanager"} == 0
+        for: 2m
+        labels:
+          severity: warning
+          scenario: AS-09
+        annotations:
+          summary: "Prometheus scrape failure on {{ $labels.host }}"
+          description: "Prometheus cannot scrape target {{ $labels.instance }} (job: {{ $labels.job }}) for more than 2 minutes."
+  - name: alertmanager-notification-alerts
+    rules:
+      - alert: AlertmanagerTelegramNotificationFailure
+        expr: |
+          sum(
+            increase(
+              alertmanager_notifications_failed_total{integration="telegram"}[5m]
+            )
+          ) > 0
+        labels:
+          severity: warning
+          scenario: AS-10
+          host: vm-monitoring
+          environment: Server
+        annotations:
+          summary: "Alertmanager Telegram notification failure"
+          description: "Alertmanager recorded Telegram notification failures within the last 5 minutes."
+
+  - name: watchdog-alerts
+    rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+          host: vm-monitoring
+          environment: Server
+        annotations:
+          summary: "Prometheus watchdog"
+          description: "Prometheus is running and evaluating alert rules."
+# ==========================================
+  # AS-01: CPU Usage High
+  # Warning >80%, Critical >95%
+  # ==========================================
+  - name: as01-cpu-alerts
+    rules:
+      - alert: CPUUsageHighWarning
+        expr: |
+          (
+            100 * (
+              1 - avg by (instance, job, host, environment) (
+                rate(node_cpu_seconds_total{job="node", mode="idle"}[1m])
+              )
+            )
+          ) > 80
+        for: 5m
+        labels:
+          severity: warning
+          scenario: AS-01
+        annotations:
+          summary: "CPU usage high on {{ $labels.host }}"
+          description: "CPU usage on {{ $labels.host }} is {{ $value }}%, above 80%."
+
+      - alert: CPUUsageHighCritical
+        expr: |
+          (
+            100 * (
+              1 - avg by (instance, job, host, environment) (
+                rate(node_cpu_seconds_total{job="node", mode="idle"}[1m])
+              )
+            )
+          ) > 95
+        for: 5m
+        labels:
+          severity: critical
+          scenario: AS-01
+        annotations:
+          summary: "Critical CPU usage on {{ $labels.host }}"
+          description: "CPU usage on {{ $labels.host }} is {{ $value }}%, above 95%."
+
+  # ==========================================
+  # AS-02: RAM Usage High
+  # Warning >85%, Critical >95%
+  # ==========================================
+  - name: as02-ram-alerts
+    rules:
+      - alert: RAMUsageHighWarning
+        expr: |
+          (
+            100 * (
+              1 -
+              node_memory_MemAvailable_bytes{job="node"}
+              /
+              node_memory_MemTotal_bytes{job="node"}
+            )
+          ) > 85
+        for: 5m
+        labels:
+          severity: warning
+          scenario: AS-02
+        annotations:
+          summary: "RAM usage high on {{ $labels.host }}"
+          description: "RAM usage on {{ $labels.host }} is {{ $value }}%, above 85%."
+
+      - alert: RAMUsageHighCritical
+        expr: |
+          (
+            100 * (
+              1 -
+              node_memory_MemAvailable_bytes{job="node"}
+              /
+              node_memory_MemTotal_bytes{job="node"}
+            )
+          ) > 95
+        for: 5m
+        labels:
+          severity: critical
+          scenario: AS-02
+        annotations:
+          summary: "Critical RAM usage on {{ $labels.host }}"
+          description: "RAM usage on {{ $labels.host }} is {{ $value }}%, above 95%."
+
+  # ==========================================
+  # AS-03: Disk Usage High (root filesystem)
+  # Warning >85%, Critical >95%
+  # ==========================================
+  - name: as03-disk-alerts
+    rules:
+      - alert: DiskUsageHighWarning
+        expr: |
+          (
+            100 * (
+              1 -
+              (
+                node_filesystem_avail_bytes{
+                  job="node",
+                  mountpoint="/",
+                  fstype!="rootfs"
+                }
+                /
+                node_filesystem_size_bytes{
+                  job="node",
+                  mountpoint="/",
+                  fstype!="rootfs"
+                }
+              )
+            )
+          ) > 85
+        for: 2m
+        labels:
+          severity: warning
+          scenario: AS-03
+        annotations:
+          summary: "Disk usage high on {{ $labels.host }}"
+          description: "Root filesystem usage on {{ $labels.host }} is {{ $value }}%, above 85%."
+
+      - alert: DiskUsageHighCritical
+        expr: |
+          (
+            100 * (
+              1 -
+              (
+                node_filesystem_avail_bytes{
+                  job="node",
+                  mountpoint="/",
+                  fstype!="rootfs"
+                }
+                /
+                node_filesystem_size_bytes{
+                  job="node",
+                  mountpoint="/",
+                  fstype!="rootfs"
+                }
+              )
+            )
+          ) > 95
+        for: 2m
+        labels:
+          severity: critical
+          scenario: AS-03
+        annotations:
+          summary: "Critical disk usage on {{ $labels.host }}"
+          description: "Root filesystem usage on {{ $labels.host }} is {{ $value }}%, above 95%."
+
+  # ==========================================
+  # AS-07: Database Unreachable (MySQL)
+  # mysql_up = 0 means exporter cannot connect to MySQL
+  # ==========================================
+  - name: as07-database-alerts
+    rules:
+      # Temporary rule for Week 5.
+      # Week 6: Replace mysql_up check with Blackbox TCP probe.
+      - alert: MySQLUnavailable
+        expr: mysql_up{job="mysql", host="vm-db"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          scenario: AS-07
+        annotations:
+          summary: "MySQL unavailable on {{ $labels.host }}"
+          description: "MySQL Exporter cannot connect to the MySQL database on {{ $labels.host }}."
+
+  # ==========================================
+  # AS-08: MySQL Connections High
+  # Warning >80%, Critical >90%
+  # ==========================================
+  - name: as08-database-connections-alerts
+    rules:
+      - alert: MySQLConnectionsHighWarning
+        expr: |
+          (
+            100 *
+            mysql_global_status_threads_connected{job="mysql", host="vm-db"}
+            /
+            on(instance, job)
+            mysql_global_variables_max_connections{job="mysql", host="vm-db"}
+          ) > 80
+        for: 5m
+        labels:
+          severity: warning
+          scenario: AS-08
+        annotations:
+          summary: "MySQL connections high on {{ $labels.host }}"
+          description: "MySQL connection usage is {{ $value }}%, above 80%."
+
+      - alert: MySQLConnectionsHighCritical
+        expr: |
+          (
+            100 *
+            mysql_global_status_threads_connected{job="mysql", host="vm-db"}
+            /
+            on(instance, job)
+            mysql_global_variables_max_connections{job="mysql", host="vm-db"}
+          ) > 90
+        for: 5m
+        labels:
+          severity: critical
+          scenario: AS-08
+        annotations:
+          summary: "Critical MySQL connections on {{ $labels.host }}"
+          description: "MySQL connection usage is {{ $value }}%, above 90%."
