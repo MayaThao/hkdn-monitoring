@@ -24,7 +24,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "cg4w0aj168we8b"
+        "uid": "prometheus"
       },
       "description": "Real-time CPU utilization monitoring",
       "fieldConfig": {
@@ -88,7 +88,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node\", host=\"$server\", mode=\"idle\"}[5m])))",
@@ -104,7 +104,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "cg4w0aj168we8b"
+        "uid": "prometheus"
       },
       "description": "Real-time memory utilization monitoring",
       "fieldConfig": {
@@ -167,7 +167,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "expr": "100 * (1 - (node_memory_MemAvailable_bytes{job=\"node\", host=\"$server\"} / node_memory_MemTotal_bytes{job=\"node\", host=\"$server\"}))",
@@ -183,7 +183,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "cg4w0aj168we8b"
+        "uid": "prometheus"
       },
       "description": "Real-time disk storage utilization monitoring",
       "fieldConfig": {
@@ -246,7 +246,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "expr": "100 * (1 - (node_filesystem_avail_bytes{job=\"node\", host=\"$server\", mountpoint=\"/\", fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{job=\"node\", host=\"$server\", mountpoint=\"/\", fstype!~\"tmpfs|overlay\"}))",
@@ -261,7 +261,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "cg4w0aj168we8b"
+        "uid": "prometheus"
       },
       "description": "Real-time network traffic monitoring",
       "fieldConfig": {
@@ -324,7 +324,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "expr": "sum(rate(node_network_receive_bytes_total{job=\"node\", host=\"$server\", device!=\"lo\"}[5m]))\r\n+\r\nsum(rate(node_network_transmit_bytes_total{job=\"node\", host=\"$server\", device!=\"lo\"}[5m]))",
@@ -339,7 +339,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "cg4w0aj168we8b"
+        "uid": "prometheus"
       },
       "description": "CPU utilization over time",
       "fieldConfig": {
@@ -431,7 +431,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{job=\"node\", host=\"$server\", mode=\"idle\"}[5m])))",
@@ -446,7 +446,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "cg4w0aj168we8b"
+        "uid": "prometheus"
       },
       "description": "Memory utilization over time",
       "fieldConfig": {
@@ -534,7 +534,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "expr": "100 * (1 - (node_memory_MemAvailable_bytes{job=\"node\", host=\"$server\"} / node_memory_MemTotal_bytes{job=\"node\", host=\"$server\"}))",
@@ -549,7 +549,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "cg4w0aj168we8b"
+        "uid": "prometheus"
       },
       "description": "Network traffic sent and received over time",
       "fieldConfig": {
@@ -674,7 +674,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "expr": "sum by (device) (\r\n  rate(node_network_receive_bytes_total{\r\n    job=\"node\",\r\n    host=\"$server\",\r\n    device!=\"lo\"\r\n  }[5m])\r\n)",
@@ -686,7 +686,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "expr": "sum by (device) (\r\n  rate(node_network_transmit_bytes_total{\r\n    job=\"node\",\r\n    host=\"$server\",\r\n    device!=\"lo\"\r\n  }[5m])\r\n)",
@@ -702,7 +702,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "cg4w0aj168we8b"
+        "uid": "prometheus"
       },
       "description": "Current server operational status monitoring",
       "fieldConfig": {
@@ -807,7 +807,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "exemplar": false,
@@ -820,7 +820,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "cg4w0aj168we8b"
+            "uid": "prometheus"
           },
           "editorMode": "code",
           "expr": "node_time_seconds{job=\"node\", host=\"$server\"} - node_boot_time_seconds{job=\"node\", host=\"$server\"}",
@@ -847,7 +847,7 @@
         },
         "datasource": {
           "type": "prometheus",
-          "uid": "cg4w0aj168we8b"
+          "uid": "prometheus"
         },
         "definition": "label_values(up{job=\"node\"}, host)",
         "hide": 0,
