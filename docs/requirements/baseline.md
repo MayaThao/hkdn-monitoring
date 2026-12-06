@@ -5,7 +5,7 @@
 **Mã Jira:** SCRUM-25  
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 24/11/2026  
-**Ngày cập nhật:** 04/12/2026  
+**Ngày cập nhật:** 05/12/2026  
 **Người review:** Chờ review  
 **Trạng thái:** **Draft – Tuần 5**. Chốt giá trị thực tế Tuần 6 (06–12/12/2026) sau khi đo trên hệ thống thật (VM1).
 
@@ -158,11 +158,14 @@ AS-04, AS-05, AS-06, AS-07 cần Blackbox Exporter, triển khai ở Tuần 6 (3
 
 Bổ sung 04/12/2026 theo trao đổi với 3C (PR #25). Mức critical dùng để phân biệt mức độ trong thông báo, không dùng để nghiệm thu. Thời gian duy trì giống mức warning.
 
-| Mã      | Chỉ số     | Ngưỡng critical | Thời gian duy trì | Giá trị chốt thực tế |
-| ------- | ---------- | --------------- | ----------------- | -------------------- |
-| BL-21.1 | CPU Usage  | 95 %            | `F_CPU` (5 phút)  | Chờ Tuần 6           |
-| BL-21.2 | RAM Usage  | 95 %            | `F_RAM` (5 phút)  | Chờ Tuần 6           |
-| BL-21.3 | Disk Usage | 95 %            | `F_DISK` (2 phút) | Chờ Tuần 6           |
+Rule warning chỉ có ngưỡng dưới (ví dụ CPU > 80 %), không đặt giới hạn trên. Khi giá trị vượt ngưỡng critical, cả hai rule cùng firing và luật inhibition (BL-19) chặn warning. Nếu warning đặt dạng khoảng (> 80 % và ≤ 95 %), lúc giá trị vượt 95 % rule warning hết điều kiện và gửi tin Resolved trong khi rule critical còn đang chờ `for`, người trực sẽ hiểu nhầm là sự cố đã hết.
+
+| Mã      | Chỉ số               | Ngưỡng critical        | Thời gian duy trì    | Giá trị chốt thực tế |
+| ------- | -------------------- | ---------------------- | -------------------- | -------------------- |
+| BL-21.1 | CPU Usage            | 95 %                   | `F_CPU` (5 phút)     | Chờ Tuần 6           |
+| BL-21.2 | RAM Usage            | 95 %                   | `F_RAM` (5 phút)     | Chờ Tuần 6           |
+| BL-21.3 | Disk Usage           | 95 %                   | `F_DISK` (2 phút)    | Chờ Tuần 6           |
+| BL-21.4 | Database Connections | 90 % `max_connections` | `F_DB_CONN` (5 phút) | Chờ Tuần 6           |
 
 ## 5. Bảng 2 – Tham số thời gian & vận hành (`N`, `X_*`, `W`, `T`, `R`)
 
@@ -261,6 +264,7 @@ Tiếp nối P-01–P-13 trong `requirements-fr-nfr.md`; FR/NFR rà soát lần 
 | 25/11/2026 | Draft Tuần 4 – rà soát 2 | Đồng bộ với `requirements-fr-nfr.md` rà soát lần 3: tham chiếu FR/NFR cập nhật sang rà soát lần 3; mục 2.3 nêu rõ phạm vi kiểm thử lặp gồm AS-09 / AC19 (NFR-03, P-21); các điểm còn mở của AC ghi đích danh bản 0.4; quy ước mã P-xx mới của Baseline bắt đầu từ P-22. Không thay đổi giá trị tham số.                                                                                                                                                                                                    |
 | 04/12/2026 | Draft Tuần 5             | Cập nhật theo trao đổi với 3C (PR #25): thêm mục 2.5 quy ước job và nhãn; BL-19 thêm `severity` và luật inhibition critical chặn warning; BL-20 yêu cầu rule chuyển sang `[1m]`; thêm mục 4.3 ngưỡng critical BL-21.1 – BL-21.3; BL-10 ghi rõ nguồn chính là Blackbox TCP, `mysql_up` để chẩn đoán, điều kiện mở cổng MySQL; ghi chú các tình huống cần Blackbox (Tuần 6); mạng giữa các VM là Tailscale (GĐ-11, BL-09.1); chuyển file sang `docs/requirements/`; bỏ tham chiếu `docs/design/validation/`. |
 | 04/12/2026 | Draft Tuần 5 – rà soát 2 | Theo góp ý lần 2 của 3C (PR #25): thêm nhãn `scenario` vào quy ước (mục 2.5); BL-19 đổi điều kiện inhibition sang cùng `scenario` và `host`; sửa truy vấn đếm số VM ở BL-16.1; đồng bộ P-15 với BL-19; mục 4.2 xác nhận giữ rule tạm AS-07 (`mysql_up`) trong Tuần 5.                                                                                                                                                                                                                                      |
+| 05/12/2026 | Draft Tuần 5 – rà soát 3 | Theo PR #34 của 3C: thêm BL-21.4 (critical Database Connections 90 %); mục 4.3 ghi rõ rule warning không đặt giới hạn trên, dựa vào inhibition để chỉ gửi một tin. Sửa mục Tài liệu liên quan: `F_DISK` (AC06) và AC19 trong AC15 đã xử lý ở AC 0.3.                                                                                                                                                                                                                                                       |
 
 ---
 
@@ -268,7 +272,7 @@ Tiếp nối P-01–P-13 trong `requirements-fr-nfr.md`; FR/NFR rà soát lần 
 
 - `requirements-fr-nfr.md` (rà soát lần 3) – mục 7 xác định tài liệu này là nguồn duy nhất cho BL-01–BL-20; rà soát lần 2 đã đồng bộ Node Exporter VM Monitoring = Must (mục 3.1, 3.2, FR-01) và NFR-05 cho exporter trên cả 3 VM.
 - `acceptance_criteria.md` (bản 0.3) – đã đối chiếu ngày 25/11/2026.
-  - Đã xử lý trong bản 0.3: AC19 chuyển lên Bắt buộc; mục 2.3 tham chiếu tài liệu này làm nguồn duy nhất; ký hiệu `X` tại AC03 được ánh xạ sang `X_HOST` / BL-13.1.
-  - Còn mở, chuyển sang bản AC 0.4 (thống nhất với `requirements-fr-nfr.md` rà soát lần 3): bổ sung `F_DISK` vào AC06; `X_WEB_TIME` (AC20), `X_DB_CONN` (AC21); quy tắc đạt theo giá trị lớn nhất (AC15, mục 2.3 tài liệu này); đưa AC19 vào phạm vi kiểm thử lặp AC15 (P-21); điều kiện Node Exporter VM Monitoring trong AC01 (P-16).
+  - Đã xử lý trong bản 0.3: AC19 chuyển lên Bắt buộc và đưa vào phạm vi kiểm thử lặp AC15; bổ sung `F_DISK` vào AC06; mục 2.3 tham chiếu tài liệu này làm nguồn duy nhất; ký hiệu `X` tại AC03 được ánh xạ sang `X_HOST` / BL-13.1.
+  - Còn mở, chuyển sang bản AC 0.4 (thống nhất với `requirements-fr-nfr.md` rà soát lần 3): `X_WEB_TIME` (AC20), `X_DB_CONN` (AC21); quy tắc đạt theo giá trị lớn nhất (AC15, mục 2.3 tài liệu này); điều kiện Node Exporter VM Monitoring trong AC01 (P-16).
 - `alert-scenarios.md`, `metrics-inventory.md`.
 - Tài liệu tiếp theo: Kiến trúc hệ thống (Tuần 5); kết quả đo trên VM1; Đặc tả cảnh báo chốt (Tuần 6).
