@@ -430,34 +430,39 @@ curl --max-time 5 -s http://100.75.248.109:9100/metrics | head -n 20
 
 ### 8.1. Bổ sung VM3 vào cấu hình Prometheus
 
-Trên VM1, cập nhật file cấu hình Prometheus:
+Trên VM1 – Monitoring Server, cập nhật file cấu hình Prometheus:
 
 ```bash
 sudo nano /etc/prometheus/prometheus.yml
 ```
 
-Bổ sung các job thu thập dữ liệu từ VM3:
+Bổ sung hai Job thu thập dữ liệu từ VM3 vào phần `scrape_configs` hiện có, theo cấu hình thống nhất của hệ thống:
 
 ```yaml
-  - - job_name: 'node'
-  static_configs:
-    - targets: ['100.75.248.109:9100']
-      labels:
-        host: 'vm-db'
+  - job_name: 'node'
+    static_configs:
+      - targets: ['100.75.248.109:9100']
+        labels:
+          host: vm-db
+          environment: Server
 
-- job_name: 'mysql'
-  static_configs:
-    - targets: ['100.75.248.109:9104']
-      labels:
-        host: 'vm-db'
+  - job_name: 'mysql'
+    static_configs:
+      - targets: ['100.75.248.109:9104']
+        labels:
+          host: vm-db
+          environment: Data Center Simulation
+```
 
-Kiểm tra cấu hình Prometheus:
+**Lưu ý:** Hai Job trên được bổ sung bên trong phần `scrape_configs` hiện có. Không tạo thêm một khóa `scrape_configs:` mới nếu file đã có khóa này.
+
+Kiểm tra tính hợp lệ của cấu hình Prometheus:
 
 ```bash
 sudo promtool check config /etc/prometheus/prometheus.yml
 ```
 
-Sau khi cấu hình hợp lệ, khởi động lại Prometheus:
+Nếu cấu hình hợp lệ, khởi động lại Prometheus:
 
 ```bash
 sudo systemctl restart prometheus
@@ -469,6 +474,12 @@ Kiểm tra trạng thái dịch vụ:
 sudo systemctl status prometheus
 ```
 
+Sau khi cập nhật, Prometheus sử dụng:
+- Job `node` để thu thập metrics hệ thống từ Node Exporter trên VM3 tại cổng `9100`.
+- Job `mysql` để thu thập metrics cơ sở dữ liệu từ MySQL Exporter trên VM3 tại cổng `9104`.
+
+Cả hai Job đều sử dụng nhãn `host: vm-db` để nhận diện máy chủ VM3.
+
 ### 8.2. Kiểm tra Prometheus Targets
 
 Truy cập giao diện Prometheus trên VM1:
@@ -477,33 +488,38 @@ Truy cập giao diện Prometheus trên VM1:
 http://localhost:9090/targets
 ```
 
-Kiểm tra các job liên quan đến VM3:
+Kiểm tra trạng thái hai Job thu thập dữ liệu từ VM3:
 
-- `vm3-node`: thu thập metrics hệ thống từ Node Exporter.
-- `vm3-mysql`: thu thập metrics cơ sở dữ liệu từ MySQL Exporter.
+- `node`: Thu thập metrics hệ thống từ Node Exporter trên VM3.
+- `mysql`: Thu thập metrics cơ sở dữ liệu từ MySQL Exporter trên VM3.
 
-**Kết quả:** Các target VM3 được bổ sung vào cấu hình Prometheus để phục vụ giám sát tập trung.
+**Kết quả mong đợi:** Hai Job `node` và `mysql` hiển thị trạng thái `UP`, cho biết Prometheus có thể truy cập các Exporter trên VM3 và thu thập dữ liệu thành công.
 
-**Hình 11:** Giao diện Prometheus Targets hiển thị các job giám sát VM3 (`11-vm1-prometheus-targets-vm3.png`).
-
+**Hình 11:** Giao diện Prometheus Targets hiển thị trạng thái các Job giám sát VM3 (`11-vm1-prometheus-targets-vm3.png`).
 ### 8.3. Kiểm tra chỉ số MySQL
 
-Trên giao diện Prometheus, nhập truy vấn:
+Trên giao diện Prometheus, nhập truy vấn PromQL:
 
 ```promql
-mysql_up
+mysql_up{job="mysql", host="vm-db"}
 ```
 
-Kết quả kiểm tra:
+Kết quả mong đợi:
 
 ```text
-mysql_up{instance="vm-db", ...} 1
+mysql_up{environment="Data Center Simulation", host="vm-db", instance="100.75.248.109:9104", job="mysql"} 1
 ```
 
-Giá trị `1` thể hiện MySQL Exporter có thể kết nối đến MySQL Server và thu thập dữ liệu thành công.
+Trong đó:
 
-**Hình 12:** Kết quả truy vấn `mysql_up` trên Prometheus (`12-vm1-prometheus-mysql-up.png`).
+- `job="mysql"`: Xác định Job thu thập metrics từ MySQL Exporter.
+- `host="vm-db"`: Nhãn nhận diện máy chủ Database Server.
+- `instance="100.75.248.109:9104"`: Địa chỉ IP và cổng của MySQL Exporter trên VM3.
+- Giá trị `1`: Cho biết MySQL Exporter kết nối thành công đến MySQL Server.
 
+**Kết quả:** Prometheus truy vấn được chỉ số `mysql_up` với giá trị `1`, xác nhận MySQL Exporter có thể kết nối đến MySQL Server.
+
+**Hình 12:** Kết quả truy vấn `mysql_up{job="mysql", host="vm-db"}` trên Prometheus (`12-vm1-prometheus-mysql-up.png`).
 ## 9. Kiểm tra cấu hình Alert Rules
 
 Trên VM1, kiểm tra tính hợp lệ của file cấu hình cảnh báo:
