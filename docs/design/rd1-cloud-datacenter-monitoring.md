@@ -2,11 +2,11 @@
 
 **Dự án:** N4.7 – Xây dựng hệ thống giám sát máy chủ, Cloud và trung tâm dữ liệu  
 **Nhóm phụ trách:** Nhóm 1 – Phân tích & Thiết kế  
-**Mã Jira:** 60  
+**Mã Jira:** SCRUM-60  
 **Người thực hiện:** Ngô Thảo My  
 **Hỗ trợ thu thập tài liệu:** Nhóm 2 (thành phần Data Center), 3B (tổ chức dashboard nhiều site, nhiều cụm)  
 **Ngày tạo:** 05/12/2026  
-**Ngày cập nhật:** 05/12/2026  
+**Ngày cập nhật:** 06/12/2026  
 **Người review:** Chờ review  
 **Trạng thái:** Draft – phiên bản 0.1
 
@@ -14,7 +14,7 @@
 
 ## 1. Mục đích
 
-Trả lời góp ý của Mentor: giám sát Cloud và Data Center khác gì giám sát một máy chủ thông thường. Từ đó giải thích vì sao nhóm chọn mô phỏng một số đặc điểm trên 3 VM và để các đặc điểm còn lại ở mức lý thuyết. Phạm vi triển khai chi tiết xem `docs/requirements/scope-server-cloud-datacenter.md`.
+Trả lời: giám sát Cloud và Data Center khác gì giám sát một máy chủ thông thường. Từ đó giải thích vì sao nhóm chọn mô phỏng một số đặc điểm trên 3 VM và để các đặc điểm còn lại ở mức lý thuyết. Phạm vi triển khai chi tiết xem `docs/requirements/scope-server-cloud-datacenter.md`.
 
 ## 2. Bảng so sánh
 
@@ -72,8 +72,9 @@ Hai cách không loại trừ nhau. Grafana làm được cả hai bằng biến
 **Áp dụng vào hệ thống của nhóm:**
 
 - Theo địa điểm: dùng nhãn `site`, `rack` đã có trong phạm vi mô phỏng (mục 4), biến dashboard đi theo thứ tự site → rack → `host`. Không thêm nhãn `cluster` riêng.
-- Theo chức năng: đã có sẵn qua nhãn `host` (`vm-monitoring`, `vm-web`, `vm-db`) và `role="monitoring"`. Với 3 VM, mỗi "cụm" chỉ có một máy nên chưa cần dashboard cấp cụm.
-- Dashboard hiện tại sau khi chuyển sang VM1, cả 3 VM dùng chung `job="node"` và phân biệt bằng nhãn `host` (`baseline.md` mục 2.5), nên biến dashboard cần đổi sang lấy giá trị nhãn `host`.
+- `host` chỉ dùng để định danh từng máy (`vm-monitoring`, `vm-web`, `vm-db`), không dùng để phân nhóm.
+- Theo chức năng: nhãn phù hợp là `role`. Hiện `role` mới gắn cho target của chính hệ thống giám sát (`role="monitoring"`, `baseline.md` mục 2.5). Với 3 VM, mỗi chức năng chỉ có một máy nên tạm phân biệt được qua `host`. Khi có nhiều máy cùng chức năng, cần gắn `role` (ví dụ `web`, `db`, `monitoring`) cho target Node Exporter để dashboard lọc theo chức năng.
+- Dashboard của 3B đã dùng `job="node"` và biến chọn máy lấy giá trị từ nhãn `host` (#41). Bước tiếp theo là panel số VM đang UP (BL-16.1) và panel cảnh báo theo `scenario`, làm nền cho cấp tổng quan; khi có nhãn `site`, `rack` thì thêm chuỗi biến site → rack → `host`.
 
 Với 1 site và 2 rack, dashboard nhiều cấp chỉ cho thấy cách tổ chức hoạt động, không cho thấy lợi ích khi có hàng trăm máy (xem P-27 trong tài liệu phạm vi).
 
