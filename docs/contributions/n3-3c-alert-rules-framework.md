@@ -3,7 +3,7 @@
 **Phụ trách:** N3-3C  
 **Dự án:** N4.7 – Xây dựng hệ thống giám sát máy chủ, Cloud và trung tâm dữ liệu  
 **Ngày cập nhật:** 04/12/2026  
-**Trạng thái:** Đã triển khai và xác minh 12 Alert Rules trên VM1; các tình huống AS-04, AS-05, AS-06 và TCP probe tổng quát cho AS-07 tiếp tục chờ Blackbox Exporter trong tuần 6.
+**Trạng thái:** Đã hoàn thiện khung Alert Rules và kiểm tra cấu hình trong repository. Cấu hình hiện có trên VM1 đã được xác minh với 12 Alert Rules. Phiên bản mới trong repository sẽ được triển khai sau khi PR #40 và PR #34 được merge. Các tình huống AS-04, AS-05, AS-06 và TCP probe tổng quát cho AS-07 tiếp tục chờ Blackbox Exporter trong tuần 6.
 
 ---
 
@@ -19,7 +19,7 @@ Nội dung bao gồm:
 - Kiểm tra cú pháp và xác minh trạng thái rule trên Prometheus.
 - Cấu hình Grouping, Inhibition và các thông số thời gian của Alertmanager.
 
-**Phân biệt trạng thái:** Các giá trị ghi là *đã triển khai* phản ánh cấu hình đang có trên VM1 tại ngày cập nhật. Các giá trị ghi là *đề xuất* chưa được xem là tiêu chuẩn chính thức của toàn nhóm nếu chưa có xác nhận.
+**Phân biệt trạng thái:** Kết quả triển khai và xác minh 12 Alert Rules phản ánh cấu hình đang có trên VM1 tại ngày 04/12/2026, không đồng nghĩa phiên bản mới nhất trong repository đã được triển khai. Phiên bản trong repository sẽ được triển khai sau khi cả PR #40 và PR #34 được merge. Sau khi triển khai, sẽ bổ sung Evidence gồm ảnh trang Rules trên Prometheus và kết quả `promtool check rules`.
 
 ## 2. Phạm vi và mức độ ưu tiên
 
@@ -72,7 +72,7 @@ Các target đã được kiểm tra bằng metric `up` và đều trả về gi
 
 - Các ngưỡng Warning và Critical được cấu hình độc lập. Warning chỉ xác định điều kiện vượt ngưỡng Warning, không đặt giới hạn trên bằng ngưỡng Critical.
 - Khi giá trị vượt ngưỡng Critical, rule Critical được kích hoạt. Nếu đồng thời tồn tại Warning và Critical trên cùng `scenario`, `host`, Alertmanager sẽ áp dụng Inhibition để hạn chế gửi thông báo Warning trùng lặp.
-- Ngưỡng AS-08 (>80% / >90%) là giá trị đề xuất đang được cấu hình thử nghiệm, cần nhóm xác nhận chính thức.
+- Ngưỡng AS-08 Warning >80% và Critical >90% theo Baseline BL-11.1 và BL-21.4.
 
 ## 4. Khung chi tiết các kịch bản cảnh báo
 
@@ -227,7 +227,7 @@ mysql_up{job="mysql", host="vm-db"} == 0
 - **Critical:** Connection Usage >90% liên tục 5 phút.
 - **Severity:** `warning`, `critical`.
 - **Rules:** `MySQLConnectionsHighWarning`, `MySQLConnectionsHighCritical`.
-- **Trạng thái:** Đã triển khai cho MySQL VM3. Ngưỡng 80%/90% hiện là giá trị đề xuất, cần nhóm xác nhận.
+- **Trạng thái:** Đã triển khai cho MySQL VM3. Ngưỡng Warning >80%, Critical >90% theo Baseline BL-11.1 và BL-21.4.
 - **Host:** `vm-db`.
 - **Kiểm tra ngày 04/12/2026:** Biểu thức Connection Usage trả về khoảng 1,32%, thấp hơn ngưỡng Warning.
 - **Lưu ý:** MySQL Exporter dùng `job="mysql"`, khác với Node Exporter của cùng máy chủ dùng `job="node"`. Rule sử dụng nhãn `host="vm-db"` và ghép metric theo `(instance, job)`.
@@ -509,7 +509,7 @@ Các Evidence trên hỗ trợ xác minh việc triển khai, kiểm tra cấu h
 ## 9. Kế hoạch tiếp theo và các nội dung còn lại
 
 1. Hoàn thiện tài liệu đóng góp SCRUM-48 và rà soát danh sách Evidence.
-2. Xác nhận chính thức ngưỡng AS-08 và phạm vi áp dụng `for: 2m` cho toàn bộ target trong AS-09 với nhóm.
+2. Theo dõi việc merge PR #40 và PR #34; sau đó phối hợp triển khai phiên bản cấu hình mới lên VM1 và bổ sung Evidence xác minh.
 3. Phối hợp triển khai Blackbox Exporter trong tuần 6 để xây dựng AS-04, AS-05, AS-06 và TCP probe cho AS-07.
 4. Sau khi AS-04 có metric và nhãn `host` phù hợp, tiếp tục xem xét các quan hệ Inhibition theo nguyên nhân giữa Host Down và các cảnh báo phụ thuộc.
 5. Xác định cách giám sát độc lập khi Telegram receiver gặp lỗi trong AS-10.
@@ -519,8 +519,8 @@ Các Evidence trên hỗ trợ xác minh việc triển khai, kiểm tra cấu h
 ## 10. Danh sách nội dung cần xác nhận
 
 - [ ] Nhóm xác nhận chính thức ngưỡng CPU, RAM, Disk và thời gian `for`.
-- [ ] Nhóm xác nhận ngưỡng AS-08: Warning >80%, Critical >90%, `for: 5m`.
-- [ ] Nhóm xác nhận việc áp dụng `for: 2m` cho toàn bộ target trong AS-09.
+- [x] Ngưỡng AS-08: Warning >80%, Critical >90%, `for: 5m` theo Baseline BL-11.1 và BL-21.4.
+- [x] Thời gian `for: 2m` cho AS-09 theo Baseline BL-12.
 - [ ] Xác nhận target và module probe cho ICMP, HTTP và TCP khi Blackbox Exporter được triển khai.
 - [ ] Xác nhận phạm vi Database ngoài MySQL VM3 nếu có.
 - [ ] Xác định cách giám sát độc lập lỗi notification của Alertmanager trong AS-10.
