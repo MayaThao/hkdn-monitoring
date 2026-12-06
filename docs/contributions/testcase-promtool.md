@@ -50,39 +50,24 @@ Rà soát và hoàn thiện các test case được phân công trong đợt nà
 
 ## Kiểm tra cấu hình bằng promtool
 
-Script Python: [promtool_manual_check.py](../../tests/promtool_manual_check.py). Script kiểm tra cấu hình/rules và ghi log; không kiểm chứng alert firing hoặc luồng Alertmanager → Telegram.
+Các lệnh được chạy trực tiếp trong PowerShell bằng `promtool`; lần kiểm tra này không chạy script Python `promtool_manual_check.py`.
 
-### Điều kiện cần
+### Lệnh đã chạy và kết quả
 
-- Python 3 và promtool tương thích với phiên bản Prometheus của dự án.
-- Đường dẫn tới file Prometheus config thật và từng rule file thật, đã được commit; không dùng đường dẫn mẫu làm bằng chứng.
-- Chạy PowerShell từ thư mục gốc repo. Không chia sẻ log/ảnh có token, mật khẩu hoặc secret.
+Tại thư mục gốc repo `D:\hkdn-monitoring`:
 
-### Lệnh chạy
+    & $promtool check config --syntax-only ".\monitoring\prometheus_check.yml"
+    & $promtool check rules ".\monitoring\prometheus\rules\vm2-alerts.yml"
 
-Trước hết kiểm tra công cụ và tìm file thật trong repo:
+Kết quả ghi nhận trên terminal:
 
-    Set-Location C:\HKDN\hkdn-monitoring
-    Get-Command promtool -ErrorAction Stop
-    promtool --version
-    Get-ChildItem -Path . -Recurse -File -Include prometheus.yml,prometheus.yaml,*rules*.yml,*rules*.yaml | Select-Object -ExpandProperty FullName
+- Cấu hình `prometheus_check.yml`: **SUCCESS**, hợp lệ về cú pháp Prometheus.
+- `vm2-alerts.yml`: **SUCCESS**, tìm thấy 1 rule.
 
-Sau khi xác định đúng file, thay các giá trị mẫu bằng đường dẫn thật:
+### Phạm vi và giới hạn
 
-    $config = ".\path\to\prometheus.yml"
-    $rules = @(".\path\to\alert-rules.yml")
-    $scriptArgs = @("--config", $config, "--rules") + $rules
-    python .\tests\promtool_manual_check.py @scriptArgs
-
-Có thể truyền nhiều rule file trong mảng $rules. Script tự lưu log có timestamp; dùng --log để chọn đường dẫn khác.
-
-### Đọc kết quả
-
-- **Pass / exit code 0:** các lệnh promtool check config và check rules hoàn thành thành công ở revision được ghi trong log.
-- **Fail / exit code 1:** ít nhất một lệnh kiểm tra thất bại; xem thông báo file/dòng lỗi, sửa nguồn rồi chạy lại.
-- **Blocked/Not Run / exit code 2:** thiếu promtool hoặc file config/rule không tồn tại. Không ghi nhận Pass và không tạo kết quả giả.
-- Kết quả promtool chỉ xác nhận config/rule hợp lệ; không tự chuyển các testcase chức năng hoặc end-to-end sang Pass.
-
-### Tình trạng hiện tại
-
-Trong checkout hiện tại, promtool chưa có trên PATH và thư mục monitoring/ chưa có file Prometheus config/rule. Vì vậy kiểm tra đang **Blocked/Not Run**; chưa có log thành công.
+- Lệnh `check config --syntax-only` chỉ xác nhận cú pháp của file cấu hình; không chứng minh toàn bộ cấu hình và các dịch vụ hoạt động end-to-end.
+- Lệnh `check rules` mới chạy trên file `vm2-alerts.yml`, với 1 rule được phát hiện. Chưa có bằng chứng đã kiểm tra các rule file khác.
+- Các lệnh trên không kiểm tra alert firing thực tế, Alertmanager hay việc gửi Telegram.
+- Vì vậy, ghi nhận **promtool syntax/rule checks: Pass cho đúng các mục đã chạy**. Các test case chức năng vẫn **Not Run** cho tới khi được chạy và có bằng chứng riêng.
+- Lưu ảnh/log terminal cùng commit hoặc revision và phiên bản promtool để truy vết. Không đưa token, mật khẩu hoặc secret vào bằng chứng chia sẻ.
