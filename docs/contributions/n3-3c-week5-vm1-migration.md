@@ -1,25 +1,25 @@
 # VM1 Migration – Alertmanager và Prometheus
 
-**Phụ trách:** N3-3C  
-**Dự án:** N4.7 – Xây dựng hệ thống giám sát máy chủ, Cloud và trung tâm dữ liệu  
-**Ngày thực hiện:** 04/12/2026  
-**Trạng thái:** Đã triển khai và kiểm tra trên VM1
+**Phụ trách:** N3-3C
+**Dự án:** N4.7 – Xây dựng hệ thống giám sát máy chủ, Cloud và trung tâm dữ liệu
+**Ngày thực hiện:** 04/12/2026 – 06/12/2026
+**Trạng thái:** Đã triển khai, cập nhật cấu hình và kiểm tra trên VM1
 
 ## 1. Mục đích
 
 Triển khai và kiểm tra các thành phần Alertmanager trên VM1, bảo đảm:
 
 - Alertmanager hoạt động trên VM1.
-- Cấu hình Alertmanager được triển khai.
+- Cấu hình Alertmanager được triển khai và kiểm tra hợp lệ.
 - Prometheus kết nối được với Alertmanager.
-- Alert Rules và Alertmanager sẵn sàng hoạt động.
-- Watchdog vẫn hoạt động nhưng không gửi thông báo Telegram.
+- Các thiết lập grouping và inhibition được áp dụng.
+- Watchdog vẫn hoạt động nhưng được định tuyến đến `null-receiver`, không gửi thông báo Telegram.
 
 ## 2. Môi trường thực hiện
 
 | Thành phần | Thông tin |
 |---|---|
-| Máy chủ | VM1 – vm1-monitoring |
+| Máy chủ | VM1 – `vm1-monitoring` |
 | Hệ điều hành | Ubuntu |
 | Tailscale IP | `100.88.182.70` |
 | Prometheus | `http://100.88.182.70:9090` |
@@ -47,20 +47,32 @@ Triển khai và kiểm tra các thành phần Alertmanager trên VM1, bảo đ�
 
 **Kết quả:** Alertmanager hoạt động trên VM1.
 
-### Bước 3: Kiểm tra cấu hình Alertmanager
+### Bước 3: Cập nhật và kiểm tra cấu hình Alertmanager
 
 File cấu hình:
 
 `/etc/alertmanager/alertmanager.yml`
 
-Các nội dung cần chú ý:
+Các nội dung cấu hình được kiểm tra:
 
-- Receiver Telegram được cấu hình để nhận cảnh báo.
+- Receiver Telegram được cấu hình để nhận các cảnh báo phù hợp.
 - `send_resolved: true` để gửi thông báo khi cảnh báo được giải quyết.
 - Watchdog được định tuyến riêng đến `null-receiver`.
-- Các thiết lập grouping và inhibition được giữ theo cấu hình hiện tại.
+- Grouping sử dụng các nhãn `alertname`, `host` và `severity`.
+- Thời gian grouping:
+  - `group_wait: 30s`
+  - `group_interval: 1m`
+  - `repeat_interval: 4h`
+- Inhibition được cấu hình để cảnh báo Critical cùng `scenario` và `host` ức chế cảnh báo Warning tương ứng.
 
-**Kết quả:** Cấu hình Alertmanager được triển khai trên VM1.
+Sau khi cập nhật cấu hình:
+
+- Sao lưu file cấu hình hiện tại.
+- Kiểm tra cấu hình bằng `amtool check-config`.
+- Khởi động lại dịch vụ Alertmanager để áp dụng cấu hình.
+- Kiểm tra lại trạng thái dịch vụ.
+
+**Kết quả:** Cấu hình Alertmanager trên VM1 được kiểm tra hợp lệ và dịch vụ hoạt động với cấu hình đã cập nhật.
 
 ### Bước 4: Kiểm tra Alert Rules và trạng thái sẵn sàng
 
@@ -68,11 +80,11 @@ File Alert Rules:
 
 `/etc/prometheus/alert_rules.yml`
 
-- Kiểm tra file Alert Rules trên VM1.
-- Kiểm tra tính hợp lệ của rule bằng `promtool check rules`.
-- Kiểm tra trạng thái sẵn sàng của Alertmanager.
+- Xác định file Alert Rules được sử dụng trên VM1.
+- Sử dụng `promtool check rules` để kiểm tra tính hợp lệ của Alert Rules khi thực hiện kiểm tra rule.
+- Kiểm tra trạng thái hoạt động của Alertmanager sau khi cập nhật cấu hình.
 
-**Kết quả:** Alert Rules và Alertmanager được kiểm tra, sẵn sàng phục vụ hệ thống giám sát.
+**Kết quả:** Ghi nhận file Alert Rules và trạng thái hoạt động của Alertmanager trên VM1. Việc kiểm tra cấu hình Alertmanager được minh chứng riêng bằng kết quả `amtool check-config`.
 
 ### Bước 5: Kiểm tra kết nối Prometheus với Alertmanager
 
@@ -82,13 +94,13 @@ File Alert Rules:
 
 **Kết quả:** Prometheus nhận diện được Alertmanager.
 
-### Bước 6: Kiểm tra Watchdog
+### Bước 6: Kiểm tra định tuyến Watchdog
 
-- Kiểm tra trạng thái cảnh báo Watchdog trên Prometheus.
-- Xác nhận Watchdog vẫn hoạt động.
-- Kiểm tra cấu hình định tuyến để Watchdog đi đến `null-receiver`, không gửi thông báo Telegram.
+- Kiểm tra trạng thái cảnh báo Watchdog trên hệ thống.
+- Truy vấn Alertmanager API để xem thông tin cảnh báo Watchdog và receiver được chỉ định.
+- Xác nhận receiver của Watchdog là `null-receiver`.
 
-**Kết quả:** Watchdog vẫn hoạt động để kiểm tra trạng thái hệ thống nhưng không gửi thông báo Telegram.
+**Kết quả:** Alertmanager API ghi nhận Watchdog được định tuyến đến `null-receiver`, thay vì receiver Telegram. Watchdog vẫn được duy trì để kiểm tra trạng thái hoạt động của hệ thống.
 
 ## 4. Cấu hình và đường dẫn quan trọng
 
@@ -103,7 +115,7 @@ Một số lệnh kiểm tra thường dùng:
 
 ```bash
 # Kiểm tra dịch vụ Alertmanager
-sudo systemctl status alertmanager
+sudo systemctl status alertmanager --no-pager
 
 # Kiểm tra cấu hình Alertmanager
 sudo amtool check-config /etc/alertmanager/alertmanager.yml
@@ -111,45 +123,50 @@ sudo amtool check-config /etc/alertmanager/alertmanager.yml
 # Kiểm tra Alert Rules
 sudo promtool check rules /etc/prometheus/alert_rules.yml
 
-# Kiểm tra trạng thái dịch vụ
-sudo systemctl status prometheus
+# Kiểm tra trạng thái dịch vụ Prometheus
+sudo systemctl status prometheus --no-pager
+
+# Kiểm tra receiver của Watchdog
+curl -s http://localhost:9093/api/v2/alerts | \
+jq '.[] | select(.labels.alertname == "Watchdog") |
+{labels, receivers}'
 ```
 
 ## 5. Kết quả đạt được
 
-Sau khi thực hiện kiểm tra:
+Sau khi thực hiện triển khai và kiểm tra:
 
 - Xác nhận được môi trường VM1.
 - Alertmanager hoạt động trên VM1.
-- Cấu hình Alertmanager đã được triển khai.
-- Alert Rules và Alertmanager đã được kiểm tra.
+- Cấu hình Alertmanager được kiểm tra hợp lệ bằng `amtool check-config`.
+- Các thiết lập grouping và inhibition được cập nhật trên cấu hình Alertmanager.
 - Prometheus kết nối được với Alertmanager.
-- Watchdog vẫn hoạt động nhưng không gửi Telegram.
+- Alertmanager API xác nhận Watchdog được định tuyến đến `null-receiver`.
 
 **Lưu ý về phạm vi kiểm tra:**
 
-- Bộ Evidence hiện tại chứng minh trạng thái môi trường, dịch vụ, cấu hình và kết nối trên VM1.
-- Chưa dùng bộ Evidence migration này để khẳng định Telegram đã nhận cảnh báo theo template mới.
+- Bộ Evidence migration ghi nhận trạng thái môi trường, dịch vụ, cấu hình Alertmanager, kết nối Prometheus và định tuyến Watchdog trên VM1.
+- Kết quả API cho thấy Watchdog được định tuyến đến `null-receiver` tại thời điểm kiểm tra. Đây là minh chứng cho cấu hình routing hiện tại, không khẳng định Watchdog chưa từng gửi Telegram trước khi cấu hình được cập nhật.
+- Bộ Evidence này không dùng để khẳng định Telegram đã nhận cảnh báo theo template mới.
 - Chưa dùng bộ Evidence này để khẳng định VM2 truy cập được API Alertmanager qua Tailscale.
 
 ## 6. Minh chứng (Evidence)
 
 Thư mục:
 
-`monitoring/evidence/04-12-2026/vm1-migration/`
+`monitoring/evidence/04-12-2026/migration/`
 
 | STT | Tên ảnh | Nội dung minh chứng |
 |---|---|---|
 | 01 | `01-vm1-environment.png` | Thông tin VM1, địa chỉ IP và môi trường hoạt động |
 | 02 | `02-alertmanager-service.png` | Trạng thái dịch vụ Alertmanager trên VM1 |
-| 03 | `03-alertmanager-config.png` | Cấu hình Alertmanager đã triển khai |
-| 04 | `04-alert-rules-and-alertmanager-ready.png` | Kiểm tra Alert Rules và trạng thái sẵn sàng của Alertmanager |
-| 05 | `05-prometheus-alertmanager-target.png` | Prometheus kết nối được với Alertmanager |
-| 06 | `06-watchdog-no-telegram.png` | Watchdog hoạt động nhưng không gửi Telegram |
+| 03 | `03-alertmanager-config.png` | Cấu hình Alertmanager hiện tại trên VM1, bao gồm grouping, inhibition và route riêng cho Watchdog |
+| 04 | `04-alertmanager-validation.png` | Kết quả kiểm tra cấu hình bằng `amtool check-config` và trạng thái dịch vụ Alertmanager |
+| 05 | `05-prometheus-alertmanager-target.png` | Prometheus nhận diện và kết nối được với Alertmanager |
+| 06 | `06-watchdog-no-telegram.png` | Alertmanager API xác nhận Watchdog được định tuyến đến `null-receiver` |
 
 ## 7. Kết luận
 
-Đã triển khai và kiểm tra các thành phần Alertmanager trên VM1. Prometheus nhận diện được Alertmanager, Alert Rules được kiểm tra và Watchdog được định tuyến riêng để không gửi thông báo Telegram.
+Đã triển khai, cập nhật và kiểm tra cấu hình Alertmanager trên VM1. Dịch vụ Alertmanager hoạt động, cấu hình được xác nhận hợp lệ, Prometheus nhận diện được Alertmanager và Watchdog được định tuyến đến `null-receiver`.
 
-Bộ Evidence hiện có gồm 6 ảnh, phục vụ việc ghi nhận kết quả migration VM1.
-
+Bộ Evidence gồm 6 ảnh ghi nhận quá trình migration và trạng thái cấu hình trên VM1 tại thời điểm kiểm tra.
