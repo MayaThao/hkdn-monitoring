@@ -409,7 +409,7 @@ không thể truy cập. Đồng thời, hoạt động thu thập dữ liệu,
 đánh giá điều kiện cảnh báo và gửi thông báo cảnh báo thông qua
 Alertmanager cũng bị gián đoạn.
 
-Theo thiết kế tại tài liệu `docs/design/architecture-and-alert-flow.md` (Pull Request #36, liên quan đến Jira SCRUM-65 – Kiến trúc hệ thống và luồng cảnh báo), bộ Heartbeat độc lập chạy trên VM2 được thiết kế để phát hiện tình trạng VM1 mất kết nối và gửi thông báo trực tiếp đến Telegram. Cơ chế này giúp duy trì khả năng cảnh báo khi Monitoring Server VM1 ngừng hoạt động, không phụ thuộc hoàn toàn vào Alertmanager trên VM1.
+Theo thiết kế tại tài liệu `docs/design/architecture-and-alert-flow.md` (Pull Request #36, liên quan đến Jira SCRUM-65 – Kiến trúc hệ thống và luồng cảnh báo), bộ heartbeat độc lập chạy trên VM2 có thể phát hiện tình trạng VM1 mất kết nối và gửi thông báo trực tiếp đến Telegram. Cơ chế này giúp duy trì khả năng cảnh báo khi Monitoring Server VM1 ngừng hoạt động, không phụ thuộc hoàn toàn vào Alertmanager trên VM1.
 
 Nếu VM2 ngừng hoạt động, dịch vụ Nginx và Node Exporter trên VM2 sẽ không thể truy cập. VM1 và VM3 vẫn có thể hoạt động độc lập.
 
@@ -573,13 +573,13 @@ Sau quá trình thực hiện các nhiệm vụ trong tuần 5, ghi nhận các 
 |---|---|---|
 | 01 | `01-vm2-check-ip-address.png` | Kiểm tra địa chỉ IP và trạng thái các giao diện mạng VM2 bằng lệnh `ip -br a` |
 | 02 | `02-vm2-nginx-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Nginx |
-| 03 | `03-vm2-node-exporter-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Node Exporter |
-| 04 | `04-vm2-node-exporter-port-9100.png` | Kiểm tra Node Exporter đang lắng nghe trên cổng TCP 9100 |
+| 03 | `03-vm2-node-exporter-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Node Exporter |
+| 04 | `04-vm2-check-service-ports.png` | Kiểm tra các cổng dịch vụ đang lắng nghe trên VM2 |
 | 05 | `05-vm1-check-vm2-metrics-9100.png` | VM1 kiểm tra dữ liệu Metrics của VM2 qua cổng 9100 |
 | 06 | `06-vm2-tailscale-status.png` | Kiểm tra danh sách thiết bị và địa chỉ IP trong mạng Tailscale |
 | 07 | `07-vm2-tailscaled-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Tailscale |
 | 08 | `08-vm1-access-vm2-metrics.png` | Kiểm tra VM1 truy cập endpoint Metrics của VM2 thông qua Tailscale |
-| 09 | `09-vm2-prometheus-target-up.png` | Kiểm tra Target VM2 hiển thị trạng thái UP trên giao diện Prometheus |
+| 09 | `09-vm2-check-prometheus.png` | Kiểm tra Target VM2 hiển thị trạng thái UP trên giao diện Prometheus |
 
 ### 9.2. Hình ảnh kiểm tra thời gian VM1 (Hình 10-15)
 
