@@ -1,0 +1,50 @@
+{
+  "receiver": "telegram-group",
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "ScrapeTargetFailure",
+        "environment": "Server",
+        "host": "vm-web",
+        "instance": "100.96.202.53:9100",
+        "job": "node",
+        "scenario": "AS-09",
+        "severity": "warning"
+      },
+      "annotations": {
+        "description": "Prometheus cannot scrape target 100.96.202.53:9100 (job: node) for more than 2 minutes.",
+        "summary": "Prometheus scrape failure on vm-web"
+      },
+      "startsAt": "2026-12-07T07:35:11.676Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://vm1-monitoring:9090/graph?g0.expr=up%7Bjob%3D~%22node%7Cmysql%22%7D+%3D%3D+0+or+label_replace%28label_replace%28up%7Bjob%3D~%22prometheus%7Calertmanager%22%7D+%3D%3D+0%2C+%22host%22%2C+%22vm-monitoring%22%2C+%22job%22%2C+%22.%2A%22%29%2C+%22environment%22%2C+%22Server%22%2C+%22job%22%2C+%22.%2A%22%29&g0.tab=1",
+      "fingerprint": "85566fd87a12c3ec"
+    }
+  ],
+  "notification_reason": "first notification",
+  "groupLabels": {
+    "alertname": "ScrapeTargetFailure",
+    "host": "vm-web",
+    "severity": "warning"
+  },
+  "commonLabels": {
+    "alertname": "ScrapeTargetFailure",
+    "environment": "Server",
+    "host": "vm-web",
+    "instance": "100.96.202.53:9100",
+    "job": "node",
+    "scenario": "AS-09",
+    "severity": "warning"
+  },
+  "commonAnnotations": {
+    "description": "Prometheus cannot scrape target 100.96.202.53:9100 (job: node) for more than 2 minutes.",
+    "summary": "Prometheus scrape failure on vm-web"
+  },
+  "routeLabels": {},
+  "externalURL": "http://vm1-monitoring:9093",
+  "version": "4",
+  "groupKey": "{}:{alertname=\"ScrapeTargetFailure\", host=\"vm-web\", severity=\"warning\"}",
+  "truncatedAlerts": 0
+}
