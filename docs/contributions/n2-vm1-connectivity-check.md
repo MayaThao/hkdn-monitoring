@@ -132,12 +132,12 @@ Các hình ảnh minh chứng cho quá trình triển khai và kiểm tra đư�
 
 | STT | Tên hình ảnh | Nội dung minh chứng |
 |---|---|---|
-| 01 | `01-vm1-tailscale-status_1.png` | Kiểm tra trạng thái Tailscale trên VM1 |
-| 02 | `02-vm1-tailscale-status_2.png` | Thông tin thiết bị trong mạng Tailscale |
-| 03 | `03-vm1-vm2_connectivity.png` | Kiểm tra kết nối mạng giữa VM1 và VM2 |
-| 04 | `04-vm1-nginx_access.png` | Kiểm tra truy cập Nginx trên VM2 |
-| 05 | `05-vm1_node_exporter_metrics.png` | Kiểm tra dữ liệu metrics từ Node Exporter |
-| 06 | `06-vm1_service_port_check.png` | Kiểm tra khả năng kết nối các cổng dịch vụ 80 và 9100 |
+| 01 | `01-vm1-tailscale-status-1.png` | Kiểm tra trạng thái Tailscale trên VM1 |
+| 02 | `02-vm1-tailscale-status-2.png` | Hiển thị địa chỉ IPv4 Tailscale của VM1 |
+| 03 | `03-vm1-vm2-connectivity.png` | Kiểm tra kết nối mạng giữa VM1 và VM2 |
+| 04 | `04-vm1-nginx-access.png` | Kiểm tra truy cập Nginx trên VM2 |
+| 05 | `05-vm1-node-exporter-metrics.png` | Kiểm tra dữ liệu metrics từ Node Exporter |
+| 06 | `06-vm1-service-port-check.png` | Kiểm tra khả năng kết nối các cổng dịch vụ 80 và 9100 |
 
 ## 6. Kết quả đạt được
 

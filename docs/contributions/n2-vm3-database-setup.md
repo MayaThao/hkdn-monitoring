@@ -363,7 +363,7 @@ Bên cạnh việc triển khai Exporter trên VM3, nhóm kiểm tra trạng th�
 Kiểm tra trạng thái dịch vụ:
 
 ```bash
-sudo systemctl status node_exporter
+sudo systemctl status prometheus-node-exporter
 ```
 
 Kiểm tra dữ liệu metrics:
@@ -426,6 +426,8 @@ curl --max-time 5 -s http://100.75.248.109:9100/metrics | head -n 20
 
 **Hình 10:** Kiểm tra VM1 truy cập Node Exporter trên VM3 (`10-vm1-access-vm3-node-exporter.png`).
 
+## 8. Cấu hình và kiểm tra Prometheus trên VM1
+
 ### 8.1. Bổ sung VM3 vào cấu hình Prometheus
 
 Trên VM1 – Monitoring Server, cập nhật file cấu hình Prometheus:
@@ -441,6 +443,7 @@ Cụ thể, thêm target VM3 (`100.75.248.109:9100`) vào danh sách `targets` c
 Đối với target VM3 trong Job `node`, sử dụng nhãn:
 
 ```yaml
+      - targets: ['100.75.248.109:9100']
         labels:
           host: vm-db
           environment: Server
@@ -481,26 +484,26 @@ Sau khi cập nhật:
 - Job `node` tiếp tục thu thập metrics hệ thống từ VM1, VM2 và VM3 thông qua Node Exporter tại cổng `9100`.
 - Job `mysql` thu thập metrics cơ sở dữ liệu từ MySQL Exporter trên VM3 tại cổng `9104`.
 - Target VM3 sử dụng nhãn `host: vm-db` để nhận diện máy chủ trong hệ thống giám sát.
+
 ### 8.2. Kiểm tra trạng thái các Target trên Prometheus
 
 Truy cập giao diện Prometheus trên VM1 thông qua địa chỉ:
 
 ```text
-http://192.168.56.10:9090/targets
+http://100.88.182.70:9090/targets
 ```
 
 Kiểm tra trạng thái các Target sau khi bổ sung VM3 vào cấu hình Prometheus.
 
 **Kết quả kiểm tra thực tế:**
 
-- Job `node`: cả 3 Target tương ứng với VM1, VM2 và VM3 đều hiển thị trạng thái `UP` (3/3 UP).
 - Job `mysql`: Target MySQL Exporter trên VM3 tại địa chỉ `100.75.248.109:9104` hiển thị trạng thái `UP` (1/1 UP).
-- Job `prometheus`: Target Prometheus trên VM1 hiển thị trạng thái `UP` (1/1 UP).
-- Các nhãn nhận diện của VM3 được ghi nhận chính xác, bao gồm `host="vm-db"` và nhãn `environment` tương ứng với từng Job.
+- Job `node`: Target Node Exporter trên VM3 tại địa chỉ `100.75.248.109:9100` hiển thị trạng thái `UP`.
 
-**Kết luận:** Prometheus trên VM1 đã thu thập dữ liệu thành công từ Node Exporter của cả ba máy chủ VM1, VM2, VM3 và MySQL Exporter trên VM3. Các Target được kiểm tra đều hoạt động bình thường, xác nhận việc tích hợp VM3 vào hệ thống giám sát đã hoàn thành.
+**Kết luận:** Kết quả trên giao diện Prometheus xác nhận VM1 đã thu thập dữ liệu thành công từ MySQL Exporter và Node Exporter trên VM3. Các Target được thể hiện trong hình minh chứng đều hoạt động bình thường, cho thấy việc tích hợp VM3 vào hệ thống giám sát đã hoạt động thành công.
 
-**Hình 11.** Kết quả kiểm tra trạng thái các Target VM3 trên giao diện Prometheus (`11-vm1-prometheus-targets-vm3.png`).
+**Hình 11.** Kết quả kiểm tra trạng thái Target MySQL Exporter và Node Exporter trên VM3 tại giao diện Prometheus (`11-vm1-prometheus-targets-vm3.png`).
+
 ### 8.3. Kiểm tra chỉ số MySQL
 
 Trên giao diện Prometheus, nhập truy vấn PromQL sau để kiểm tra khả năng kết nối giữa MySQL Exporter và MySQL Server trên VM3:
@@ -525,23 +528,8 @@ Trong đó:
 **Kết luận:** Prometheus truy vấn thành công chỉ số `mysql_up` với giá trị `1`, xác nhận MySQL Exporter trên VM3 đang hoạt động và kết nối thành công đến MySQL Server.
 
 **Hình 12.** Kết quả truy vấn `mysql_up{job="mysql", host="vm-db"}` trên giao diện Prometheus (`12-vm1-prometheus-mysql-up.png`).
-## 9. Kiểm tra cấu hình Alert Rules
 
-Trên VM1, kiểm tra tính hợp lệ của file cấu hình cảnh báo:
-
-```bash
-sudo promtool check rules /etc/prometheus/alert_rules.yml
-```
-
-**Kết quả:** Prometheus xác nhận tìm thấy 12 alert rules hợp lệ.
-
-```text
-SUCCESS: 12 rules found
-```
-
-Việc kiểm tra giúp bảo đảm các luật cảnh báo có thể được Prometheus đọc và sử dụng trong quá trình giám sát.
-
-## 10. Công việc dự kiến trong tuần 6
+## 9. Công việc dự kiến trong tuần 6
 
 Để phục vụ việc kiểm tra kết nối trực tiếp đến MySQL Server bằng Blackbox Exporter trong tuần 6, cần tiếp tục hoàn thiện cấu hình truy cập mạng trên VM3.
 
@@ -554,7 +542,7 @@ Các nội dung dự kiến:
 
 **Lưu ý:** Đây là nội dung dự kiến thực hiện trong tuần 6, không được xem là công việc đã hoàn thành trong phạm vi báo cáo tuần 5.
 
-## 11. Kết quả đạt được
+## 10. Kết quả đạt được
 
 Sau quá trình triển khai và kiểm tra, nhóm đạt được các kết quả sau:
 
@@ -571,9 +559,8 @@ Sau quá trình triển khai và kiểm tra, nhóm đạt được các kết qu
 | 9 | Kiểm tra truy cập VM1 đến MySQL Exporter trên VM3 | Hoàn thành |
 | 10 | Bổ sung VM3 vào cấu hình Prometheus | Hoàn thành |
 | 11 | Kiểm tra Prometheus Targets và chỉ số `mysql_up` | Hoàn thành |
-| 12 | Kiểm tra Alert Rules | Hoàn thành |
 
-## 12. Kết luận
+## 11. Kết luận
 
 Trong tuần 5, nhóm đã triển khai VM3 với vai trò Database Server, cài đặt và cấu hình MySQL Server, Node Exporter và MySQL Exporter.
 
@@ -581,7 +568,7 @@ Các dịch vụ Exporter trên VM3 đã được kiểm tra từ VM1 thông qua
 
 Kết quả triển khai góp phần hoàn thiện hệ thống giám sát nhiều máy chủ, tạo cơ sở để tiếp tục thực hiện các nội dung kiểm tra kết nối cơ sở dữ liệu và giám sát nâng cao trong tuần 6.
 
-## 13. Danh mục hình ảnh minh chứng
+## 12. Danh mục hình ảnh minh chứng
 
 Các hình ảnh minh chứng được lưu tại thư mục:
 
