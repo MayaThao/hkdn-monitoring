@@ -13,6 +13,9 @@ apiVersion: 1
 datasources:
   - name: Prometheus
     type: prometheus
+    # UID cố định (SCRUM-58): dashboard JSON tham chiếu uid "prometheus".
+    # Không đổi giá trị này, nếu không các panel sẽ báo không tìm thấy datasource khi dựng lại Grafana.
+    uid: prometheus
     access: proxy
     # Prometheus cài cùng máy ảo (SCRUM-12). Nếu khác máy, đổi thành http://<IP-Prometheus>:9090
     url: http://localhost:9090
