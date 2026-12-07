@@ -1,4 +1,3 @@
-
 # SCRUM-50 – Triển khai và kiểm tra Prometheus trên VM1 Monitoring Server
 
 ## 1. Mục tiêu
@@ -182,7 +181,7 @@ Kiểm tra trạng thái tích hợp và khả năng tiếp nhận cảnh báo c
 
 Watchdog là alert rule dùng để xác nhận hệ thống cảnh báo vẫn hoạt động.
 
-**Kết quả thực tế:** Watchdog xuất hiện ở trạng thái firing trên Prometheus.
+**Kết quả thực tế:** Watchdog xuất hiện ở trạng thái `firing` trên Prometheus.
 
 ### 6.4. Kiểm tra API Alertmanager từ VM2
 
@@ -200,16 +199,28 @@ monitoring/evidence/2026-12-05/week5-prometheus-vm1/
 
 ### 7.1. Kiểm tra dịch vụ và targets
 
-| Minh chứng | Nội dung |
-|---|---|
-| [01-prometheus-service-status.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/01-prometheus-service-status.png) | Trạng thái dịch vụ Prometheus trên VM1 |
-| [02-prometheus-targets-up.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/02-prometheus-targets-up.png) | Kiểm tra trạng thái targets |
-| [03-prometheus-targets-up.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/03-prometheus-targets-up.png) | Minh chứng kiểm tra targets |
-| [04-prometheus-targets-up.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/04-prometheus-targets-up.png) | Minh chứng kiểm tra targets |
-| [05-prometheus-targets-up.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/05-prometheus-targets-up.png) | Minh chứng kiểm tra targets |
-| [06-prometheus-targets-up.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/06-prometheus-targets-up.png) | Minh chứng kiểm tra targets |
-| [07-prometheus-targets-up.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/07-prometheus-targets-up.png) | Minh chứng kiểm tra targets |
+| STT | Hình ảnh | Nội dung |
+|---|---|---|
+| 01 | [01-prometheus-service-status.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/01-prometheus-service-status.png) | Trạng thái dịch vụ Prometheus trên VM1 |
+| 02 | [02-prometheus-targets.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/02-prometheus-targets.png) | Trạng thái các targets trên Prometheus, bao gồm các nhãn host |
+| 03 | [03-prometheus-scrape-configuration.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/03-prometheus-scrape-configuration.png) | Cấu hình scrape của Prometheus |
 
+### 7.2. Kiểm tra cấu hình và alert rules
+
+| STT | Hình ảnh | Nội dung |
+|---|---|---|
+| 04 | [04-promtool-check-config.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/04-promtool-check-config.png) | Kiểm tra cấu hình Prometheus bằng promtool |
+| 05 | [05-promtool-check-rules.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/05-promtool-check-rules.png) | Kiểm tra alert rules bằng promtool |
+
+### 7.3. Kiểm tra Alertmanager và Watchdog
+
+| STT | Hình ảnh | Nội dung |
+|---|---|---|
+| 06 | [06-alertmanager-service-status.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/06-alertmanager-service-status.png) | Trạng thái dịch vụ Alertmanager |
+| 07 | [07-alertmanager-integration.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/07-alertmanager-integration.png) | Kiểm tra tích hợp Prometheus và Alertmanager |
+| 08 | [08-watchdog-alert-firing.jpg](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/08-watchdog-alert-firing.jpg) | Watchdog ở trạng thái firing |
+| 09 | [09-vm2-alertmanager-api-tailscale.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/09-vm2-alertmanager-api-tailscale.png) | Kiểm tra API Alertmanager qua kết nối Tailscale từ VM2 |
+| 10 | [10-amtool-check-alertmanager.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/10-amtool-check-alertmanager.png) | Kiểm tra cấu hình Alertmanager bằng amtool |
 
 ## 8. Kết quả thực hiện
 
@@ -223,12 +234,12 @@ monitoring/evidence/2026-12-05/week5-prometheus-vm1/
 - Xác nhận 6/6 targets ở trạng thái `UP`.
 - Kiểm tra trạng thái Watchdog và tích hợp Alertmanager.
 - Kiểm tra khả năng truy cập API Alertmanager qua Tailscale.
-- Lưu file cấu hình Prometheus và 13 ảnh minh chứng vào repository.
+- Lưu file cấu hình Prometheus và 10 ảnh minh chứng vào repository.
 
 ## 9. Kết luận
 
 Đã hoàn thành các nội dung triển khai và kiểm tra Prometheus thuộc phạm vi công việc N3-3A – SCRUM-50 trên VM1 Monitoring Server.
 
-Prometheus thu thập metrics từ các máy chủ và exporter đã cấu hình. Các targets đều ở trạng thái `UP` tại thời điểm kiểm tra, 12 alert rules được kiểm tra thành công và Watchdog đã xuất hiện ở trạng thái firing.
+Prometheus thu thập metrics từ các máy chủ và exporter đã cấu hình. Các targets đều ở trạng thái `UP` tại thời điểm kiểm tra, 12 alert rules được kiểm tra thành công và Watchdog đã xuất hiện ở trạng thái `firing`.
 
 File cấu hình và ảnh minh chứng được lưu trong repository để phục vụ việc rà soát, nghiệm thu và theo dõi tiến độ công việc.
