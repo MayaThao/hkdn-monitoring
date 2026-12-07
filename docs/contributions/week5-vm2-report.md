@@ -63,7 +63,7 @@ Tailscale được sử dụng để tạo kết nối mạng riêng giữa các
 | VM1 | Prometheus | 9090 | Thu thập và truy vấn Metrics |
 | VM1 | Grafana | 3000 | Hiển thị Dashboard giám sát |
 | VM1 | Node Exporter | 9100 | Cung cấp Metrics của VM1 |
-| VM1 | 	Alertmanager | 9093 | Tiếp nhận và xử lý thông báo cảnh báo |
+| VM1 | Alertmanager | 9093 | Tiếp nhận và xử lý thông báo cảnh báo |
 | VM2 | Nginx | 80 | Cung cấp dịch vụ Web |
 | VM2 | Node Exporter | 9100 | Cung cấp Metrics của VM2 |
 | VM3 | Node Exporter | 9100 | Cung cấp Metrics của VM3 |
@@ -343,35 +343,27 @@ Thông qua kết quả, có thể xác định nguồn NTP đang được lựa 
 
 Thực hiện lệnh:
 
-```bash
 systemctl status chrony --no-pager
-```
 
 Lệnh này hiển thị trạng thái hoạt động của dịch vụ Chrony mà không cần mở giao diện phân trang.
 
-Trạng thái mong đợi:
+Kết quả kiểm tra thực tế trên cả VM1, VM2 và VM3 đều ghi nhận dịch vụ Chrony có trạng thái:
 
-```text
 Active: active (running)
-```
 
-Kết quả này cho biết dịch vụ Chrony đang chạy trên máy ảo.
+Kết quả này xác nhận dịch vụ Chrony đang hoạt động trên cả ba máy ảo.
 
-Việc kiểm tra được thực hiện trên cả ba máy nhằm đảm bảo dịch vụ đồng bộ thời gian được triển khai và hoạt động theo cấu hình.
-### 5.8. Tổng hợp kết quả kiểm tra đồng bộ thời gian với bảng sau:
+### 5.8. Tổng hợp kết quả đồng bộ thời gian
 
-|Máy ảo|	|Múi giờ|	|Đồng bộ|	|Nguồn NTP	Độ lệch System time|
-|VM1|	|Asia/Ho_Chi_Minh|	|Yes|	|ntp-nts-3.ps5.canonical.com|	|Chậm |0.000195037 giây|
-|VM2|	|Asia/Ho_Chi_Minh|	|Yes|	|ntp-nts-3.ps5.canonical.com|	|Chậm |0.000179613 giây|
-|VM3|	|Asia/Ho_Chi_Minh|	|Yes|	|ntp-nts-3.ps5.canonical.com|	|Chậm| |0.000000003 giây|
+Kết quả đối chiếu từ `timedatectl`, `chronyc tracking` và `chronyc sources -v` trên ba máy ảo:
 
-Kết quả kiểm tra cho thấy cả ba máy ảo VM1, VM2 và VM3 đều sử dụng
-múi giờ Asia/Ho_Chi_Minh, trạng thái đồng bộ đồng hồ hệ thống là
-Yes và dịch vụ NTP đang hoạt động.
+| Máy ảo | Múi giờ | Đồng bộ | Nguồn NTP | Độ lệch |
+|---|---|---|---|---|
+| VM1 | `Asia/Ho_Chi_Minh` | Yes | `ntp-nts-3.ps5.canonical.com` | Chậm 0,000195037 giây |
+| VM2 | `Asia/Ho_Chi_Minh` | Yes | `ntp-nts-3.ps5.canonical.com` | Chậm 0,000179613 giây |
+| VM3 | `Asia/Ho_Chi_Minh` | Yes | `ntp-nts-2.ps5.canonical.com` | Chậm 0,000000003 giây |
 
-Các máy ảo đều lựa chọn nguồn thời gian
-ntp-nts-3.ps5.canonical.com. Độ lệch System time ghi nhận rất nhỏ,
-cho thấy thời gian giữa các máy ảo đã được đồng bộ tốt.
+Cả ba máy ảo đều sử dụng múi giờ Việt Nam và có trạng thái đồng bộ `Yes`. Theo kết quả kiểm tra, VM1 và VM2 đang sử dụng nguồn NTP `ntp-nts-3.ps5.canonical.com`, trong khi VM3 sử dụng nguồn NTP `ntp-nts-2.ps5.canonical.com`. Độ lệch thời gian được ghi nhận trong kết quả `chronyc tracking` trên cả ba máy đều rất nhỏ, cho thấy hệ thống đã đồng bộ thời gian ổn định.
 
 ## 6. Tổng hợp Tailscale và các endpoint giám sát
 
@@ -416,6 +408,8 @@ Nếu VM1 ngừng hoạt động, giao diện Prometheus và Grafana sẽ
 không thể truy cập. Đồng thời, hoạt động thu thập dữ liệu,
 đánh giá điều kiện cảnh báo và gửi thông báo cảnh báo thông qua
 Alertmanager cũng bị gián đoạn.
+
+Theo thiết kế tại tài liệu `docs/design/architecture-and-alert-flow.md` (Pull Request #36, liên quan đến Jira SCRUM-65 – Kiến trúc hệ thống và luồng cảnh báo), bộ Heartbeat độc lập chạy trên VM2 được thiết kế để phát hiện tình trạng VM1 mất kết nối và gửi thông báo trực tiếp đến Telegram. Cơ chế này giúp duy trì khả năng cảnh báo khi Monitoring Server VM1 ngừng hoạt động, không phụ thuộc hoàn toàn vào Alertmanager trên VM1.
 
 Nếu VM2 ngừng hoạt động, dịch vụ Nginx và Node Exporter trên VM2 sẽ không thể truy cập. VM1 và VM3 vẫn có thể hoạt động độc lập.
 
@@ -575,16 +569,17 @@ Sau quá trình thực hiện các nhiệm vụ trong tuần 5, ghi nhận các 
 
 **Thư mục lưu ảnh:** `infra/evidence/4-12-2026/vm2-week-05/`
 
-|STT|	|Tên hình ảnh|	|Nội dung minh chứng|
-|01| |01-vm2-check-ip-address.png|	|Kiểm tra địa chỉ IP và trạng thái các giao diện mạng VM2 bằng lệnh ip -br a|
-|02| |02-vm2-nginx-server-status.png|	|Kiểm tra trạng thái hoạt động của dịch vụ Nginx|
-|03| |03-vm2-node-exporter-status.png|	|Kiểm tra trạng thái hoạt động của dịch vụ Node Exporter|
-|04| |04-vm2-check-service-ports.png|	|Kiểm tra các cổng dịch vụ đang lắng nghe trên VM2|
-|05| |05-vm1-check-vm2-metrics-9100.png| |Kiểm tra VM1 truy cập endpoint Metrics của VM2 thông qua cổng TCP 9100|
-|06| |06-vm2-tailscale-status.png|	|Kiểm tra danh sách thiết bị và địa chỉ IP trong mạng Tailscale|
-|07| |07-vm2-tailscaled-service-status.png|	|Kiểm tra trạng thái hoạt động của dịch vụ Tailscale|
-|08| |08-vm1-access-vm2-metrics.png|	|Kiểm tra khả năng truy cập dữ liệu Metrics của VM2 từ VM1 thông qua Tailscale|
-|09| |09-vm2-check-prometheus.png|	|Kiểm tra Target VM2 trên giao diện Prometheus|
+| STT | Tên hình ảnh | Nội dung minh chứng |
+|---|---|---|
+| 01 | `01-vm2-check-ip-address.png` | Kiểm tra địa chỉ IP và trạng thái các giao diện mạng VM2 bằng lệnh `ip -br a` |
+| 02 | `02-vm2-nginx-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Nginx |
+| 03 | `03-vm2-node-exporter-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Node Exporter |
+| 04 | `04-vm2-node-exporter-port-9100.png` | Kiểm tra Node Exporter đang lắng nghe trên cổng TCP 9100 |
+| 05 | `05-vm1-check-vm2-metrics-9100.png` | VM1 kiểm tra dữ liệu Metrics của VM2 qua cổng 9100 |
+| 06 | `06-vm2-tailscale-status.png` | Kiểm tra danh sách thiết bị và địa chỉ IP trong mạng Tailscale |
+| 07 | `07-vm2-tailscaled-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Tailscale |
+| 08 | `08-vm1-access-vm2-metrics.png` | Kiểm tra VM1 truy cập endpoint Metrics của VM2 thông qua Tailscale |
+| 09 | `09-vm2-prometheus-target-up.png` | Kiểm tra Target VM2 hiển thị trạng thái UP trên giao diện Prometheus |
 
 ### 9.2. Hình ảnh kiểm tra thời gian VM1 (Hình 10-15)
 
@@ -612,7 +607,7 @@ Sau quá trình thực hiện các nhiệm vụ trong tuần 5, ghi nhận các 
 | 20 | `20-vm2-chrony-sources.png` | Kiểm tra các nguồn máy chủ NTP |
 | 21 | `21-vm2-chrony-status.png` | Kiểm tra trạng thái hoạt động Chrony |
 
-### 9.4. Hình ảnh kiểm tra thời gian VM3(Hình 22-27) 
+### 9.4. Hình ảnh kiểm tra thời gian VM3 (Hình 22–27)
 
 **Thư mục lưu ảnh:** `infra/evidence/4-12-2026/vm2-week-05/`
 
@@ -626,7 +621,7 @@ Sau quá trình thực hiện các nhiệm vụ trong tuần 5, ghi nhận các 
 | 27 | `27-vm3-chrony-status.png` | Kiểm tra trạng thái hoạt động Chrony |
 
 
-##  10. Kết luận
+## 10. Kết luận
 
 Trong tuần 5, công việc tập trung vào kiểm tra hoạt động của VM2 – Web Server, kết nối giữa các máy ảo và khả năng giám sát VM2 trên Prometheus.
 
