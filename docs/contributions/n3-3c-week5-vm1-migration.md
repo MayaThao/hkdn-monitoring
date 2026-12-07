@@ -154,7 +154,7 @@ Sau khi thực hiện triển khai và kiểm tra:
 
 Thư mục:
 
-`monitoring/evidence/04-12-2026/migration/`
+`monitoring/evidence/04-12-2026/vm1-migration/`
 
 | STT | Tên ảnh | Nội dung minh chứng |
 |---|---|---|
