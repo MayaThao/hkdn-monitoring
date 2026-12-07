@@ -42,7 +42,7 @@ Hệ thống gồm ba máy ảo được phân chia theo chức năng:
 
 | Máy ảo | Vai trò | Các thành phần chính |
 |---|---|---|
-| VM1 | Monitoring Server | Prometheus, Grafana, Node Exporter |
+| VM1 | Monitoring Server | Prometheus, Grafana, Node Exporter, Alertmanager |
 | VM2 | Web Server | Nginx, Prometheus Node Exporter |
 | VM3 | Database Server | MySQL, Node Exporter, MySQL Exporter |
 
@@ -63,6 +63,7 @@ Tailscale được sử dụng để tạo kết nối mạng riêng giữa các
 | VM1 | Prometheus | 9090 | Thu thập và truy vấn Metrics |
 | VM1 | Grafana | 3000 | Hiển thị Dashboard giám sát |
 | VM1 | Node Exporter | 9100 | Cung cấp Metrics của VM1 |
+| VM1 | 	Alertmanager | 9093 | Tiếp nhận và xử lý thông báo cảnh báo |
 | VM2 | Nginx | 80 | Cung cấp dịch vụ Web |
 | VM2 | Node Exporter | 9100 | Cung cấp Metrics của VM2 |
 | VM3 | Node Exporter | 9100 | Cung cấp Metrics của VM3 |
@@ -91,7 +92,7 @@ Tiến hành kiểm tra dịch vụ Nginx bằng lệnh:
 sudo systemctl status nginx
 ```
 
-Kết quả cần hiển thị:
+Kết quả kiểm tra thực tế :
 
 ```text
 Active: active (running)
@@ -109,7 +110,7 @@ Thực hiện kiểm tra trạng thái dịch vụ:
 sudo systemctl status prometheus-node-exporter
 ```
 
-Kết quả cần có:
+Kết quả kiểm tra thực tế :
 
 ```text
 Active: active (running)
@@ -181,7 +182,12 @@ Sau khi kiểm tra Tailscale trên VM2, phối hợp với thành viên phụ tr
 curl http://100.96.202.53:9100/metrics | head
 ```
 
-Nếu nhận được dữ liệu Metrics, có thể xác nhận VM1 truy cập thành công endpoint Node Exporter trên VM2.
+Kết quả kiểm tra thực tế ghi nhận VM1 truy cập thành công
+endpoint Node Exporter trên VM2 thông qua địa chỉ Tailscale
+100.96.202.53:9100 và nhận được dữ liệu Metrics.
+
+Điều này xác nhận kết nối giữa VM1 và VM2 hoạt động bình thường
+và VM1 có thể truy cập dữ liệu giám sát do VM2 cung cấp.
 
 ### 4.7. Phối hợp kiểm tra Target VM2 trên Prometheus
 
@@ -210,7 +216,9 @@ UP
 
 Kết quả phối hợp kiểm tra ghi nhận VM2 xuất hiện trên Prometheus với trạng thái `UP`.
 
-Điều này xác nhận Node Exporter trên VM2 đang cung cấp dữ liệu và Monitoring Server có thể thu thập Metrics từ Web Server.
+Lưu ý: Hình ảnh minh chứng số 09 được chụp trước khi cập nhật
+tên Job trong cấu hình Prometheus. 
+Theo cấu hình Prometheus được cập nhật trong Pull Request liên quan đến nhiệm vụ SCRUM-40, Target VM2 sử dụng nhãn job="node" và host="vm-web". Cấu hình này giúp phân biệt Target VM2 trong hệ thống giám sát.
 
 ## 5. Kiểm tra và đồng bộ thời gian trên VM1, VM2 và VM3 
 
@@ -350,7 +358,20 @@ Active: active (running)
 Kết quả này cho biết dịch vụ Chrony đang chạy trên máy ảo.
 
 Việc kiểm tra được thực hiện trên cả ba máy nhằm đảm bảo dịch vụ đồng bộ thời gian được triển khai và hoạt động theo cấu hình.
+### 5.8. Tổng hợp kết quả kiểm tra đồng bộ thời gian với bảng sau:
 
+|Máy ảo|	|Múi giờ|	|Đồng bộ|	|Nguồn NTP	Độ lệch System time|
+|VM1|	|Asia/Ho_Chi_Minh|	|Yes|	|ntp-nts-3.ps5.canonical.com|	|Chậm |0.000195037 giây|
+|VM2|	|Asia/Ho_Chi_Minh|	|Yes|	|ntp-nts-3.ps5.canonical.com|	|Chậm |0.000179613 giây|
+|VM3|	|Asia/Ho_Chi_Minh|	|Yes|	|ntp-nts-3.ps5.canonical.com|	|Chậm| |0.000000003 giây|
+
+Kết quả kiểm tra cho thấy cả ba máy ảo VM1, VM2 và VM3 đều sử dụng
+múi giờ Asia/Ho_Chi_Minh, trạng thái đồng bộ đồng hồ hệ thống là
+Yes và dịch vụ NTP đang hoạt động.
+
+Các máy ảo đều lựa chọn nguồn thời gian
+ntp-nts-3.ps5.canonical.com. Độ lệch System time ghi nhận rất nhỏ,
+cho thấy thời gian giữa các máy ảo đã được đồng bộ tốt.
 
 ## 6. Tổng hợp Tailscale và các endpoint giám sát
 
@@ -375,6 +396,7 @@ Thông qua Tailscale, VM1 có thể truy cập các endpoint Metrics của VM2 v
 | VM1 | Prometheus | `100.88.182.70:9090` |
 | VM1 | Grafana | `100.88.182.70:3000` |
 | VM1 | Node Exporter | `localhost:9100(truy cập nội bộ VM1)` |
+| VM1 | Alertmanager | `100.88.182.70:9093` |
 | VM2 | Nginx | `100.96.202.53:80` |
 | VM2 | Node Exporter | `100.96.202.53:9100` |
 | VM3 | Node Exporter | `100.75.248.109:9100` |
@@ -390,7 +412,10 @@ Các endpoint trên được sử dụng để xác định địa chỉ truy c�
 
 Tailscale đóng vai trò kết nối các máy ảo, trong khi Prometheus đảm nhiệm việc thu thập dữ liệu và Grafana hỗ trợ trực quan hóa thông tin giám sát.
 
-Nếu VM1 ngừng hoạt động, giao diện Prometheus và Grafana sẽ không thể truy cập trong thời gian VM1 tắt. Tuy nhiên, các dịch vụ cục bộ trên VM2 và VM3 có thể tiếp tục hoạt động nếu hai máy này vẫn đang chạy.
+Nếu VM1 ngừng hoạt động, giao diện Prometheus và Grafana sẽ
+không thể truy cập. Đồng thời, hoạt động thu thập dữ liệu,
+đánh giá điều kiện cảnh báo và gửi thông báo cảnh báo thông qua
+Alertmanager cũng bị gián đoạn.
 
 Nếu VM2 ngừng hoạt động, dịch vụ Nginx và Node Exporter trên VM2 sẽ không thể truy cập. VM1 và VM3 vẫn có thể hoạt động độc lập.
 
@@ -550,17 +575,17 @@ Sau quá trình thực hiện các nhiệm vụ trong tuần 5, ghi nhận các 
 
 **Thư mục lưu ảnh:** `infra/evidence/4-12-2026/vm2-week-05/`
 
-| STT | Tên hình ảnh | Nội dung minh chứng |
-|---|---|---|
-| 01 | `01-vm2-check-ip-address.png` | Kiểm tra địa chỉ IP và trạng thái các giao diện mạng VM2 bằng lệnh `ip -br a` |
-| 02 | `02-vm2-nginx-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Nginx |
-| 03 | `03-vm2-node-exporter-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Node Exporter |
-| 04 | `04-vm2-node-exporter-port-9100.png` | Kiểm tra Node Exporter đang lắng nghe trên cổng TCP 9100 |
-| 05 | `05-vm2-node-exporter-metrics-local.png` | Kiểm tra dữ liệu Metrics trên VM2 |
-| 06 | `06-vm2-tailscale-status.png` | Kiểm tra danh sách thiết bị và địa chỉ IP trong mạng Tailscale |
-| 07 | `07-vm2-tailscaled-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Tailscale |
-| 08 | `08-vm1-access-vm2-metrics.png` | Kiểm tra VM1 truy cập endpoint Metrics của VM2 thông qua Tailscale |
-| 09 | `09-vm2-prometheus-target-up.png` | Kiểm tra Target VM2 hiển thị trạng thái UP trên giao diện Prometheus |
+|STT|	|Tên hình ảnh|	|Nội dung minh chứng|
+|01| |01-vm2-check-ip-address.png|	|Kiểm tra địa chỉ IP và trạng thái các giao diện mạng VM2 bằng lệnh ip -br a|
+|02| |02-vm2-nginx-server-status.png|	|Kiểm tra trạng thái hoạt động của dịch vụ Nginx|
+|03| |03-vm2-node-exporter-status.png|	|Kiểm tra trạng thái hoạt động của dịch vụ Node Exporter|
+|04| |04-vm2-check-service-ports.png|	|Kiểm tra các cổng dịch vụ đang lắng nghe trên VM2|
+|05| |05-vm1-check-vm2-metrics-9100.png| |Kiểm tra VM1 truy cập endpoint Metrics của VM2 thông qua cổng TCP 9100|
+|06| |06-vm2-tailscale-status.png|	|Kiểm tra danh sách thiết bị và địa chỉ IP trong mạng Tailscale|
+|07| |07-vm2-tailscaled-service-status.png|	|Kiểm tra trạng thái hoạt động của dịch vụ Tailscale|
+|08| |08-vm1-access-vm2-metrics.png|	|Kiểm tra khả năng truy cập dữ liệu Metrics của VM2 từ VM1 thông qua Tailscale|
+|09| |09-vm2-check-prometheus.png|	|Kiểm tra Target VM2 trên giao diện Prometheus|
+
 ### 9.2. Hình ảnh kiểm tra thời gian VM1 (Hình 10-15)
 
 **Thư mục lưu ảnh:** `infra/evidence/4-12-2026/vm2-week-05/`
