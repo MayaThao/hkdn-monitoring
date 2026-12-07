@@ -80,7 +80,7 @@ Các mã FR/NFR/AC dưới đây là truy vết từ đặc tả. Metric/target 
 | NFR-10 | Bảo mật cơ bản | Rà Git và firewall: không commit token Telegram, mật khẩu DB/Grafana; đổi Grafana default; exporter chỉ cho VM1 truy cập; DB exporter dùng quyền đọc thống kê. AC24 mới là đề xuất. |
 | NFR-11 | Cardinality | Rà relabel; không dùng nhãn biến đổi liên tục; tập `environment`, `host`, `role` hữu hạn và được liệt kê. |
 | NFR-12 | Đồng bộ giờ | Trước mỗi phiên đo kiểm tra NTP/chrony trên 3 VM và máy đo; sai lệch ≤ 1 giây. |
-| NFR-13 | Giới hạn tự giám sát | Rà tài liệu: không tự phát hiện VM1/Prometheus/Alertmanager down hoặc Telegram lỗi qua chính kênh lỗi. Heartbeat ngoài là Could. |
+| NFR-13 | Giới hạn tự giám sát | Heartbeat ngoài được triển khai theo QĐ-07 để giám sát khả năng hoạt động của hệ thống monitoring. Prometheus/Alertmanager không thể tự bảo đảm gửi cảnh báo qua chính thành phần hoặc kênh đang gặp lỗi; lỗi Telegram cần được phát hiện qua cơ chế độc lập. |
 | NFR-14 | Usability | Rà notification trên điện thoại: dòng tiêu đề có severity, alert name, host; dashboard threshold khớp Y_*. |
 | NFR-15 | Thuật ngữ/tài liệu | Rà đúng nhãn environment, thuật ngữ Cloud Simulation/Data Center Simulation, mã truy vết, phạm vi P/M/K. |
 | NFR-16 | Bền vững qua restart | Ghi số series/khoảng lịch sử; restart dịch vụ rồi restart VM1; xác nhận dữ liệu, Grafana dashboard/datasource, Alertmanager silence/log còn; không gửi notification trùng. Liên quan AC12/14 gián tiếp, chưa có AC trực tiếp. |
@@ -89,7 +89,7 @@ Các mã FR/NFR/AC dưới đây là truy vết từ đặc tả. Metric/target 
 
 | Nhóm coverage | Liên kết chính | Ghi chú kiểm soát |
 | --- | --- | --- |
-| AS-01–AS-03 | FR-01, FR-16, FR-21–23, FR-27; NFR-01–03; AC04–06, 09, 10, 15 | Ngưỡng Y_* và F_* chỉ lấy baseline; thống nhất phương pháp RAM; F_DISK cần có trong baseline/AC bản cập nhật. |
+| AS-01–AS-03 | FR-01, FR-16, FR-21–23, FR-27; NFR-01–03; AC04–06, 09, 10, 15 | Lấy Y_* và F_* theo baseline đã chốt; dùng phương pháp RAM thống nhất trong baseline. F_DISK đã được xác định trong baseline và cần áp dụng cùng AC06 khi kiểm thử. |
 | AS-04 | FR-02, FR-17, FR-21–24, FR-27; NFR-01–03,12; AC03,09–11,15 | ICMP phụ thuộc mạng/GĐ-08; dùng TCP probe dự phòng nếu ICMP không khả dụng; phân biệt Host Down và scrape. |
 | AS-05–AS-06 | FR-03, FR-18, FR-21–23, FR-27; AC07, AC20 đề xuất | Kiểm thử âm: dừng Nginx khi VM2 vẫn chạy phải phát hiện AS-05; response time chỉ đánh giá khi probe thành công. |
 | AS-07–AS-08 | FR-04, FR-05, FR-19; AC08, AC21 đề xuất | MySQL/port 3306 đã chốt; metric mysqld_exporter phải kiểm chứng trên `/metrics`; SQL check FR-06 là Could. |
