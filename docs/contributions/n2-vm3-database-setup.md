@@ -426,8 +426,6 @@ curl --max-time 5 -s http://100.75.248.109:9100/metrics | head -n 20
 
 **Hình 10:** Kiểm tra VM1 truy cập Node Exporter trên VM3 (`10-vm1-access-vm3-node-exporter.png`).
 
-## 8. Cấu hình và kiểm tra Prometheus trên VM1
-
 ### 8.1. Bổ sung VM3 vào cấu hình Prometheus
 
 Trên VM1 – Monitoring Server, cập nhật file cấu hình Prometheus:
@@ -436,16 +434,21 @@ Trên VM1 – Monitoring Server, cập nhật file cấu hình Prometheus:
 sudo nano /etc/prometheus/prometheus.yml
 ```
 
-Bổ sung hai Job thu thập dữ liệu từ VM3 vào phần `scrape_configs` hiện có, theo cấu hình thống nhất của hệ thống:
+Trong phần `scrape_configs` hiện có, bổ sung VM3 vào Job `node` đã được cấu hình để giám sát VM1 và VM2. Không tạo thêm Job `node` mới.
+
+Cụ thể, thêm target VM3 (`100.75.248.109:9100`) vào danh sách `targets` của Job `node`, đồng thời giữ nguyên các target và nhãn hiện có của VM1, VM2.
+
+Đối với target VM3 trong Job `node`, sử dụng nhãn:
 
 ```yaml
-  - job_name: 'node'
-    static_configs:
-      - targets: ['100.75.248.109:9100']
         labels:
           host: vm-db
           environment: Server
+```
 
+Tiếp theo, tạo thêm Job `mysql` để thu thập metrics từ MySQL Exporter trên VM3:
+
+```yaml
   - job_name: 'mysql'
     static_configs:
       - targets: ['100.75.248.109:9104']
@@ -454,7 +457,7 @@ Bổ sung hai Job thu thập dữ liệu từ VM3 vào phần `scrape_configs` h
           environment: Data Center Simulation
 ```
 
-**Lưu ý:** Hai Job trên được bổ sung bên trong phần `scrape_configs` hiện có. Không tạo thêm một khóa `scrape_configs:` mới nếu file đã có khóa này.
+**Lưu ý:** Các cấu hình trên được đặt bên trong phần `scrape_configs` hiện có. Không tạo thêm khóa `scrape_configs:` mới và không xóa các target VM1, VM2 đã được cấu hình trước đó.
 
 Kiểm tra tính hợp lệ của cấu hình Prometheus:
 
@@ -474,37 +477,39 @@ Kiểm tra trạng thái dịch vụ:
 sudo systemctl status prometheus
 ```
 
-Sau khi cập nhật, Prometheus sử dụng:
-- Job `node` để thu thập metrics hệ thống từ Node Exporter trên VM3 tại cổng `9100`.
-- Job `mysql` để thu thập metrics cơ sở dữ liệu từ MySQL Exporter trên VM3 tại cổng `9104`.
+Sau khi cập nhật:
+- Job `node` tiếp tục thu thập metrics hệ thống từ VM1, VM2 và VM3 thông qua Node Exporter tại cổng `9100`.
+- Job `mysql` thu thập metrics cơ sở dữ liệu từ MySQL Exporter trên VM3 tại cổng `9104`.
+- Target VM3 sử dụng nhãn `host: vm-db` để nhận diện máy chủ trong hệ thống giám sát.
+### 8.2. Kiểm tra trạng thái các Target trên Prometheus
 
-Cả hai Job đều sử dụng nhãn `host: vm-db` để nhận diện máy chủ VM3.
-
-### 8.2. Kiểm tra Prometheus Targets
-
-Truy cập giao diện Prometheus trên VM1:
+Truy cập giao diện Prometheus trên VM1 thông qua địa chỉ:
 
 ```text
-http://localhost:9090/targets
+http://192.168.56.10:9090/targets
 ```
 
-Kiểm tra trạng thái hai Job thu thập dữ liệu từ VM3:
+Kiểm tra trạng thái các Target sau khi bổ sung VM3 vào cấu hình Prometheus.
 
-- `node`: Thu thập metrics hệ thống từ Node Exporter trên VM3.
-- `mysql`: Thu thập metrics cơ sở dữ liệu từ MySQL Exporter trên VM3.
+**Kết quả kiểm tra thực tế:**
 
-**Kết quả mong đợi:** Hai Job `node` và `mysql` hiển thị trạng thái `UP`, cho biết Prometheus có thể truy cập các Exporter trên VM3 và thu thập dữ liệu thành công.
+- Job `node`: cả 3 Target tương ứng với VM1, VM2 và VM3 đều hiển thị trạng thái `UP` (3/3 UP).
+- Job `mysql`: Target MySQL Exporter trên VM3 tại địa chỉ `100.75.248.109:9104` hiển thị trạng thái `UP` (1/1 UP).
+- Job `prometheus`: Target Prometheus trên VM1 hiển thị trạng thái `UP` (1/1 UP).
+- Các nhãn nhận diện của VM3 được ghi nhận chính xác, bao gồm `host="vm-db"` và nhãn `environment` tương ứng với từng Job.
 
-**Hình 11:** Giao diện Prometheus Targets hiển thị trạng thái các Job giám sát VM3 (`11-vm1-prometheus-targets-vm3.png`).
+**Kết luận:** Prometheus trên VM1 đã thu thập dữ liệu thành công từ Node Exporter của cả ba máy chủ VM1, VM2, VM3 và MySQL Exporter trên VM3. Các Target được kiểm tra đều hoạt động bình thường, xác nhận việc tích hợp VM3 vào hệ thống giám sát đã hoàn thành.
+
+**Hình 11.** Kết quả kiểm tra trạng thái các Target VM3 trên giao diện Prometheus (`11-vm1-prometheus-targets-vm3.png`).
 ### 8.3. Kiểm tra chỉ số MySQL
 
-Trên giao diện Prometheus, nhập truy vấn PromQL:
+Trên giao diện Prometheus, nhập truy vấn PromQL sau để kiểm tra khả năng kết nối giữa MySQL Exporter và MySQL Server trên VM3:
 
 ```promql
 mysql_up{job="mysql", host="vm-db"}
 ```
 
-Kết quả mong đợi:
+**Kết quả kiểm tra thực tế:**
 
 ```text
 mysql_up{environment="Data Center Simulation", host="vm-db", instance="100.75.248.109:9104", job="mysql"} 1
@@ -517,9 +522,9 @@ Trong đó:
 - `instance="100.75.248.109:9104"`: Địa chỉ IP và cổng của MySQL Exporter trên VM3.
 - Giá trị `1`: Cho biết MySQL Exporter kết nối thành công đến MySQL Server.
 
-**Kết quả:** Prometheus truy vấn được chỉ số `mysql_up` với giá trị `1`, xác nhận MySQL Exporter có thể kết nối đến MySQL Server.
+**Kết luận:** Prometheus truy vấn thành công chỉ số `mysql_up` với giá trị `1`, xác nhận MySQL Exporter trên VM3 đang hoạt động và kết nối thành công đến MySQL Server.
 
-**Hình 12:** Kết quả truy vấn `mysql_up{job="mysql", host="vm-db"}` trên Prometheus (`12-vm1-prometheus-mysql-up.png`).
+**Hình 12.** Kết quả truy vấn `mysql_up{job="mysql", host="vm-db"}` trên giao diện Prometheus (`12-vm1-prometheus-mysql-up.png`).
 ## 9. Kiểm tra cấu hình Alert Rules
 
 Trên VM1, kiểm tra tính hợp lệ của file cấu hình cảnh báo:
