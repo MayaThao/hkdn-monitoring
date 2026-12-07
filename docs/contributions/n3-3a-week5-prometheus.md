@@ -210,21 +210,6 @@ monitoring/evidence/2026-12-05/week5-prometheus-vm1/
 | [06-prometheus-targets-up.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/06-prometheus-targets-up.png) | Minh chứng kiểm tra targets |
 | [07-prometheus-targets-up.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/07-prometheus-targets-up.png) | Minh chứng kiểm tra targets |
 
-### 7.2. Kiểm tra cấu hình và alert rules
-
-| Minh chứng | Nội dung |
-|---|---|
-| [08-prometheus-scrape-configuration.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/08-prometheus-scrape-configuration.png) | Cấu hình scrape của Prometheus |
-| [09-check-config-alert-rule.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/09-check-config-alert-rule.png) | Kiểm tra cấu hình và alert rules bằng promtool |
-
-### 7.3. Kiểm tra Alertmanager và Watchdog
-
-| Minh chứng | Nội dung |
-|---|---|
-| [10-alertmanager-service-status.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/10-alertmanager-service-status.png) | Trạng thái dịch vụ Alertmanager |
-| [11-alertmanager-integration.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/11-alertmanager-integration.png) | Kiểm tra tích hợp Prometheus và Alertmanager |
-| [12-watchdog-alert-firing.jpg](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/12-watchdog-alert-firing.jpg) | Watchdog ở trạng thái firing |
-| [13-vm2-alertmanager-api-tailscale.png](../../monitoring/evidence/2026-12-05/week5-prometheus-vm1/13-vm2-alertmanager-api-tailscale.png) | Kiểm tra API Alertmanager qua kết nối Tailscale từ VM2 |
 
 ## 8. Kết quả thực hiện
 
