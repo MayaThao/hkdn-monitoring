@@ -572,7 +572,7 @@ Sau quá trình thực hiện các nhiệm vụ trong tuần 5, ghi nhận các 
 | STT | Tên hình ảnh | Nội dung minh chứng |
 |---|---|---|
 | 01 | `01-vm2-check-ip-address.png` | Kiểm tra địa chỉ IP và trạng thái các giao diện mạng VM2 bằng lệnh `ip -br a` |
-| 02 | `02-vm2-nginx-service-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Nginx |
+| 02 | `02-vm2-nginx-server-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Nginx |
 | 03 | `03-vm2-node-exporter-status.png` | Kiểm tra trạng thái hoạt động của dịch vụ Node Exporter |
 | 04 | `04-vm2-check-service-ports.png` | Kiểm tra các cổng dịch vụ đang lắng nghe trên VM2 |
 | 05 | `05-vm1-check-vm2-metrics-9100.png` | VM1 kiểm tra dữ liệu Metrics của VM2 qua cổng 9100 |
