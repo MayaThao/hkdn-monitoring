@@ -1,0 +1,137 @@
+# Khung Test Plan Tuần 4
+
+N4.7  |  Hệ thống giám sát máy chủ, Cloud và trung tâm dữ liệu
+
+Kế hoạch kiểm thử prototype Monitoring trên 3 VM. Tài liệu liên kết yêu cầu FR/NFR, tình huống AS và tiêu chí AC; xác định cách chạy, bằng chứng và điều kiện đạt. Đây là khung lập kế hoạch, chưa phải biên bản kết quả chạy. Mọi ngưỡng và thời gian đo lấy từ `baseline.md` (BL-xx), không đặt lại trong tài liệu này.
+
+## 1. Thông tin và mục tiêu
+
+| Mục | Nội dung |
+| --- | --- |
+| Dự án / mã yêu cầu | N4.7 Monitoring / SCRUM-46; Test Plan Nhóm 4 |
+| Mốc | Tuần 4 – hoàn thiện khung kiểm thử |
+| Mục tiêu | Xác định coverage và phương pháp kiểm chứng yêu cầu FR-01–FR-28, NFR-01–NFR-16 và AS-01–AS-10 trong phạm vi prototype. |
+| Phạm vi hạ tầng | 3 VM: VM1 Monitoring (Prometheus, Grafana, Alertmanager, Blackbox Exporter, Node Exporter); VM2 Web (Nginx, Node Exporter); VM3 Database (MySQL, mysqld_exporter, Node Exporter). |
+| Kênh cảnh báo | Telegram, 1 receiver chính; không ghi token hoặc bí mật trong tài liệu. |
+| Phiên bản / trạng thái | 0.2 – cập nhật theo requirements-fr-nfr; kế hoạch. Trạng thái test case mặc định: Not Run. |
+| Người chạy / ngày / commit | Điền tại mỗi phiên thực hiện. |
+
+## 2. Quy ước, phạm vi và giới hạn
+
+| Quy ước | Áp dụng trong kế hoạch |
+| --- | --- |
+| Phạm vi P | Prototype – triển khai và kiểm thử thật trên 3 VM. |
+| Phạm vi M | Mô phỏng logic trên chính 3 VM, dùng nhãn `environment` và kịch bản sự cố có kiểm soát; không thêm hạ tầng. |
+| Phạm vi K | Khảo sát; không triển khai và không nghiệm thu. |
+| Nhãn | `environment` chỉ nhận `Server`, `Cloud Simulation`, `Data Center Simulation`; mọi target có `host`; thành phần Monitoring dùng `role="monitoring"`. |
+| Cloud / Data Center | Dùng đúng thuật ngữ `Cloud Simulation` / `Data Center Simulation`. Nền tảng Cloud thực tế, phần cứng Data Center thực tế và các hạng mục ngoài 3 VM không thuộc prototype. |
+| Baseline | `baseline.md` là nguồn duy nhất cho BL-xx, gồm Y/F/X/W/N/T/R và tham số cấu hình. Nếu chưa có/chưa được duyệt, test case tương ứng Blocked hoặc ghi giá trị Draft theo baseline. |
+| Tiêu chí nghiệm thu | Tham chiếu mã AC trong `acceptance_criteria_0.3.md`; không tự suy diễn nội dung AC khi nguồn tiêu chí chi tiết chưa nằm trong tài liệu đầu vào. |
+| Ưu tiên | MoSCoW: Must bắt buộc; Should thực hiện khi đủ điều kiện; Could mở rộng. Ghi riêng Phạm vi P/M/K. |
+
+Ngoài phạm vi K: API/autoscaling hoặc dịch vụ thương mại trên nền tảng Cloud thực tế; thiết bị vật lý, IPMI/BMC/RAID, UPS, điện, làm mát, rack, thiết bị mạng SNMP chuyên dụng; nhiều site/cụm; Kubernetes quy mô lớn; tự động khắc phục và giám sát bảo mật chuyên sâu.
+
+## 3. Điều kiện vào, ra và nguyên tắc an toàn
+
+| Điều kiện vào | Điều kiện ra |
+| --- | --- |
+| Topology 3 VM và target thực tế được ghi nhận; thời gian các VM và máy đo đồng bộ sai lệch ≤ 1 giây theo NFR-12. | Mỗi ca có Pass/Fail/Blocked/Not Run, dấu thời gian, commit/phiên bản và bằng chứng. |
+| Các BL cần cho ca đã có trong baseline; khi thiếu baseline value thì không tự đặt ngưỡng để kết luận. | Must trong phạm vi và điều kiện đủ đã chạy; defect và phần phụ thuộc còn mở được ghi rõ. |
+| Có quyền thực hiện sự cố kiểm soát được và kế hoạch khôi phục; dùng môi trường test. | Cấu hình/dịch vụ được khôi phục; rule test được dọn; không còn tác động ngoài dự kiến. |
+| Rule/config qua `promtool check config`, `promtool check rules`, `amtool check-config` theo loại file. | Báo cáo không tuyên bố đạt nếu chỉ có thiết kế hoặc metric chưa xác minh. |
+
+- Không dừng VM1 để kiểm thử AS-04: Monitoring không thể tự cảnh báo khi chính VM1, Prometheus hoặc Alertmanager ngừng hoạt động (NFR-13).
+
+- AS-04 phải dùng probe kết nối ICMP hoặc TCP độc lập Node Exporter; `up == 0` chỉ dùng cho AS-09, không đủ để kết luận Host Down.
+
+- Chỉ bật inhibition AS-04 → AS-05/AS-07/AS-09 sau khi probe Host Down đã được xác minh tin cậy. AS-09 của role monitoring không bị inhibition.
+
+- Không chạy tải đồng thời; giới hạn stress-ng và thao tác disk; không gây sự cố trên dịch vụ production.
+
+## 4. Ma trận kiểm thử chức năng theo Alert Scenario
+
+Các mã FR/NFR/AC dưới đây là truy vết từ đặc tả. Metric/target ở VM3 hoặc Blackbox chỉ được đánh dấu đạt sau khi kiểm chứng trên môi trường thật. Với AC chỉ mới đề xuất, ghi rõ trạng thái đề xuất; không xem là tiêu chí đã duyệt.
+
+| Alert Scenario | Tên | Đối tượng / metric | Truy vết FR / NFR / AC | Phương pháp | Kết quả mong đợi | Ưu tiên / phạm vi |
+| --- | --- | --- | --- | --- | --- | --- |
+| AS-01 | CPU Usage High | 3 VM; Node Exporter; `node_cpu_seconds_total` | FR-01,16,21–23,27; NFR-01–03; AC04,09,10,15 | Tạo CPU load giới hạn trên từng VM trong phạm vi test; đo thời gian phát hiện và khôi phục. | Chỉ firing khi vượt Y_CPU đủ F_CPU; nhãn, Telegram và Resolved đúng tiêu chí đã duyệt. | Must / P |
+| AS-02 | Memory Available Low | 3 VM; Node Exporter; MemAvailable, MemTotal | FR-01,16,21–23,27; NFR-01–03; AC05,09,10,15 | Tạo áp lực RAM có giới hạn; dùng phương pháp đo đã chốt trong baseline. | Chỉ firing khi vượt Y_RAM đủ F_RAM; không báo spike ngắn; khôi phục đúng tiêu chí. | Must / P |
+| AS-03 | Disk Usage High | 3 VM; filesystem trong phạm vi; avail/size metric | FR-01,16,21–23,27; NFR-01–03; AC06,09,10,15 | Ghi dữ liệu thử có giới hạn trên filesystem test; xác nhận mountpoint và dọn dữ liệu sau test. | Firing theo Y_DISK/F_DISK đã duyệt; không báo filesystem ngoài phạm vi; khôi phục đúng tiêu chí. | Must / P |
+| AS-04 | Host Down | VM2, VM3; ICMP hoặc TCP probe độc lập exporter | FR-02,17,21–24,27; NFR-01–03,12; AC03,09–11,15 | Ngắt probe có kiểm soát tới host test; không dùng VM1 làm đối tượng tự cảnh báo. | Probe thất bại đủ F_HOST thì cảnh báo; phân biệt host down với exporter lỗi; inhibition đúng phạm vi. | Must / P+M; ICMP phụ thuộc GĐ-08 |
+| AS-05 | Web Service Down | VM2; HTTP Blackbox probe; `probe_success`, HTTP status | FR-03,18,21–24,27; NFR-01–03; AC07,09–11,15 | Dừng Nginx hoặc tạo endpoint HTTP lỗi trên VM2 khi VM vẫn hoạt động. | Phát hiện service down theo F_WEB_DOWN; phân biệt với host down; notification và khôi phục đúng tiêu chí. | Must / P+M |
+| AS-06 | Web Response Time High | VM2; `probe_duration_seconds`, trạng thái HTTP probe | FR-03,18,21–23,27; NFR-02; AC20 (đề xuất) | Tạo độ trễ có kiểm soát khi probe vẫn thành công. | Firing theo Y_WEB_TIME/F_WEB_TIME đã duyệt; không nhầm probe lỗi hoặc timeout thành latency cao. | Should / P+M; AC đề xuất |
+| AS-07 | Database Unreachable | VM3 MySQL TCP 3306; mysqld_exporter bổ trợ | FR-04,05,19,21–24,27; NFR-01–03; AC08–11,15 | Chặn TCP 3306 hoặc dừng MySQL test; kiểm tra riêng exporter và kết nối DB. | Phát hiện DB không truy cập được; phân biệt với VM3 down hoặc exporter lỗi; khôi phục thì Resolved. | Must / P+M |
+| AS-08 | Database Connections High | VM3; metric kết nối từ mysqld_exporter | FR-05,19,21–23,27; NFR-02; AC21 (đề xuất) | Tạo kết nối có kiểm soát trên MySQL test; xác minh metric trước khi chạy và dọn session sau test. | Chỉ firing khi vượt Y_DB_CONN đủ F_DB_CONN đã duyệt; nhãn và khôi phục đúng tiêu chí. | Should / P; metric cần xác minh |
+| AS-09 | Prometheus Scrape Target Failure | Các target; `up`, scrape metrics; role monitoring | FR-07,20–24,27; NFR-01,03,04,13; AC19 | Dừng exporter test hoặc chặn scrape tạm thời; sau đó khôi phục target. | `up=0` đủ F_SCRAPE thì cảnh báo; khi phục hồi `up=1` và alert Resolved; không inhibition cảnh báo role monitoring. | Must / P |
+| AS-10 | Alertmanager Notification Failure | Alertmanager metrics, log và dashboard | FR-08,20–22,27; NFR-13; AC22 (đề xuất) | Tạo lỗi gửi có kiểm soát trên receiver test; xác minh metric/series trước khi kiểm tra. | Ghi nhận lỗi theo tiêu chí đã duyệt; không yêu cầu Telegram báo lỗi qua chính receiver đang hỏng. | Should / P; AC đề xuất |
+## 5. Kiểm thử phi chức năng
+
+| Mã | Yêu cầu | Cách kiểm chứng / tiêu chí |
+| --- | --- | --- |
+| NFR-01 | Notification Time | AS tương ứng; đo từ mốc bắt đầu sự cố đến nhận Telegram; báo riêng Detection Time và Notification Time. Đối chiếu X_* trong BL-13.x. |
+| NFR-02 | Recovery Time | Đo từ mốc khắc phục đến notification Resolved; so với W tại BL-13.10. |
+| NFR-03 | Độ tin cậy cảnh báo | AS-01–AS-05, AS-07, AS-09: 10–20 lượt; tỷ lệ phát hiện đúng 100%; báo min/max/median; kiểm tra không false alert khi không có sự cố trong phiên. AS-09 có khuyến nghị 10 lần nếu thiếu thời gian theo ghi chú P-21. |
+| NFR-04 | Ổn định | Soak test liên tục 24–48 giờ; quan sát `up`, `ALERTS`, target ngoài dự kiến. |
+| NFR-05 | Tài nguyên | Trong soak test đo tài nguyên Prometheus và tải exporter trên cả 3 VM; đối chiếu R và BL-15.1–15.4. Không chạy stress case đồng thời. |
+| NFR-06 | Lưu trữ | Kiểm tra retention theo BL-14 và dung lượng TSDB; bảo đảm không làm Disk VM1 vượt Y_DISK. |
+| NFR-07 | Tái tạo | Thành viên khác dựng theo tài liệu trong ≤ T giờ và đạt AC01, AC02. |
+| NFR-08 | Bảo trì | Rà soát cấu hình theo lớp Server/dịch vụ/Monitoring, file rule tách theo AS, không hard-code IP trong rule. |
+| NFR-09 | Mở rộng | Đánh giá FR-28 (Could): thêm target/nhãn/nguồn không đổi thành phần lõi; chỉ thực hiện khi có nguồn lực. |
+| NFR-10 | Bảo mật cơ bản | Rà Git và firewall: không commit token Telegram, mật khẩu DB/Grafana; đổi Grafana default; exporter chỉ cho VM1 truy cập; DB exporter dùng quyền đọc thống kê. AC24 mới là đề xuất. |
+| NFR-11 | Cardinality | Rà relabel; không dùng nhãn biến đổi liên tục; tập `environment`, `host`, `role` hữu hạn và được liệt kê. |
+| NFR-12 | Đồng bộ giờ | Trước mỗi phiên đo kiểm tra NTP/chrony trên 3 VM và máy đo; sai lệch ≤ 1 giây. |
+| NFR-13 | Giới hạn tự giám sát | Heartbeat ngoài được triển khai theo QĐ-07 để giám sát khả năng hoạt động của hệ thống monitoring. Prometheus/Alertmanager không thể tự bảo đảm gửi cảnh báo qua chính thành phần hoặc kênh đang gặp lỗi; lỗi Telegram cần được phát hiện qua cơ chế độc lập. |
+| NFR-14 | Usability | Rà notification trên điện thoại: dòng tiêu đề có severity, alert name, host; dashboard threshold khớp Y_*. |
+| NFR-15 | Thuật ngữ/tài liệu | Rà đúng nhãn environment, thuật ngữ Cloud Simulation/Data Center Simulation, mã truy vết, phạm vi P/M/K. |
+| NFR-16 | Bền vững qua restart | Ghi số series/khoảng lịch sử; restart dịch vụ rồi restart VM1; xác nhận dữ liệu, Grafana dashboard/datasource, Alertmanager silence/log còn; không gửi notification trùng. Liên quan AC12/14 gián tiếp, chưa có AC trực tiếp. |
+
+## 6. Truy vết và tình trạng điểm cần chốt
+
+| Nhóm coverage | Liên kết chính | Ghi chú kiểm soát |
+| --- | --- | --- |
+| AS-01–AS-03 | FR-01, FR-16, FR-21–23, FR-27; NFR-01–03; AC04–06, 09, 10, 15 | Lấy Y_* và F_* theo baseline đã chốt; dùng phương pháp RAM thống nhất trong baseline. F_DISK đã được xác định trong baseline và cần áp dụng cùng AC06 khi kiểm thử. |
+| AS-04 | FR-02, FR-17, FR-21–24, FR-27; NFR-01–03,12; AC03,09–11,15 | ICMP phụ thuộc mạng/GĐ-08; dùng TCP probe dự phòng nếu ICMP không khả dụng; phân biệt Host Down và scrape. |
+| AS-05–AS-06 | FR-03, FR-18, FR-21–23, FR-27; AC07, AC20 đề xuất | Kiểm thử âm: dừng Nginx khi VM2 vẫn chạy phải phát hiện AS-05; response time chỉ đánh giá khi probe thành công. |
+| AS-07–AS-08 | FR-04, FR-05, FR-19; AC08, AC21 đề xuất | MySQL/port 3306 đã chốt; metric mysqld_exporter phải kiểm chứng trên `/metrics`; SQL check FR-06 là Could. |
+| AS-09–AS-10 | FR-07, FR-08, FR-20–24; NFR-13; AC19 bắt buộc, AC22 đề xuất | AS-10 chỉ phát hiện qua metric/dashboard; Telegram lỗi có thể khiến chính alert không được gửi. |
+| Dashboard/provisioning/security | FR-11–15, FR-26; NFR-08,10,11,14; AC12,13,17 | AC23 (lọc environment/host) và AC24 (secrets/password) là đề xuất bổ sung, chưa phải AC đã phê duyệt. |
+| Vận hành dài hạn | FR-10; NFR-04–07,12,16; AC01,02,12,14 | Tách soak, đo tài nguyên, retention, tái tạo môi trường và restart persistence thành các phiên riêng. |
+
+## 7. Quy trình thực hiện và mẫu ghi nhận
+
+1. Ghi phiên bản cấu hình, branch/commit, phiên bản dịch vụ, VM/target, giờ hệ thống và BL áp dụng.
+
+1. Kiểm tra điều kiện vào, metric nền và target health; lưu truy vấn hoặc ảnh trước khi gây sự cố.
+
+1. Sao lưu config; áp dụng đúng một kịch bản sự cố có kiểm soát; ghi các mốc T0 sự cố, T1 detection, T2 Telegram, T3 khắc phục, T4 Resolved.
+
+1. Đối chiếu điều kiện alert, labels, Dashboard, notification, thời gian và trạng thái khôi phục với tiêu chí tương ứng.
+
+1. Khôi phục dịch vụ/tài nguyên; xác nhận metrics bình thường và resolved; xóa alert rule/kịch bản tạm; xác nhận cấu hình sạch.
+
+1. Đặt trạng thái ca; lưu bằng chứng theo ID test case; tạo defect nếu sai khác; không ghi secrets trong ảnh hoặc log.
+
+| Test Case ID | Run # | Trạng thái | T0–T4 / đo được | Bằng chứng | Defect / ghi chú |
+| --- | --- | --- | --- | --- | --- |
+| Điền mã | 01 | Not Run | TBD | TBD | TBD |
+
+| Trạng thái | Quy tắc |
+| --- | --- |
+| Pass | Kết quả khớp tiêu chí đã duyệt và có bằng chứng. |
+| Fail | Sai khác tái hiện được; ghi bước, dấu thời gian, log/ảnh và defect. |
+| Blocked | Thiếu metric, target, baseline, quyết định hoặc quyền thao tác; nêu phụ thuộc. |
+| Not Run | Chưa thực hiện; không tính là đạt. |
+
+## 8. Checklist đóng khung tuần 4
+
+- [ ] Xác nhận topology và target trên đủ 3 VM; Node Exporter hiện diện cả VM1/VM2/VM3 theo FR-01.
+
+- [ ] Chốt ngưỡng/phương pháp/for và liên kết giá trị BL từ baseline.md; không chép ngưỡng riêng vào test plan.
+
+- [ ] Xác minh Blackbox ICMP/TCP, HTTP probe và MySQL TCP 3306; xác minh metric mysqld_exporter trên VM3.
+
+- [ ] Xác nhận tiêu chí AC nguồn; đánh dấu rõ AC20/21/22/23/24 nếu còn là đề xuất.
+
+- [ ] Chuẩn bị kịch bản test an toàn, bằng chứng, khôi phục và cleanup cho từng case.
+
+- [ ] Đăng ký các ca NFR-01–16 theo môi trường và lịch của Nhóm 4; NFR-03 cần thời lượng lặp và NFR-04 cần 24–48 giờ.
