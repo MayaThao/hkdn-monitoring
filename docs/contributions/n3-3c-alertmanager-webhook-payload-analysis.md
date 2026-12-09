@@ -18,22 +18,22 @@ Công việc nhằm:
 |---|---|
 | Máy chủ | VM1 – vm1-monitoring |
 | Hệ điều hành | Ubuntu 26.04.1 LTS |
-| Prometheus | 3.16.0 |
+| Prometheus | 2.53.5+ds1 |
 | Alertmanager | 0.35.1 |
 | Prometheus Web UI | http://100.88.182.70:9090 |
 | Alertmanager Web UI | http://100.88.182.70:9093 |
-| Webhook Receiver | Python HTTP Server |
-| Webhook Receiver URL | http://127.0.0.1:5001/webhook |
-| Health Check | http://127.0.0.1:5001/health |
+| Webhook Receiver | Python HTTP Server (phục vụ kiểm thử) |
+| Webhook Receiver URL | `http://127.0.0.1:5001/webhook` (sử dụng trong kiểm thử) |
+| Health Check | `http://127.0.0.1:5001/health` (sử dụng trong kiểm thử) |
 | Thư mục lưu payload trên VM1 | /tmp/hkdn-webhook-samples/ |
 
 ### 2.1. Cấu hình Webhook
 
-Webhook được bổ sung vào receiver `telegram-group` trong file:
+Trong giai đoạn kiểm thử ngày 07/12/2026, Webhook được bổ sung vào receiver `telegram-group` trong file:
 
 `/etc/alertmanager/alertmanager.yml`
 
-Cấu hình:
+Cấu hình sử dụng:
 
 ```yaml
 webhook_configs:
@@ -43,11 +43,11 @@ webhook_configs:
 
 Trong quá trình kiểm thử, một route và receiver riêng `scrum68-webhook-test` được tạo để nhận thông báo thử nghiệm mà không gửi thông báo kiểm thử đến Telegram.
 
-Sau khi hoàn thành, route và receiver kiểm thử đã được gỡ bỏ. Webhook chính trong `telegram-group` vẫn được giữ lại.
+Sau khi hoàn thành kiểm thử, route và receiver `scrum68-webhook-test` đã được gỡ bỏ. Cấu hình `webhook_configs` trong receiver `telegram-group` cũng đã được gỡ khỏi VM1.
 
-Cấu hình hiện tại giữ receiver `telegram-group`, trong đó có cả `telegram_configs` và `webhook_configs`.
+Cấu hình Alertmanager hiện tại chỉ giữ `telegram_configs` trong receiver `telegram-group`. Cấu hình này đã được kiểm tra bằng `amtool check-config` và xác nhận hợp lệ.
 
-Do đó, cảnh báo được định tuyến đến `telegram-group` có thể được gửi đồng thời đến Telegram và Webhook Receiver.
+Webhook sẽ được tích hợp trở lại theo đặc tả RD-3, cấu hình C3 trong PR #48.
 
 ### 2.2. Cấu hình gom nhóm hiện tại
 
@@ -455,17 +455,21 @@ Payload AS-09 thực tế có generatorURL trỏ đến truy vấn Prometheus.
 
 ### 7.5. Receiver trong payload thử nghiệm
 
-Hai payload mẫu ghi nhận:
+Hai payload kiểm thử thủ công ghi nhận:
 
 `receiver: scrum68-webhook-test`
 
-Đây là receiver riêng được tạo trong giai đoạn kiểm thử. Cấu hình này đã được gỡ bỏ sau khi hoàn thành thử nghiệm.
+Đây là receiver riêng được tạo trong giai đoạn kiểm thử và đã được gỡ bỏ sau khi hoàn thành.
 
-Webhook chính được giữ trong receiver `telegram-group`.
+Payload AS-09 thực tế ghi nhận:
 
-Payload thủ công: scrum68-webhook-test (receiver thử nghiệm đã gỡ).
+`receiver: telegram-group`
 
-Payload AS-09 thực tế: telegram-group (receiver hiện tại).
+Tại thời điểm thu thập payload AS-09 ngày 07/12/2026, receiver `telegram-group` có cả cấu hình Telegram và Webhook.
+
+Sau khi hoàn thành kiểm thử, `webhook_configs` đã được gỡ khỏi `telegram-group` trên VM1. Cấu hình hiện tại chỉ giữ Telegram.
+
+Webhook sẽ được tích hợp trở lại theo đặc tả RD-3 trong PR #48.
 
 ### 7.6. Quy ước scenario
 
@@ -487,11 +491,12 @@ theo quy ước mã tình huống giám sát.
 7. Phân tích cấu trúc notification và alert.
 8. So sánh các trường dữ liệu giữa hai trạng thái.
 9. Xác định những trường dữ liệu cần thiết cho dịch vụ tương quan cảnh báo.
-10. Gỡ route và receiver kiểm thử tạm thời, giữ nguyên cấu hình Webhook chính và Telegram.
+10. Gỡ route và receiver kiểm thử tạm thời sau khi hoàn thành thu thập dữ liệu.
 11. Kiểm thử thành công cảnh báo thực tế từ Prometheus Alert Rule AS-09.
 12. Thu thập payload firing và resolved từ Alertmanager.
 13. Đối chiếu payload thực tế với payload kiểm thử thủ công.
-14. Xác nhận cấu hình Alertmanager sau khi gỡ receiver thử nghiệm còn 2 receivers và kiểm tra bằng amtool thành công.
+14. Kiểm tra và đồng bộ cấu hình Alertmanager trên VM1 với repository, gỡ `webhook_configs` khỏi receiver `telegram-group`, giữ lại 2 receivers và xác nhận cấu hình hợp lệ bằng `amtool check-config`.
+15. Xác minh phiên bản Prometheus và Alertmanager thực tế trên VM1.
 
 ### 8.1. Kết quả kiểm tra cấu hình sau khi dọn cấu hình thử nghiệm
 
@@ -517,6 +522,20 @@ Alertmanager sau khi khởi động lại hoạt động với trạng thái:
 
 `active (running)`.
 
+Cấu hình sau khi kiểm tra:
+- Receiver `telegram-group` chỉ còn `telegram_configs`.
+- Không còn `webhook_configs` trong cấu hình Alertmanager trên VM1.
+- Tổng số receivers: 2.
+- Tổng số inhibit rules: 1.
+
+Phiên bản phần mềm được xác minh trực tiếp trên VM1:
+
+```text
+prometheus, version 2.53.5+ds1
+alertmanager, version 0.35.1
+```
+Cấu hình trên VM1 đã được đồng bộ với file `alertmanager.yml` trong repository. Cấu hình hiện tại không còn `webhook_configs` và chỉ giữ cấu hình Telegram trong receiver `telegram-group`.
+
 ## 9. Minh chứng
 
 Các minh chứng được lưu tại:
@@ -535,6 +554,15 @@ Các minh chứng được lưu tại:
 | 08 | `08-alertmanager-config-cleanup.png` | Kiểm tra cấu hình sau khi gỡ receiver thử nghiệm, còn 2 receivers |
 | 09 | `09-as09-prometheus-alert-firing.json` | Payload firing thực tế từ Prometheus AS-09 |
 | 10 | `10-as09-prometheus-alert-resolved.json` | Payload resolved thực tế từ Prometheus AS-09 |
+
+Các minh chứng bổ sung sau khi xử lý review ngày 09/12/2026 được lưu tại:
+
+`monitoring/evidence/09-12-2026/`
+
+| STT | Tên file | Nội dung |
+|---|---|---|
+| 11 | `11-alertmanager-webhook-removed.png` | Xác nhận đã gỡ cấu hình Webhook khỏi receiver `telegram-group` trên VM1 và kiểm tra cấu hình Alertmanager |
+| 12 | `12-vm1-prometheus-alertmanager-versions.png` | Xác minh phiên bản Prometheus 2.53.5+ds1 và Alertmanager 0.35.1 trên VM1 |
 
 Lưu ý: Ảnh số 02 và các payload số 06–07 ghi nhận cấu hình và dữ liệu trong giai đoạn kiểm thử trước khi dọn route/receiver tạm thời.
 
