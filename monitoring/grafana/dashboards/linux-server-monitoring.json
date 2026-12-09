@@ -15,12 +15,597 @@
       }
     ]
   },
-  "description": "Dashboard thử nghiệm giám sát CPU, RAM, Disk và Network trên Ubuntu Server.",
+  "description": "Giám sát 3 máy chủ: tổng quan trạng thái máy chủ, dịch vụ và cảnh báo; chi tiết CPU, RAM, Disk, Network theo từng máy.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
   "liveNow": false,
   "panels": [
+    {
+      "type": "row",
+      "id": 9,
+      "title": "Tổng quan hệ thống",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "type": "stat",
+      "id": 10,
+      "title": "Số VM đang UP",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "pluginVersion": "13.3.1",
+      "description": "Số máy chủ có Node Exporter đang trả lời Prometheus (job node). Tổng số VM theo BL-16.1 là 3.",
+      "gridPos": {
+        "h": 7,
+        "w": 5,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "unit": "suffix: / 3",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "green",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 48
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "count(max by (host) (up{job=\"node\"}) == 1) or vector(0)",
+          "instant": true,
+          "range": false,
+          "legendFormat": "VM đang UP",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "id": 11,
+      "title": "Trạng thái máy chủ",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "pluginVersion": "13.3.1",
+      "description": "Trạng thái 3 máy chủ theo up{job=\"node\"}: 1 = ONLINE, 0 = OFFLINE. Không phụ thuộc ô Máy chủ.",
+      "gridPos": {
+        "h": 7,
+        "w": 7,
+        "x": 5,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 1,
+                  "text": "OFFLINE"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "ONLINE"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "text",
+                  "index": 2,
+                  "text": "NO DATA"
+                }
+              }
+            }
+          ],
+          "noValue": "N/A",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 24
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "max by (host) (up{job=\"node\"})",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "id": 12,
+      "title": "Trạng thái dịch vụ",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "pluginVersion": "13.3.1",
+      "description": "Prometheus, Alertmanager (up), MySQL (mysql_up) và kiểm tra Blackbox HTTP/TCP/ICMP (probe_success). Gộp theo host. 1 = UP, 0 = DOWN.",
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 1,
+                  "text": "DOWN"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "UP"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "text",
+                  "index": 2,
+                  "text": "NO DATA"
+                }
+              }
+            }
+          ],
+          "noValue": "N/A",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 22
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "max by (host) (up{job=\"prometheus\"})",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Prometheus (VM1)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "max by (host) (up{job=\"alertmanager\"})",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Alertmanager (VM1)",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "max by (host) (mysql_up{job=\"mysql\"}) or max by (host) (up{job=\"mysql\"}) * 0",
+          "instant": true,
+          "range": false,
+          "legendFormat": "MySQL (VM3) · mysql_up",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "max by (host) (probe_success{job=\"blackbox-http\"}) or max by (host) (up{job=\"blackbox-http\"}) * 0",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Web Nginx (VM2) · HTTP",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "max by (host) (probe_success{job=\"blackbox-tcp\"}) or max by (host) (up{job=\"blackbox-tcp\"}) * 0",
+          "instant": true,
+          "range": false,
+          "legendFormat": "MySQL (VM3) · TCP 3306",
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "max by (host) (probe_success{job=\"blackbox-icmp\"}) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Ping {{host}} · ICMP",
+          "refId": "F"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 13,
+      "title": "Cảnh báo đang bật",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "pluginVersion": "13.3.1",
+      "description": "Lấy từ ALERTS{alertstate=\"firing\"}, ẩn Watchdog. Cột Tình huống đổi mã AS-xx sang tên tiếng Việt, kèm tên gốc trong alert-scenarios.md.",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "noValue": "Không có cảnh báo nào đang bật"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Mức độ"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "color": "red",
+                        "index": 0,
+                        "text": "■ critical"
+                      },
+                      "warning": {
+                        "color": "orange",
+                        "index": 1,
+                        "text": "▲ warning"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tình huống"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "AS-01": {
+                        "index": 0,
+                        "text": "AS-01 · CPU sử dụng cao (CPU Usage High)"
+                      },
+                      "AS-02": {
+                        "index": 1,
+                        "text": "AS-02 · RAM khả dụng thấp (Memory Available Low)"
+                      },
+                      "AS-03": {
+                        "index": 2,
+                        "text": "AS-03 · Ổ đĩa sử dụng cao (Disk Usage High)"
+                      },
+                      "AS-04": {
+                        "index": 3,
+                        "text": "AS-04 · Máy chủ mất kết nối (Host Down)"
+                      },
+                      "AS-05": {
+                        "index": 4,
+                        "text": "AS-05 · Website ngừng hoạt động (Web Service Down)"
+                      },
+                      "AS-06": {
+                        "index": 5,
+                        "text": "AS-06 · Website phản hồi chậm (Web Response Time High)"
+                      },
+                      "AS-07": {
+                        "index": 6,
+                        "text": "AS-07 · Không kết nối được CSDL (Database Unreachable)"
+                      },
+                      "AS-08": {
+                        "index": 7,
+                        "text": "AS-08 · Quá nhiều kết nối CSDL (Database Connections High)"
+                      },
+                      "AS-09": {
+                        "index": 8,
+                        "text": "AS-09 · Không thu thập được số liệu (Prometheus Scrape Target Failure)"
+                      },
+                      "AS-10": {
+                        "index": 9,
+                        "text": "AS-10 · Gửi thông báo thất bại (Alertmanager Notification Failure)"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Máy"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Mức độ",
+            "desc": false
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\"}",
+          "instant": true,
+          "range": false,
+          "legendFormat": "__auto",
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "alertname",
+                "host",
+                "severity",
+                "scenario"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "alertname": 0,
+              "host": 1,
+              "severity": 2,
+              "scenario": 3
+            },
+            "renameByName": {
+              "alertname": "Cảnh báo",
+              "host": "Máy",
+              "severity": "Mức độ",
+              "scenario": "Tình huống"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 14,
+      "title": "Chi tiết máy chủ: $server",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      }
+    },
     {
       "datasource": {
         "type": "prometheus",
@@ -48,7 +633,7 @@
               },
               {
                 "color": "red",
-                "value": 90
+                "value": 95
               }
             ]
           },
@@ -59,7 +644,7 @@
         "h": 3,
         "w": 6,
         "x": 0,
-        "y": 0
+        "y": 16
       },
       "id": 1,
       "options": {
@@ -138,7 +723,7 @@
         "h": 3,
         "w": 6,
         "x": 6,
-        "y": 0
+        "y": 16
       },
       "id": 2,
       "options": {
@@ -170,7 +755,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "100 * (1 - (node_memory_MemAvailable_bytes{job=\"node\", host=\"$server\"} / node_memory_MemTotal_bytes{job=\"node\", host=\"$server\"}))",
+          "expr": "100 * (1 - avg by (host) (node_memory_MemAvailable_bytes{job=\"node\", host=\"$server\"} / node_memory_MemTotal_bytes{job=\"node\", host=\"$server\"}))",
           "instant": false,
           "legendFormat": "__auto",
           "range": true,
@@ -217,7 +802,7 @@
         "h": 3,
         "w": 6,
         "x": 12,
-        "y": 0
+        "y": 16
       },
       "id": 3,
       "options": {
@@ -249,7 +834,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "100 * (1 - (node_filesystem_avail_bytes{job=\"node\", host=\"$server\", mountpoint=\"/\", fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{job=\"node\", host=\"$server\", mountpoint=\"/\", fstype!~\"tmpfs|overlay\"}))",
+          "expr": "100 * (1 - avg by (host) (node_filesystem_avail_bytes{job=\"node\", host=\"$server\", mountpoint=\"/\", fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{job=\"node\", host=\"$server\", mountpoint=\"/\", fstype!~\"tmpfs|overlay\"}))",
           "legendFormat": "__auto",
           "range": true,
           "refId": "A"
@@ -295,7 +880,7 @@
         "h": 3,
         "w": 6,
         "x": 18,
-        "y": 0
+        "y": 16
       },
       "id": 4,
       "options": {
@@ -410,7 +995,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 3
+        "y": 19
       },
       "id": 5,
       "options": {
@@ -513,7 +1098,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 3
+        "y": 19
       },
       "id": 6,
       "options": {
@@ -537,7 +1122,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "100 * (1 - (node_memory_MemAvailable_bytes{job=\"node\", host=\"$server\"} / node_memory_MemTotal_bytes{job=\"node\", host=\"$server\"}))",
+          "expr": "100 * (1 - avg by (host) (node_memory_MemAvailable_bytes{job=\"node\", host=\"$server\"} / node_memory_MemTotal_bytes{job=\"node\", host=\"$server\"}))",
           "legendFormat": "RAM đã dùng",
           "range": true,
           "refId": "A"
@@ -555,9 +1140,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "semi-dark-purple",
-            "mode": "fixed",
-            "seriesBy": "last"
+            "mode": "palette-classic"
           },
           "custom": {
             "axisBorderShow": false,
@@ -619,13 +1202,25 @@
           {
             "matcher": {
               "id": "byFrameRefID",
-              "options": "A"
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Nhận - enp"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "semi-dark-blue",
+                  "fixedColor": "green",
                   "mode": "fixed"
                 }
               }
@@ -633,13 +1228,46 @@
           },
           {
             "matcher": {
-              "id": "byFrameRefID",
-              "options": "B"
+              "id": "byRegexp",
+              "options": "^Nhận - tailscale"
             },
             "properties": [
               {
-                "id": "custom.transform",
-                "value": "negative-Y"
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Gửi - enp"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Gửi - tailscale"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "purple",
+                  "mode": "fixed"
+                }
               }
             ]
           }
@@ -649,7 +1277,7 @@
         "h": 7,
         "w": 14,
         "x": 0,
-        "y": 9
+        "y": 25
       },
       "id": 7,
       "options": {
@@ -679,7 +1307,7 @@
           "editorMode": "code",
           "expr": "sum by (device) (\r\n  rate(node_network_receive_bytes_total{\r\n    job=\"node\",\r\n    host=\"$server\",\r\n    device!=\"lo\"\r\n  }[5m])\r\n)",
           "instant": false,
-          "legendFormat": "RX - {{device}}",
+          "legendFormat": "Nhận - {{device}}",
           "range": true,
           "refId": "A"
         },
@@ -691,7 +1319,7 @@
           "editorMode": "code",
           "expr": "sum by (device) (\r\n  rate(node_network_transmit_bytes_total{\r\n    job=\"node\",\r\n    host=\"$server\",\r\n    device!=\"lo\"\r\n  }[5m])\r\n)",
           "instant": false,
-          "legendFormat": "TX - {{device}}",
+          "legendFormat": "Gửi - {{device}}",
           "range": true,
           "refId": "B"
         }
@@ -778,7 +1406,7 @@
         "h": 7,
         "w": 10,
         "x": 14,
-        "y": 9
+        "y": 25
       },
       "id": 8,
       "options": {
@@ -811,7 +1439,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "up{job=\"node\", host=\"$server\"}",
+          "expr": "max by (host) (up{job=\"node\", host=\"$server\"})",
           "instant": true,
           "legendFormat": "Trạng thái",
           "range": false,
@@ -823,7 +1451,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "node_time_seconds{job=\"node\", host=\"$server\"} - node_boot_time_seconds{job=\"node\", host=\"$server\"}",
+          "expr": "max by (host) (node_time_seconds{job=\"node\", host=\"$server\"} - node_boot_time_seconds{job=\"node\", host=\"$server\"})",
           "instant": false,
           "legendFormat": "Thời gian hoạt động",
           "range": true,
@@ -835,7 +1463,7 @@
     }
   ],
   "preload": false,
-  "refresh": "",
+  "refresh": "30s",
   "schemaVersion": 42,
   "templating": {
     "list": [
@@ -892,5 +1520,5 @@
   "title": "Linux Server Monitoring",
   "version": 36,
   "uid": "adzpbhk",
-  "id":null 
+  "id": null
 }
