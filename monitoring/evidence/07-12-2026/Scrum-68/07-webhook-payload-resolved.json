@@ -1,0 +1,46 @@
+{
+  "receiver": "scrum68-webhook-test",
+  "status": "resolved",
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": {
+        "alertname": "SCRUM68WebhookTest",
+        "environment": "Server",
+        "host": "vm-web",
+        "scenario": "SCRUM-68",
+        "severity": "warning"
+      },
+      "annotations": {
+        "description": "Testing resolved notification.",
+        "summary": "SCRUM-68 Webhook integration test"
+      },
+      "startsAt": "2026-12-07T05:30:14Z",
+      "endsAt": "2026-12-07T05:39:51Z",
+      "generatorURL": "http://localhost:9090/graph",
+      "fingerprint": "7ba70835ebbdc4b1"
+    }
+  ],
+  "notification_reason": "all alerts resolved",
+  "groupLabels": {
+    "alertname": "SCRUM68WebhookTest",
+    "host": "vm-web",
+    "severity": "warning"
+  },
+  "commonLabels": {
+    "alertname": "SCRUM68WebhookTest",
+    "environment": "Server",
+    "host": "vm-web",
+    "scenario": "SCRUM-68",
+    "severity": "warning"
+  },
+  "commonAnnotations": {
+    "description": "Testing resolved notification.",
+    "summary": "SCRUM-68 Webhook integration test"
+  },
+  "routeLabels": {},
+  "externalURL": "http://vm1-monitoring:9093",
+  "version": "4",
+  "groupKey": "{}/{alertname=\"SCRUM68WebhookTest\"}:{alertname=\"SCRUM68WebhookTest\", host=\"vm-web\", severity=\"warning\"}",
+  "truncatedAlerts": 0
+}

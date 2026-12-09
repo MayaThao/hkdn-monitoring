@@ -1,0 +1,46 @@
+{
+  "receiver": "scrum68-webhook-test",
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "SCRUM68WebhookTest",
+        "environment": "Server",
+        "host": "vm-web",
+        "scenario": "SCRUM-68",
+        "severity": "warning"
+      },
+      "annotations": {
+        "description": "Testing Alertmanager webhook payload collection.",
+        "summary": "SCRUM-68 Webhook integration test"
+      },
+      "startsAt": "2026-12-07T05:30:14Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://localhost:9090/graph",
+      "fingerprint": "7ba70835ebbdc4b1"
+    }
+  ],
+  "notification_reason": "first notification",
+  "groupLabels": {
+    "alertname": "SCRUM68WebhookTest",
+    "host": "vm-web",
+    "severity": "warning"
+  },
+  "commonLabels": {
+    "alertname": "SCRUM68WebhookTest",
+    "environment": "Server",
+    "host": "vm-web",
+    "scenario": "SCRUM-68",
+    "severity": "warning"
+  },
+  "commonAnnotations": {
+    "description": "Testing Alertmanager webhook payload collection.",
+    "summary": "SCRUM-68 Webhook integration test"
+  },
+  "routeLabels": {},
+  "externalURL": "http://vm1-monitoring:9093",
+  "version": "4",
+  "groupKey": "{}/{alertname=\"SCRUM68WebhookTest\"}:{alertname=\"SCRUM68WebhookTest\", host=\"vm-web\", severity=\"warning\"}",
+  "truncatedAlerts": 0
+}
