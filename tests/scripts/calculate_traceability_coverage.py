@@ -1,94 +1,185 @@
-import re
+#!/usr/bin/env python3
+"""Calculate FR/NFR traceability directly from docs/contributions/test-cases.md.
+
+The script reads the traceability column from the testcase Markdown table.
+It does not maintain a separate hard-coded TC -> FR/NFR mapping.
+"""
+
 from collections import defaultdict
-
-DATA = """
-01,03,05|01,16,21-23,27|01-03
-02,04,06|16,23|02-03
-07|02,17,21-24,27|01,12
-08|02,07,17|
-09|23-24,27|02
-10|03,18,21-23,27|01
-11,14|03,18|
-12|18,23,27|02
-13|03,18,21-23|02
-15|18,23|02
-16|04,19,21-23,27|01
-17|04-05,19|
-18|19,23,27|02
-19|05,19,21-23,27|
-20|19,23|02
-21|07,20-23,27|01,03,13
-22|07,20-21,26|
-23|20,23,27|02-03
-24|08,20-21,27|13
-25|08,20|
-26|01,05,07,09|
-27|11,14|
-28|12-14|
-29|09,21,24|
-30|21-22,25|14
-31|23,25|02,14
-32|26|08
-33|15,28|07,09
-34|22|01
-35|23|02
-36||03
-37|07|04
-38||05
-39|10|06
-40||10
-41|09,21|11
-42||12
-43|08,20|13
-44||15
-45|10,15|16
-""".strip().splitlines()
+from pathlib import Path
+import re
+import sys
 
 
-def numbers(value):
-    result = set()
-    for part in value.split(","):
-        part = part.strip()
-        if not part:
+ROOT = Path(__file__).resolve().parents[2]
+TEST_CASES_FILE = ROOT / "docs" / "contributions" / "test-cases.md"
+REQUIREMENTS_FILE = ROOT / "docs" / "requirements" / "requirements-fr-nfr.md"
+
+EXPECTED_TEST_CASES = {f"TC{number:02d}" for number in range(1, 46)}
+
+# FR-29..FR-36 are proposed in the RD-2/RD-3 work and remain uncovered
+# until they are approved and represented in the canonical requirements
+# and testcase documents.
+PROPOSED_FR = {f"FR-{number:02d}" for number in range(29, 37)}
+
+REF_PATTERN = re.compile(
+    r"\b(FR|NFR)-(\d{1,2})"
+    r"(?:\s*[–—-]\s*(?:(FR|NFR)-)?(\d{1,2}))?\b",
+    re.IGNORECASE,
+)
+TC_PATTERN = re.compile(r"^TC\d{2}$", re.IGNORECASE)
+
+
+def normalize_requirement(kind: str, number: str) -> str:
+    return f"{kind.upper()}-{int(number):02d}"
+
+
+def parse_references(traceability_cell: str) -> set[str]:
+    """Extract FR/NFR references and expand shorthand ranges."""
+    refs: set[str] = set()
+
+    for match in REF_PATTERN.finditer(traceability_cell):
+        kind, start_text, end_kind, end_text = match.groups()
+        kind = kind.upper()
+        start = int(start_text)
+
+        if not end_text:
+            refs.add(normalize_requirement(kind, str(start)))
             continue
-        ends = part.split("-", 1)
-        start = int(ends[0])
-        stop = int(ends[1]) if len(ends) == 2 else start
-        result.update(range(start, stop + 1))
-    return result
+
+        range_kind = (end_kind or kind).upper()
+        end = int(end_text)
+
+        # Only expand ranges within one requirement family.
+        if range_kind != kind or end < start:
+            refs.add(normalize_requirement(kind, str(start)))
+            if range_kind != kind:
+                refs.add(normalize_requirement(range_kind, str(end)))
+            continue
+
+        # Guard against malformed ranges accidentally expanding too far.
+        if end - start > 100:
+            refs.add(normalize_requirement(kind, str(start)))
+            continue
+
+        for number in range(start, end + 1):
+            refs.add(normalize_requirement(kind, str(number)))
+
+    return refs
 
 
-cases = []
-for row in DATA:
-    case_ids, fr_values, nfr_values = row.split("|")
-    refs = {f"FR-{n:02d}" for n in numbers(fr_values)}
-    refs.update(f"NFR-{n:02d}" for n in numbers(nfr_values))
-    for number in numbers(case_ids):
-        cases.append((f"TC{number:02d}", refs))
+def load_requirement_universe() -> set[str]:
+    """Load requirement IDs from the requirements document when available."""
+    requirements: set[str] = set()
 
-requirements = {f"FR-{n:02d}": "FR" for n in range(1, 29)}
-requirements.update({f"NFR-{n:02d}": "NFR" for n in range(1, 17)})
-links = defaultdict(set)
-for case_id, refs in cases:
-    for ref in refs:
-        if ref in requirements:
-            links[ref].add(case_id)
+    if REQUIREMENTS_FILE.exists():
+        content = REQUIREMENTS_FILE.read_text(encoding="utf-8")
+        requirements.update(
+            normalize_requirement(kind, number)
+            for kind, number in re.findall(
+                r"\b(FR|NFR)-(\d{1,2})\b", content, flags=re.IGNORECASE
+            )
+        )
 
-expected = {f"TC{n:02d}" for n in range(1, 46)}
-ids = [case_id for case_id, _ in cases]
-missing = sorted(expected - set(ids))
-duplicates = sorted(case_id for case_id in set(ids) if ids.count(case_id) > 1)
-uncovered = sorted(req for req in requirements if not links[req])
-with_trace = sum(bool(refs) for _, refs in cases)
-covered = sum(bool(links[req]) for req in requirements)
+    # Preserve the known baseline requirement range even if the requirements
+    # document is incomplete or not present in this checkout.
+    requirements.update(f"FR-{number:02d}" for number in range(1, 29))
+    requirements.update(f"NFR-{number:02d}" for number in range(1, 17))
+    requirements.update(PROPOSED_FR)
 
-print(f"Testcase: {len(expected & set(ids))}/45")
-print(f"Có truy vết: {with_trace}/45 ({with_trace / 45:.2%})")
-for kind in ("FR", "NFR"):
-    scoped = [req for req, req_kind in requirements.items() if req_kind == kind]
-    count = sum(bool(links[req]) for req in scoped)
-    print(f"{kind}: {count}/{len(scoped)} ({count / len(scoped):.2%})")
-print(f"FR/NFR tổng: {covered}/{len(requirements)} ({covered / len(requirements):.2%})")
-print("TC thiếu:", ", ".join(missing) or "không có")
-print("TC trùng:", ", ".join(duplicates) or "không có")
-print("Yêu cầu chưa phủ:", ", ".join(uncovered) or "không có")
+    return requirements
+
+
+def parse_testcase_table(path: Path):
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Không tìm thấy testcase file: {path}\n"
+            "Hãy chạy script từ repository có docs/contributions/test-cases.md."
+        )
+
+    cases: list[tuple[str, set[str]]] = []
+    malformed_rows: list[int] = []
+
+    for line_number, line in enumerate(
+        path.read_text(encoding="utf-8").splitlines(), start=1
+    ):
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if not cells or not TC_PATTERN.fullmatch(cells[0]):
+            continue
+
+        # Columns: ID, Scenario, Name, Priority/Scope, Traceability, ...
+        if len(cells) <= 4:
+            malformed_rows.append(line_number)
+            continue
+
+        case_id = cells[0].upper()
+        refs = parse_references(cells[4])
+        cases.append((case_id, refs))
+
+    return cases, malformed_rows
+
+
+def percent(part: int, total: int) -> str:
+    return f"{(part / total):.2%}" if total else "n/a"
+
+
+def main() -> int:
+    try:
+        cases, malformed_rows = parse_testcase_table(TEST_CASES_FILE)
+    except (OSError, UnicodeError, FileNotFoundError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    requirements = load_requirement_universe()
+    links: dict[str, set[str]] = defaultdict(set)
+
+    ids = [case_id for case_id, _ in cases]
+    unique_ids = set(ids)
+    missing = sorted(EXPECTED_TEST_CASES - unique_ids)
+    duplicates = sorted(case_id for case_id in unique_ids if ids.count(case_id) > 1)
+    unknown_refs: set[str] = set()
+
+    for case_id, refs in cases:
+        for ref in refs:
+            if ref in requirements:
+                links[ref].add(case_id)
+            else:
+                unknown_refs.add(ref)
+
+    uncovered = sorted(req for req in requirements if not links[req])
+    with_trace = sum(bool(refs) for _, refs in cases)
+    covered = sum(bool(links[req]) for req in requirements)
+
+    valid_cases = len(EXPECTED_TEST_CASES & unique_ids)
+
+    print(f"Testcase nhận diện: {valid_cases}/45")
+    print(f"Testcase có truy vết: {with_trace}/45 ({percent(with_trace, 45)})")
+
+    for kind in ("FR", "NFR"):
+        scoped = sorted(req for req in requirements if req.startswith(f"{kind}-"))
+        count = sum(bool(links[req]) for req in scoped)
+        print(f"{kind}: {count}/{len(scoped)} ({percent(count, len(scoped))})")
+
+    print(
+        f"FR/NFR tổng: {covered}/{len(requirements)} "
+        f"({percent(covered, len(requirements))})"
+    )
+    print("TC thiếu:", ", ".join(missing) or "không có")
+    print("TC trùng:", ", ".join(duplicates) or "không có")
+
+    if malformed_rows:
+        print(
+            "Dòng testcase thiếu cột truy vết hợp lệ:",
+            ", ".join(map(str, malformed_rows)),
+        )
+
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
