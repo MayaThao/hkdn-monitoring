@@ -56,13 +56,19 @@ scrape_configs:
       - targets: ['100.96.202.53']
         labels:
           host: vm-web
-          environment: Cloud Simulation
-          scenario: AS-04
+          site: site-01
+          rack: rack-02
+          env: lab
+          environment: Server
+          role: webserver
       - targets: ['100.75.248.109']
         labels:
           host: vm-db
-          environment: Cloud Simulation
-          scenario: AS-04
+          site: site-01
+          rack: rack-02
+          env: lab
+          environment: Server
+          role: database
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
@@ -76,11 +82,14 @@ scrape_configs:
     params:
       module: [http_2xx]
     static_configs:
-      - targets: ['http://100.96.202.53/']
+      - targets: ['100.96.202.53']
         labels:
           host: vm-web
+          site: site-01
+          rack: rack-02
+          env: lab
           environment: Data Center Simulation
-          scenario: AS-05
+          role: webserver
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
@@ -97,8 +106,11 @@ scrape_configs:
       - targets: ['100.75.248.109:3306']
         labels:
           host: vm-db
+          site: site-01
+          rack: rack-02
+          env: lab
           environment: Data Center Simulation
-          scenario: AS-07
+          role: database
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
