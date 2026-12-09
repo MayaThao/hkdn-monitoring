@@ -1,4 +1,4 @@
-# Hoàn thiện Khung Test Plan – Tuần 6
+# Hoàn thiện Khung Test Plan
 
 N4.7  |  Hệ thống giám sát máy chủ, Cloud và trung tâm dữ liệu
 
