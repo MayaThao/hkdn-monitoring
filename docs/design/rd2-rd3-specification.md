@@ -5,9 +5,9 @@
 **Mã Jira:** SCRUM-81  
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 08/12/2026  
-**Ngày cập nhật:** 08/12/2026  
-**Người review:** Chờ review  
-**Trạng thái:** Draft – phiên bản 0.1
+**Ngày cập nhật:** 09/12/2026  
+**Người review:** Lê Minh Đức (3C)  
+**Trạng thái:** Draft – phiên bản 0.2
 
 ---
 
@@ -28,15 +28,15 @@ Các tham số mới ghi mã BL-22.x và để ở trạng thái Draft. Khi ch�
 
 ## 2. Tham số mới (Draft)
 
-| Mã      | Tham số                                            | Ký hiệu   | Giá trị Draft | Ghi chú                                                                                                                                                                                                                                 |
-| ------- | -------------------------------------------------- | --------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BL-22.1 | Chu kỳ kiểm tra của heartbeat                      | `P_HB`    | 30 s          |                                                                                                                                                                                                                                         |
-| BL-22.2 | Số lần thất bại liên tiếp trước khi báo            | `N_HB`    | 3             | Tránh báo giả khi Tailscale chập chờn một lần                                                                                                                                                                                           |
-| BL-22.3 | Thời gian chờ mỗi lần gọi API                      | –         | 5 s           | Nhỏ hơn `P_HB`                                                                                                                                                                                                                          |
-| BL-22.4 | Ngưỡng cũ của Watchdog                             | `T_STALE` | 150 s         | Tính từ `updatedAt`. Prometheus gửi lại alert đang firing mỗi 1 phút (`resend_delay` mặc định), nên `updatedAt` cũ quá 150 s nghĩa là Prometheus đã ngừng gửi. **3A kiểm chứng** khoảng cập nhật thực tế của `updatedAt` trước khi chốt |
-| BL-22.5 | Cửa sổ gom cảnh báo của dịch vụ tương quan         | `W_CORR`  | 60 s          | Phải lớn hơn chênh lệch `F_SCRAPE − F_HOST` (2 phút − 1 phút) cộng sai lệch scrape; cảnh báo đến sau cửa sổ vẫn được gộp vào sự cố đang mở (mục 4.4)                                                                                    |
-| BL-22.6 | `group_wait` của route tới dịch vụ tương quan      | –         | 10 s          | Nhỏ hơn BL-03 (30 s) vì dịch vụ đã tự gom                                                                                                                                                                                               |
-| BL-22.7 | `repeat_interval` của route tới dịch vụ tương quan | –         | 5 phút        | Để dịch vụ dựng lại trạng thái sau khi khởi động lại (mục 4.7)                                                                                                                                                                          |
+| Mã      | Tham số                                            | Ký hiệu   | Giá trị Draft | Ghi chú                                                                                                                                                                                                                                     |
+| ------- | -------------------------------------------------- | --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BL-22.1 | Chu kỳ kiểm tra của heartbeat                      | `P_HB`    | 30 s          |                                                                                                                                                                                                                                             |
+| BL-22.2 | Số lần thất bại liên tiếp trước khi báo            | `N_HB`    | 3             | Tránh báo giả khi Tailscale chập chờn một lần                                                                                                                                                                                               |
+| BL-22.3 | Thời gian chờ mỗi lần gọi API                      | –         | 5 s           | Nhỏ hơn `P_HB`                                                                                                                                                                                                                              |
+| BL-22.4 | Ngưỡng cũ của Watchdog                             | `T_STALE` | 150 s         | Tính từ `updatedAt`. Prometheus gửi lại alert đang firing mỗi 1 phút (`resend_delay` mặc định), nên `updatedAt` cũ quá 150 s nghĩa là Prometheus đã ngừng gửi. **3A kiểm chứng** khoảng cập nhật thực tế của `updatedAt` trước khi chốt     |
+| BL-22.5 | Cửa sổ gom cảnh báo của dịch vụ tương quan         | `W_CORR`  | 60 s          | Chỉ cần chứa các cảnh báo có thể đổi kết luận nguyên nhân gốc (AS-04, AS-05, AS-07; cùng `for: 1m`). Cảnh báo đến muộn như AS-09 (`for: 2m`) được gộp vào sự cố đang mở, không cần nằm trong cửa sổ (mục 4.4). Lý do chọn giá trị ở mục 4.4 |
+| BL-22.6 | `group_wait` của route tới dịch vụ tương quan      | –         | 10 s          | Nhỏ hơn BL-03 (30 s) vì dịch vụ đã tự gom                                                                                                                                                                                                   |
+| BL-22.7 | `repeat_interval` của route tới dịch vụ tương quan | –         | 5 phút        | Để dịch vụ dựng lại trạng thái sau khi khởi động lại (mục 4.7)                                                                                                                                                                              |
 
 ## 3. RD-2 – Bộ heartbeat
 
@@ -84,13 +84,16 @@ Nếu bộ heartbeat dừng trong khi VM1 vẫn chạy thì không ai biết. C�
 
 - Mỗi chu kỳ, bộ heartbeat ghi hai chỉ số vào thư mục textfile của Node Exporter trên VM2: `heartbeat_last_check_timestamp_seconds` và `heartbeat_status` (1 = OK, 0 = lỗi).
 - Node Exporter trên VM2 bật `--collector.textfile.directory` (Nhóm 2).
-- Thêm rule `HeartbeatStale`: `time() − heartbeat_last_check_timestamp_seconds > 3 * P_HB` trong 1 phút, nhãn `role="monitoring"`, gửi thẳng Telegram.
+- Thêm rule `HeartbeatStale`: `time() - heartbeat_last_check_timestamp_seconds > 90` trong 1 phút, nhãn `role="monitoring"`, gửi thẳng Telegram. Giá trị 90 s = 3 × `P_HB` (BL-22.1). PromQL không đọc được tham số tài liệu, nên khi đổi BL-22.1 phải sửa số này trong rule.
+- `heartbeat_status` không dùng để cảnh báo. Khi VM1 có sự cố, bộ heartbeat đã tự gửi Telegram (mục 3.4); cảnh báo thêm qua Alertmanager sẽ trùng, và cũng không gửi được nếu chính Alertmanager đang lỗi. Chỉ số này để hiển thị trên Grafana và đối chiếu thời điểm khi Nhóm 4 đo HB-1 – HB-3.
 
 ### 3.6. Giới hạn
 
 - Nếu VM2 cũng ngừng hoặc mất Tailscale cùng lúc với VM1 thì không phát hiện được (`scope-server-cloud-datacenter.md` mục 1).
 - `UNREACHABLE` không phân biệt được VM1 ngừng với mất Tailscale giữa VM1 và VM2. Tin nhắn ghi cả hai khả năng.
 - Khi Telegram lỗi, bộ heartbeat cũng không gửi được tin. Trường hợp này chỉ phát hiện qua AS-10 trên dashboard.
+- VM1 không chạy liên tục: máy chứa VM1 chỉ bật trong phiên làm việc và phiên thử nghiệm. Mỗi lần tắt VM1 theo kế hoạch, bộ heartbeat sẽ báo `UNREACHABLE` như một sự cố thật. Quy định: bộ heartbeat chỉ chạy trong phiên thử nghiệm đã hẹn lịch; trước khi tắt VM1 theo kế hoạch thì dừng bộ heartbeat (hoặc bật chế độ tạm dừng nếu Nhóm 2 làm được). Không để tin báo giả lặp lại hằng ngày, vì người nhận sẽ quen bỏ qua.
+- Máy chứa VM2 tắt thì không còn heartbeat. `HeartbeatStale` (mục 3.5) chỉ báo được khi VM1 còn chạy.
 
 ### 3.7. Kịch bản thử
 
@@ -151,11 +154,14 @@ Thêm máy hoặc dịch vụ chỉ cần sửa file này, không sửa mã.
 
 ### 4.4. Gom cảnh báo thành sự cố
 
-- Khử trùng theo `fingerprint`: cùng `fingerprint` và cùng `status` thì bỏ qua.
+- Khử trùng theo cặp (`fingerprint`, `startsAt`). Dịch vụ lưu trạng thái gần nhất của mỗi cặp: nhận `firing` khi trạng thái đã lưu là `firing` thì bỏ qua (Alertmanager gửi lại theo `repeat_interval`); nhận `resolved` thì cập nhật trạng thái.
+- Khi cảnh báo chuyển `resolved`, cặp đó không còn "đang mở". Khi sự cố đóng, xóa mọi cặp của sự cố khỏi bộ nhớ. Một lần firing mới của cùng Alert có `startsAt` mới, nên là cặp mới và không bị bỏ qua nhầm. Dùng thêm `startsAt` vì `fingerprint` chỉ phụ thuộc label, giống nhau giữa các lần firing.
 - Cảnh báo `firing` đầu tiên không thuộc sự cố nào đang mở sẽ mở **sự cố mới** và bắt đầu cửa sổ `W_CORR`.
 - Hết cửa sổ, áp dụng quy tắc ở mục 4.5 rồi gửi **một** tin.
 - Cảnh báo đến sau cửa sổ mà liên quan đến sự cố đang mở (cùng rack, hoặc cùng máy, hoặc là dịch vụ phụ thuộc) được **gộp vào sự cố đó, không gửi tin mới**. Ví dụ: AS-09 (`for: 2m`) đến sau AS-04 (`for: 1m`) khoảng 1 phút.
 - Sự cố **đóng** khi mọi cảnh báo của nó đã `resolved`. Khi đó gửi **một** tin khôi phục.
+
+Lý do `W_CORR` = 60 s (BL-22.5): cửa sổ chỉ cần chứa các cảnh báo quyết định nguyên nhân gốc. AS-04 của hai máy cùng rack (R1), hoặc AS-05 với AS-07 (Web phụ thuộc DB) đều có `for: 1m`, nên đến Alertmanager cách nhau tối đa khoảng một chu kỳ scrape cộng một chu kỳ đánh giá (15 s + 15 s). AS-09 (`for: 2m`) đến sau khoảng 60 – 90 s, có thể nằm ngoài cửa sổ, nhưng chỉ là triệu chứng: nó được gộp vào sự cố đang mở theo quy tắc trên. Với cùng máy, AS-09 còn bị inhibition IH-1 chặn từ Alertmanager (`alert-scenarios.md` mục 8). Tăng `W_CORR` lên 90 – 120 s không đổi kết luận nguyên nhân gốc nhưng làm tin chậm thêm, trái mục tiêu của AC29. RD-4 đo khoảng cách thực tế giữa các cảnh báo; nếu AS-04 của hai máy cùng rack cách nhau hơn 45 s thì tăng `W_CORR`.
 
 ### 4.5. Quy tắc xác định nguyên nhân gốc
 
@@ -296,6 +302,7 @@ Theo bảng phân công lịch theo tuần và danh sách chức năng (STT 31, 
 
 ## 7. Lịch sử cập nhật
 
-| Ngày       | Phiên bản | Nội dung                                                                                                                                       |
-| ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 08/12/2026 | 0.1       | Tạo đặc tả RD-2, RD-3: logic heartbeat, mô hình phụ thuộc, quy tắc R1 – R5, định tuyến C3, kịch bản mẫu, FR-29 – FR-36, AC25 – AC30 (đề xuất). |
+| Ngày       | Phiên bản | Nội dung                                                                                                                                                                                                                                                               |
+| ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 08/12/2026 | 0.1       | Tạo đặc tả RD-2, RD-3: logic heartbeat, mô hình phụ thuộc, quy tắc R1 – R5, định tuyến C3, kịch bản mẫu, FR-29 – FR-36, AC25 – AC30 (đề xuất).                                                                                                                         |
+| 09/12/2026 | 0.2       | Theo review của 3C: `HeartbeatStale` dùng 90 s thay `3 * P_HB`; nêu vai trò của `heartbeat_status`; khử trùng theo (`fingerprint`, `startsAt`) và vòng đời khi resolved; giải thích giá trị `W_CORR`; thêm giới hạn khi tắt VM1 theo kế hoạch và khi máy chứa VM2 tắt. |
