@@ -56,7 +56,6 @@ scrape_configs:
           host: vm-web
           site: site-01
           rack: rack-02
-          env: lab
           environment: Server
           role: webserver
       - targets: ['100.75.248.109']
@@ -64,7 +63,6 @@ scrape_configs:
           host: vm-db
           site: site-01
           rack: rack-02
-          env: lab
           environment: Server
           role: database
     relabel_configs:
@@ -85,7 +83,6 @@ scrape_configs:
           host: vm-web
           site: site-01
           rack: rack-02
-          env: lab
           environment: Data Center Simulation
           role: webserver
     relabel_configs:
@@ -106,7 +103,6 @@ scrape_configs:
           host: vm-db
           site: site-01
           rack: rack-02
-          env: lab
           environment: Data Center Simulation
           role: database
     relabel_configs:
