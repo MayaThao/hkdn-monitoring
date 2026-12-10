@@ -5,9 +5,9 @@
 **Mã Jira:** SCRUM-25  
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 24/11/2026  
-**Ngày cập nhật:** 05/12/2026  
+**Ngày cập nhật:** 08/12/2026  
 **Người review:** Chờ review  
-**Trạng thái:** **Draft – Tuần 5**. Chốt giá trị thực tế Tuần 6 (06–12/12/2026) sau khi đo trên hệ thống thật (VM1).
+**Trạng thái:** **Draft – Tuần 6**. Chốt giá trị thực tế Tuần 6 (06–12/12/2026) sau khi đo trên hệ thống thật (VM1).
 
 ---
 
@@ -89,20 +89,23 @@ Hệ quả:
 
 ### 2.5. Quy ước job và nhãn dùng trong truy vấn mẫu
 
-Bổ sung 04/12/2026 theo trao đổi với 3C (PR #25). Mọi truy vấn mẫu trong tài liệu này dùng quy ước sau; cấu hình Prometheus trên VM1 phải theo cùng quy ước.
+Bổ sung 04/12/2026 theo trao đổi với 3C (PR #25); sửa 08/12/2026 theo QĐ-10 (`scope-server-cloud-datacenter.md`): `environment` gán theo đối tượng được mô phỏng, không theo job. Mọi truy vấn mẫu trong tài liệu này dùng quy ước sau; cấu hình Prometheus trên VM1 phải theo cùng quy ước.
 
 | Job                          | Nguồn                                   | Nhãn `environment`                               |
 | ---------------------------- | --------------------------------------- | ------------------------------------------------ |
 | `node`                       | Node Exporter trên cả 3 VM              | `Server`                                         |
 | `mysql`                      | MySQL Exporter trên VM3                 | `Data Center Simulation`                         |
-| `blackbox-icmp`              | Probe ICMP tới VM2, VM3 (Tuần 6)        | `Cloud Simulation`                               |
+| `blackbox-icmp`              | Probe ICMP tới VM2, VM3 (Tuần 6)        | `Server`                                         |
 | `blackbox-http`              | Probe HTTP tới Nginx trên VM2 (Tuần 6)  | `Data Center Simulation`                         |
 | `blackbox-tcp`               | Probe TCP cổng `3306` trên VM3 (Tuần 6) | `Data Center Simulation`                         |
 | `prometheus`, `alertmanager` | Chính hệ thống giám sát                 | Không gắn `environment`; gắn `role="monitoring"` |
+| `node` (target `file_sd`)    | Target động chạy thêm trên VM2, VM3     | `Cloud Simulation` (gắn trong file `file_sd`)    |
 
 - Mọi target có nhãn `host`: `vm-monitoring`, `vm-web`, `vm-db`.
 - Alert Rule lọc theo tên metric và nhãn `host`, không ghi cứng IP hay tên job theo từng máy. Một rule áp dụng cho mọi máy.
-- Target động (`file_sd`) thuộc job `node`.
+- Target động (`file_sd`) thuộc job `node`, nhãn `environment="Cloud Simulation"` khai báo trong file `file_sd`, không khai báo ở `static_configs`.
+- Mọi target có nhãn `site` và `rack` theo topology giả lập (QĐ-04, QĐ-07): `site="site-01"`; `rack="rack-01"` cho VM1, `rack="rack-02"` cho VM2 và VM3 (tắt cùng lúc VM2, VM3 để giả lập hỏng rack). Dịch vụ tương quan RD-3 và dashboard nhiều cấp dùng hai nhãn này. Giá trị cụ thể chốt trong đặc tả RD-3.
+- Không gắn nhãn `scenario` vào target (`static_configs`, `file_sd`). Nếu gắn ở target, mọi metric của target (ví dụ `probe_success` và `probe_duration_seconds` của cùng probe HTTP) mang sẵn một giá trị `scenario`, lẫn với rule của tình huống khác (AS-05 và AS-06) và làm sai luật inhibition (BL-19).
 - Mọi Alert Rule có nhãn `scenario` ghi mã tình huống cảnh báo (ví dụ `scenario="AS-01"`). Rule mức warning và critical của cùng một tình huống dùng chung giá trị `scenario`. Nhãn này dùng cho luật inhibition (BL-19), cho dịch vụ tương quan cảnh báo và để truy vết rule về tình huống trong `alert-scenarios.md`. Bổ sung 04/12/2026 theo đề xuất của 3C.
 
 ## 3. Tham số cấu hình tham chiếu
@@ -265,6 +268,7 @@ Tiếp nối P-01–P-13 trong `requirements-fr-nfr.md`; FR/NFR rà soát lần 
 | 04/12/2026 | Draft Tuần 5             | Cập nhật theo trao đổi với 3C (PR #25): thêm mục 2.5 quy ước job và nhãn; BL-19 thêm `severity` và luật inhibition critical chặn warning; BL-20 yêu cầu rule chuyển sang `[1m]`; thêm mục 4.3 ngưỡng critical BL-21.1 – BL-21.3; BL-10 ghi rõ nguồn chính là Blackbox TCP, `mysql_up` để chẩn đoán, điều kiện mở cổng MySQL; ghi chú các tình huống cần Blackbox (Tuần 6); mạng giữa các VM là Tailscale (GĐ-11, BL-09.1); chuyển file sang `docs/requirements/`; bỏ tham chiếu `docs/design/validation/`. |
 | 04/12/2026 | Draft Tuần 5 – rà soát 2 | Theo góp ý lần 2 của 3C (PR #25): thêm nhãn `scenario` vào quy ước (mục 2.5); BL-19 đổi điều kiện inhibition sang cùng `scenario` và `host`; sửa truy vấn đếm số VM ở BL-16.1; đồng bộ P-15 với BL-19; mục 4.2 xác nhận giữ rule tạm AS-07 (`mysql_up`) trong Tuần 5.                                                                                                                                                                                                                                      |
 | 05/12/2026 | Draft Tuần 5 – rà soát 3 | Theo PR #34 của 3C: thêm BL-21.4 (critical Database Connections 90 %); mục 4.3 ghi rõ rule warning không đặt giới hạn trên, dựa vào inhibition để chỉ gửi một tin. Sửa mục Tài liệu liên quan: `F_DISK` (AC06) và AC19 trong AC15 đã xử lý ở AC 0.3.                                                                                                                                                                                                                                                       |
+| 08/12/2026 | Draft Tuần 6             | Mục 2.5 theo QĐ-10: `blackbox-icmp` đổi sang `Server`; target `file_sd` gắn `Cloud Simulation`; thêm nhãn `site`, `rack`; quy định không gắn `scenario` vào target.                                                                                                                                                                                                                                                                                                                                        |
 
 ---
 
