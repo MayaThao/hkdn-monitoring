@@ -27,26 +27,24 @@ scrape_configs:
           host: vm-monitoring
 
   - job_name: 'node'
-    static_configs:
-      - targets: ['localhost:9100']
-        labels:
-          host: vm-monitoring
-          environment: Server
-      - targets: ['100.96.202.53:9100']
-        labels:
-          host: vm-web
-          environment: Server
-      - targets: ['100.75.248.109:9100']
-        labels:
-          host: vm-db
-          environment: Server
+    file_sd_configs:
+      - files:
+          - '/etc/prometheus/file_sd/targets.yml'
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '.+:9100'
+        action: keep
 
   - job_name: 'mysql'
-    static_configs:
-      - targets: ['100.75.248.109:9104']
-        labels:
-          host: vm-db
-          environment: Data Center Simulation
+    file_sd_configs:
+      - files:
+          - '/etc/prometheus/file_sd/targets.yml'
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '.+:9104'
+        action: keep
 
   - job_name: 'blackbox-icmp'
     metrics_path: /probe

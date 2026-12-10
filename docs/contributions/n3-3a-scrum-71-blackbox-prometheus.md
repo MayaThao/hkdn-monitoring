@@ -385,7 +385,68 @@ STT	Tên file	Nội dung
 11	11-prometheus-mysql-up.png	Kết quả truy vấn mysql_up trả về giá trị 1
 12	12-vm3-mysql-listening-ports.png	Kiểm tra các cổng MySQL đang lắng nghe trên VM3
 
-## 9. Kết luận
+## 9. MySQL Access Control over Tailscale (VM3)
+
+### 9.1. Mục tiêu
+
+Giới hạn quyền truy cập MySQL trên VM3 (`100.75.248.109:3306`) chỉ cho VM1 (`100.88.182.70`), nơi triển khai Prometheus và các thành phần giám sát.
+
+VM2 (`100.96.202.53`) không được phép truy cập trực tiếp MySQL port 3306 trên VM3.
+
+### 9.2. Nguyên nhân
+
+Qua kiểm tra firewall trên VM3, phát hiện chain `ts-input` của Tailscale có rule ACCEPT lưu lượng từ interface `tailscale0` trước khi xử lý các rule UFW.
+
+Do đó, rule UFW giới hạn TCP 3306 theo địa chỉ nguồn VM1 chưa đủ để ngăn các thiết bị Tailscale khác truy cập MySQL.
+
+### 9.3. Giải pháp
+
+Bổ sung hai rule vào chain `ts-input` trên VM3:
+
+- ACCEPT: cho phép VM1 (`100.88.182.70`) truy cập VM3 (`100.75.248.109`) qua TCP port 3306.
+- DROP: chặn các nguồn khác đi qua `tailscale0` truy cập TCP port 3306 trên VM3.
+
+Hai rule được đặt trước rule ACCEPT tổng quát của Tailscale để bảo đảm thứ tự xử lý chính xác.
+
+### 9.4. Tự động khôi phục rule sau reboot
+
+Tạo script:
+
+`/usr/local/sbin/restrict-mysql-tailscale.sh`
+
+Tạo systemd service:
+
+`/etc/systemd/system/restrict-mysql-tailscale.service`
+
+Service được cấu hình chạy sau `tailscaled.service` và được enable để tự khởi động cùng hệ thống.
+
+Script kiểm tra chain `ts-input`, loại bỏ các rule trùng nếu có, sau đó thêm lại hai rule kiểm soát TCP 3306.
+
+### 9.5. Kết quả kiểm tra
+
+| Nội dung | Kết quả |
+|---|---|
+| VM1 → VM3:3306 | Thành công |
+| VM2 → VM3:3306 | Connection timed out |
+| Prometheus `mysql_up{job="mysql",host="vm-db"}` | `1` |
+| Systemd service sau reboot | `active (exited)` |
+| Script thực thi | `status=0/SUCCESS` |
+| Firewall rules sau reboot | Hai rule vẫn tồn tại và đúng thứ tự |
+
+### 9.6. Evidence
+
+Evidence được lưu tại:
+
+`monitoring/evidence/2026-12-10/mysql-tailscale-access-control-vm3/`
+
+- `01-vm3-tailscale-input-rules.png`
+- `02-vm2-mysql-access-blocked.png`
+- `03-vm1-mysql-access-allowed.png`
+- `04-prometheus-mysql-up.png`
+- `05-systemd-service-enabled.png`
+- `06-systemd-service-after-reboot.png`
+
+## 10. Kết luận
 
 Đã hoàn thành việc tích hợp Blackbox Exporter với Prometheus trên VM1 Monitoring Server.
 
