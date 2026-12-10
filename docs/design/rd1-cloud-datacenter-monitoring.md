@@ -6,9 +6,9 @@
 **Người thực hiện:** Ngô Thảo My  
 **Hỗ trợ thu thập tài liệu:** Nhóm 2 (thành phần Data Center), 3B (tổ chức dashboard nhiều site, nhiều cụm)  
 **Ngày tạo:** 05/12/2026  
-**Ngày cập nhật:** 06/12/2026  
+**Ngày cập nhật:** 10/12/2026  
 **Người review:** Chờ review  
-**Trạng thái:** Draft – phiên bản 0.1
+**Trạng thái:** Draft – phiên bản 0.2
 
 ---
 
@@ -46,6 +46,7 @@ Ba điểm này là lý do nhóm chọn các nội dung nghiên cứu và phát 
 | Data Center: phân tầng site → rack → máy → dịch vụ             | Nhãn `site`, `rack` và file mô hình phụ thuộc                     | Mô phỏng   | Là đầu vào cho dịch vụ tương quan cảnh báo                                                                                        |
 | Data Center: tìm nguyên nhân gốc khi nhiều cảnh báo cùng lúc   | Dịch vụ tương quan cảnh báo (nhóm tự viết)                        | Triển khai | Trả lời trực tiếp điểm 2 ở mục 3; đo được hiệu quả bằng thực nghiệm                                                               |
 | Máy giám sát ngừng hoạt động                                   | Bộ heartbeat chạy ngoài VM1 (nhóm tự viết)                        | Triển khai | Trả lời điểm 3 ở mục 3                                                                                                            |
+| Cloud thật: instance trên nhà cung cấp Cloud                   | Thử một instance AWS sau đánh giá chéo giữa kỳ (QĐ-09)            | Mở rộng    | Quyết định làm hay không ở Tuần 10; không tính vào nghiệm thu. Trước đó giữ Cloud ở mức mô phỏng (QĐ-03)                          |
 | Cloud: tranh chấp CPU giữa các máy ảo (CPU steal)              | Chỉ quan sát nếu VirtualBox có báo chỉ số này                     | Mở rộng    | Chưa kiểm chứng VirtualBox có báo CPU steal hay không                                                                             |
 | Data Center: điện, làm mát, nhiệt độ, phần cứng, thiết bị mạng | Không làm                                                         | Lý thuyết  | Không có thiết bị thật. Nếu có, cách làm tương ứng là SNMP Exporter cho UPS, PDU, switch [6] và Redfish cho phần cứng máy chủ [5] |
 
@@ -73,8 +74,8 @@ Hai cách không loại trừ nhau. Grafana làm được cả hai bằng biến
 
 - Theo địa điểm: dùng nhãn `site`, `rack` đã có trong phạm vi mô phỏng (mục 4), biến dashboard đi theo thứ tự site → rack → `host`. Không thêm nhãn `cluster` riêng.
 - `host` chỉ dùng để định danh từng máy (`vm-monitoring`, `vm-web`, `vm-db`), không dùng để phân nhóm.
-- Theo chức năng: nhãn phù hợp là `role`. Hiện `role` mới gắn cho target của chính hệ thống giám sát (`role="monitoring"`, `baseline.md` mục 2.5). Với 3 VM, mỗi chức năng chỉ có một máy nên tạm phân biệt được qua `host`. Khi có nhiều máy cùng chức năng, cần gắn `role` (ví dụ `web`, `db`, `monitoring`) cho target Node Exporter để dashboard lọc theo chức năng.
-- Dashboard của 3B đã dùng `job="node"` và biến chọn máy lấy giá trị từ nhãn `host` (#41). Bước tiếp theo là panel số VM đang UP (BL-16.1) và panel cảnh báo theo `scenario`, làm nền cho cấp tổng quan; khi có nhãn `site`, `rack` thì thêm chuỗi biến site → rack → `host`.
+- Theo chức năng: dùng nhãn `role` – `monitoring`, `webserver`, `database` (`baseline.md` mục 2.5, bổ sung 10/12/2026 theo PR #46). Với 3 VM, mỗi chức năng chỉ có một máy, nên lọc theo `role` cho cùng kết quả như lọc theo `host`; nhãn này có ích khi thêm máy cùng chức năng, ví dụ target động qua `file_sd`.
+- Dashboard của 3B đã dùng `job="node"`, biến chọn máy theo `host` (#41) và có cấp tổng quan: số VM đang hoạt động, số cảnh báo đang firing (#50). Nhãn `site`, `rack` đã chốt (QĐ-10, `baseline.md` mục 2.5); bước tiếp theo là chuỗi biến site → rack → `host`.
 
 Với 1 site và 2 rack, dashboard nhiều cấp chỉ cho thấy cách tổ chức hoạt động, không cho thấy lợi ích khi có hàng trăm máy (xem P-27 trong tài liệu phạm vi).
 
@@ -103,6 +104,7 @@ Với 1 site và 2 rack, dashboard nhiều cấp chỉ cho thấy cách tổ ch�
 
 ## 8. Lịch sử cập nhật
 
-| Ngày       | Phiên bản | Nội dung                                                                                                                                                                                              |
-| ---------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 05/12/2026 | 0.1       | Tạo tài liệu: bảng so sánh 6 khía cạnh, nhận xét, lựa chọn mô phỏng, tổ chức dashboard nhiều địa điểm và nhiều cụm, nguồn tham khảo. Tổng hợp từ tài liệu của Nhóm 2 (Data Center) và 3B (dashboard). |
+| Ngày       | Phiên bản | Nội dung                                                                                                                                                                                                   |
+| ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 05/12/2026 | 0.1       | Tạo tài liệu: bảng so sánh 6 khía cạnh, nhận xét, lựa chọn mô phỏng, tổ chức dashboard nhiều địa điểm và nhiều cụm, nguồn tham khảo. Tổng hợp từ tài liệu của Nhóm 2 (Data Center) và 3B (dashboard).      |
+| 10/12/2026 | 0.2       | Đồng bộ với QĐ-09, QĐ-10: thêm dòng Cloud thật (AWS) ở mức Mở rộng; mục 5 dùng nhãn `role` (`monitoring`, `webserver`, `database`) và nhãn `site`, `rack` đã chốt; cập nhật tình trạng dashboard theo #50. |
