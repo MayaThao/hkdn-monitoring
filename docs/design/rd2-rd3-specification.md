@@ -1,0 +1,308 @@
+# Đặc tả RD-2 (bộ heartbeat) và RD-3 (dịch vụ tương quan cảnh báo)
+
+**Dự án:** N4.7 – Xây dựng hệ thống giám sát máy chủ, Cloud và trung tâm dữ liệu  
+**Nhóm phụ trách:** Nhóm 1 – Phân tích & Thiết kế  
+**Mã Jira:** SCRUM-81  
+**Người thực hiện:** Ngô Thảo My  
+**Ngày tạo:** 08/12/2026  
+**Ngày cập nhật:** 09/12/2026  
+**Người review:** Lê Minh Đức (3C)  
+**Trạng thái:** Draft – phiên bản 0.2
+
+---
+
+Tài liệu đặc tả hai thành phần nhóm tự viết theo QĐ-07 (`scope-server-cloud-datacenter.md`): bộ heartbeat (RD-2) và dịch vụ tương quan cảnh báo (RD-3). Nhóm 2 (bộ heartbeat) và Nhóm 3 (dịch vụ tương quan) lập trình theo tài liệu này từ Tuần 7; Nhóm 4 dùng mục 4.6 và mục 5.5 để viết test case và chạy thực nghiệm RD-4.
+
+Nguồn: `scope-server-cloud-datacenter.md` (QĐ-04, QĐ-07, QĐ-10), `baseline.md` (mục 2.5, BL-xx), `architecture-and-alert-flow.md`, `docs/mentor/phan-hoi-mentor-tuan4.md` (RD-2 – RD-4), payload thực tế ở PR #44 (SCRUM-68).
+
+Các tham số mới ghi mã BL-22.x và để ở trạng thái Draft. Khi chốt, chuyển sang `baseline.md` (nguồn duy nhất cho BL-xx) và tài liệu này chỉ tham chiếu mã.
+
+## 1. Phạm vi
+
+| Trong phạm vi                                                                                                                        | Ngoài phạm vi                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Heartbeat chạy trên VM2, kiểm tra Prometheus và Alertmanager trên VM1, gửi Telegram trực tiếp                                        | Prometheus hoặc Alertmanager dự phòng                                                   |
+| Dịch vụ tương quan nhận webhook từ Alertmanager, tìm nguyên nhân gốc theo mô hình phụ thuộc tĩnh, gửi một tin tổng hợp cho mỗi sự cố | Học máy, tự phát hiện topology, tương quan theo nội dung log                            |
+| Tương quan cho AS-04, AS-05, AS-07, AS-09 (các tình huống liên quan đến topology)                                                    | Tương quan cho cảnh báo tài nguyên AS-01 – AS-03, AS-06, AS-08 (gửi thẳng như hiện tại) |
+| Hai bộ cấu hình Alertmanager để so sánh C0 – C3 (RD-4)                                                                               | Kênh thông báo thứ hai ngoài Telegram (QĐ-01)                                           |
+
+## 2. Tham số mới (Draft)
+
+| Mã      | Tham số                                            | Ký hiệu   | Giá trị Draft | Ghi chú                                                                                                                                                                                                                                     |
+| ------- | -------------------------------------------------- | --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BL-22.1 | Chu kỳ kiểm tra của heartbeat                      | `P_HB`    | 30 s          |                                                                                                                                                                                                                                             |
+| BL-22.2 | Số lần thất bại liên tiếp trước khi báo            | `N_HB`    | 3             | Tránh báo giả khi Tailscale chập chờn một lần                                                                                                                                                                                               |
+| BL-22.3 | Thời gian chờ mỗi lần gọi API                      | –         | 5 s           | Nhỏ hơn `P_HB`                                                                                                                                                                                                                              |
+| BL-22.4 | Ngưỡng cũ của Watchdog                             | `T_STALE` | 150 s         | Tính từ `updatedAt`. Prometheus gửi lại alert đang firing mỗi 1 phút (`resend_delay` mặc định), nên `updatedAt` cũ quá 150 s nghĩa là Prometheus đã ngừng gửi. **3A kiểm chứng** khoảng cập nhật thực tế của `updatedAt` trước khi chốt     |
+| BL-22.5 | Cửa sổ gom cảnh báo của dịch vụ tương quan         | `W_CORR`  | 60 s          | Chỉ cần chứa các cảnh báo có thể đổi kết luận nguyên nhân gốc (AS-04, AS-05, AS-07; cùng `for: 1m`). Cảnh báo đến muộn như AS-09 (`for: 2m`) được gộp vào sự cố đang mở, không cần nằm trong cửa sổ (mục 4.4). Lý do chọn giá trị ở mục 4.4 |
+| BL-22.6 | `group_wait` của route tới dịch vụ tương quan      | –         | 10 s          | Nhỏ hơn BL-03 (30 s) vì dịch vụ đã tự gom                                                                                                                                                                                                   |
+| BL-22.7 | `repeat_interval` của route tới dịch vụ tương quan | –         | 5 phút        | Để dịch vụ dựng lại trạng thái sau khi khởi động lại (mục 4.7)                                                                                                                                                                              |
+
+## 3. RD-2 – Bộ heartbeat
+
+### 3.1. Bài toán
+
+Prometheus và Alertmanager cùng nằm trên VM1. Khi VM1, Prometheus hoặc Alertmanager ngừng thì không còn thành phần nào gửi cảnh báo. Bộ heartbeat chạy ngoài VM1 để phát hiện các trường hợp này (NFR-13).
+
+### 3.2. Vị trí và cách chạy
+
+- Chạy trên VM2, dạng dịch vụ `systemd`, khởi động lại tự động khi lỗi.
+- Gọi `GET http://100.88.182.70:9093/api/v2/alerts?filter=alertname="Watchdog"` mỗi `P_HB`.
+- Gửi Telegram bằng Bot API trực tiếp, **không qua Alertmanager**. Token đọc từ file riêng trên VM2 (quyền `600`), không đưa lên repo (NFR-10).
+- Ngôn ngữ đề xuất: Python 3, chỉ dùng thư viện chuẩn hoặc `requests`.
+
+### 3.3. Logic kiểm tra
+
+Mỗi chu kỳ trả về một trong ba kết quả:
+
+| Kết quả       | Điều kiện                                                                                                                         | Ý nghĩa                                                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `OK`          | API trả HTTP 200 trong thời gian chờ (BL-22.3), có alert `Watchdog` với `status.state = "active"`, và `now − updatedAt ≤ T_STALE` | Prometheus đang đánh giá rule và Alertmanager nhận được                                                                          |
+| `UNREACHABLE` | Lỗi kết nối, quá thời gian chờ, hoặc HTTP khác 200                                                                                | VM1 ngừng, Alertmanager dừng, hoặc mất Tailscale giữa VM1 và VM2                                                                 |
+| `STALE`       | API trả lời được nhưng không có `Watchdog`, hoặc `now − updatedAt > T_STALE`                                                      | Alertmanager còn chạy nhưng Prometheus không còn gửi cảnh báo (Prometheus dừng, rule lỗi, mất kết nối Prometheus → Alertmanager) |
+
+Không dùng điều kiện "có Watchdog trong API" một mình: ảnh 13 của PR #40 cho thấy `endsAt` của Watchdog muộn hơn `updatedAt` khoảng 4 phút, nên Watchdog vẫn còn trong API khoảng 4 phút sau khi Prometheus dừng.
+
+### 3.4. Quy tắc gửi tin
+
+- Gửi tin sự cố khi có `N_HB` kết quả khác `OK` liên tiếp. Nội dung ghi loại lỗi (`UNREACHABLE` hoặc `STALE`) và thời điểm lần `OK` cuối cùng.
+- Trong khi sự cố còn, nhắc lại mỗi 30 phút.
+- Gửi tin khôi phục ở lần `OK` đầu tiên sau sự cố, kèm thời gian gián đoạn.
+- Mẫu tin:
+
+```text
+[CRITICAL] Mất tín hiệu hệ thống giám sát (heartbeat)
+Lỗi: UNREACHABLE – không kết nối được Alertmanager trên VM1 (100.88.182.70:9093)
+OK lần cuối: 08/12 16:02:10 – đã thất bại 3 lần liên tiếp
+Có thể do: VM1 ngừng, Alertmanager dừng, hoặc mất Tailscale giữa VM1 và VM2
+Gửi từ: heartbeat trên vm-web
+```
+
+### 3.5. Giám sát chính bộ heartbeat
+
+Nếu bộ heartbeat dừng trong khi VM1 vẫn chạy thì không ai biết. Cách xử lý:
+
+- Mỗi chu kỳ, bộ heartbeat ghi hai chỉ số vào thư mục textfile của Node Exporter trên VM2: `heartbeat_last_check_timestamp_seconds` và `heartbeat_status` (1 = OK, 0 = lỗi).
+- Node Exporter trên VM2 bật `--collector.textfile.directory` (Nhóm 2).
+- Thêm rule `HeartbeatStale`: `time() - heartbeat_last_check_timestamp_seconds > 90` trong 1 phút, nhãn `role="monitoring"`, gửi thẳng Telegram. Giá trị 90 s = 3 × `P_HB` (BL-22.1). PromQL không đọc được tham số tài liệu, nên khi đổi BL-22.1 phải sửa số này trong rule.
+- `heartbeat_status` không dùng để cảnh báo. Khi VM1 có sự cố, bộ heartbeat đã tự gửi Telegram (mục 3.4); cảnh báo thêm qua Alertmanager sẽ trùng, và cũng không gửi được nếu chính Alertmanager đang lỗi. Chỉ số này để hiển thị trên Grafana và đối chiếu thời điểm khi Nhóm 4 đo HB-1 – HB-3.
+
+### 3.6. Giới hạn
+
+- Nếu VM2 cũng ngừng hoặc mất Tailscale cùng lúc với VM1 thì không phát hiện được (`scope-server-cloud-datacenter.md` mục 1).
+- `UNREACHABLE` không phân biệt được VM1 ngừng với mất Tailscale giữa VM1 và VM2. Tin nhắn ghi cả hai khả năng.
+- Khi Telegram lỗi, bộ heartbeat cũng không gửi được tin. Trường hợp này chỉ phát hiện qua AS-10 trên dashboard.
+- VM1 không chạy liên tục: máy chứa VM1 chỉ bật trong phiên làm việc và phiên thử nghiệm. Mỗi lần tắt VM1 theo kế hoạch, bộ heartbeat sẽ báo `UNREACHABLE` như một sự cố thật. Quy định: bộ heartbeat chỉ chạy trong phiên thử nghiệm đã hẹn lịch; trước khi tắt VM1 theo kế hoạch thì dừng bộ heartbeat (hoặc bật chế độ tạm dừng nếu Nhóm 2 làm được). Không để tin báo giả lặp lại hằng ngày, vì người nhận sẽ quen bỏ qua.
+- Máy chứa VM2 tắt thì không còn heartbeat. `HeartbeatStale` (mục 3.5) chỉ báo được khi VM1 còn chạy.
+
+### 3.7. Kịch bản thử
+
+| Mã   | Cách tạo                                                        | Kết quả mong đợi                                                                                                                         |
+| ---- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| HB-1 | Tắt VM1                                                         | `UNREACHABLE` sau `N_HB` chu kỳ; tin sự cố trong khoảng `N_HB × P_HB` + thời gian giao tin; tin khôi phục khi VM1 bật lại                |
+| HB-2 | Dừng Prometheus, Alertmanager vẫn chạy                          | `STALE` khi `updatedAt` cũ quá `T_STALE`; tin sự cố trong khoảng `T_STALE + N_HB × P_HB`                                                 |
+| HB-3 | Dừng Alertmanager, Prometheus vẫn chạy                          | `UNREACHABLE`; Prometheus vẫn ghi `up{job="alertmanager"} = 0` nhưng không gửi được tin                                                  |
+| HB-4 | Làm hỏng receiver Telegram trong `alertmanager.yml` (token sai) | Heartbeat báo `OK` (đúng, vì Prometheus và Alertmanager vẫn chạy); AS-10 hiện trên dashboard. Kịch bản này chứng minh giới hạn ở mục 3.6 |
+| HB-5 | Dừng bộ heartbeat trên VM2                                      | `HeartbeatStale` firing, tin gửi thẳng Telegram từ VM1                                                                                   |
+| HB-6 | Chạy liên tục 24 giờ, không tạo sự cố                           | Không có tin sự cố nào (kiểm tra báo giả)                                                                                                |
+
+Ghi lại thời gian phát hiện của HB-1 – HB-3 để chốt BL-22.1, BL-22.2, BL-22.4.
+
+## 4. RD-3 – Dịch vụ tương quan cảnh báo
+
+### 4.1. Bài toán
+
+Khi một máy hoặc một rack gặp sự cố, Alertmanager gửi nhiều tin rời: Host Down, Web Down, Database Unreachable, Scrape Failure. Inhibition (FR-24) chỉ chặn bớt tin phụ, không nói nguyên nhân gốc và không nói dịch vụ nào bị ảnh hưởng gián tiếp, ví dụ Database lỗi thì Web bị ảnh hưởng dù vẫn trả HTTP 200.
+
+### 4.2. Vị trí và giao diện
+
+- Chạy trên VM1, dạng dịch vụ `systemd`, chỉ lắng nghe `127.0.0.1:5001`.
+- Mã nguồn và cấu hình trong repo: `monitoring/correlator/` (mã), `monitoring/correlator/topology.yml` (mô hình phụ thuộc).
+
+| Endpoint        | Mục đích                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------- |
+| `POST /webhook` | Nhận payload Alertmanager webhook phiên bản 4 (mẫu ở PR #44, file `09-as09-prometheus-alert-firing.json`) |
+| `GET /health`   | Trả 200 khi dịch vụ chạy                                                                                  |
+| `GET /metrics`  | Chỉ số cho Prometheus (mục 4.8)                                                                           |
+
+Trường dùng từ payload: `alerts[].labels` (`alertname`, `host`, `scenario`, `severity`, `site`, `rack`), `alerts[].status`, `alerts[].startsAt`, `alerts[].endsAt`, `alerts[].fingerprint`. Mỗi POST chỉ chứa một nhóm theo `group_by` (PR #44 mục 6.3), nên dịch vụ phải tự gom nhiều POST. Không dùng `groupKey` để nhận diện sự cố.
+
+### 4.3. Mô hình phụ thuộc
+
+`topology.yml`, giá trị theo `baseline.md` mục 2.5:
+
+```yaml
+site: site-01
+racks:
+  rack-01: [vm-monitoring]
+  rack-02: [vm-web, vm-db]
+services:
+  web:
+    host: vm-web
+    depends_on: [db]
+  db:
+    host: vm-db
+# Tình huống nào ứng với tầng nào
+scenario_layer:
+  AS-04: host # Host Down
+  AS-09: exporter # Scrape Target Failure
+  AS-05: service:web # Web Service Down
+  AS-07: service:db # Database Unreachable
+```
+
+Thêm máy hoặc dịch vụ chỉ cần sửa file này, không sửa mã.
+
+### 4.4. Gom cảnh báo thành sự cố
+
+- Khử trùng theo cặp (`fingerprint`, `startsAt`). Dịch vụ lưu trạng thái gần nhất của mỗi cặp: nhận `firing` khi trạng thái đã lưu là `firing` thì bỏ qua (Alertmanager gửi lại theo `repeat_interval`); nhận `resolved` thì cập nhật trạng thái.
+- Khi cảnh báo chuyển `resolved`, cặp đó không còn "đang mở". Khi sự cố đóng, xóa mọi cặp của sự cố khỏi bộ nhớ. Một lần firing mới của cùng Alert có `startsAt` mới, nên là cặp mới và không bị bỏ qua nhầm. Dùng thêm `startsAt` vì `fingerprint` chỉ phụ thuộc label, giống nhau giữa các lần firing.
+- Cảnh báo `firing` đầu tiên không thuộc sự cố nào đang mở sẽ mở **sự cố mới** và bắt đầu cửa sổ `W_CORR`.
+- Hết cửa sổ, áp dụng quy tắc ở mục 4.5 rồi gửi **một** tin.
+- Cảnh báo đến sau cửa sổ mà liên quan đến sự cố đang mở (cùng rack, hoặc cùng máy, hoặc là dịch vụ phụ thuộc) được **gộp vào sự cố đó, không gửi tin mới**. Ví dụ: AS-09 (`for: 2m`) đến sau AS-04 (`for: 1m`) khoảng 1 phút.
+- Sự cố **đóng** khi mọi cảnh báo của nó đã `resolved`. Khi đó gửi **một** tin khôi phục.
+
+Lý do `W_CORR` = 60 s (BL-22.5): cửa sổ chỉ cần chứa các cảnh báo quyết định nguyên nhân gốc. AS-04 của hai máy cùng rack (R1), hoặc AS-05 với AS-07 (Web phụ thuộc DB) đều có `for: 1m`, nên đến Alertmanager cách nhau tối đa khoảng một chu kỳ scrape cộng một chu kỳ đánh giá (15 s + 15 s). AS-09 (`for: 2m`) đến sau khoảng 60 – 90 s, có thể nằm ngoài cửa sổ, nhưng chỉ là triệu chứng: nó được gộp vào sự cố đang mở theo quy tắc trên. Với cùng máy, AS-09 còn bị inhibition IH-1 chặn từ Alertmanager (`alert-scenarios.md` mục 8). Tăng `W_CORR` lên 90 – 120 s không đổi kết luận nguyên nhân gốc nhưng làm tin chậm thêm, trái mục tiêu của AC29. RD-4 đo khoảng cách thực tế giữa các cảnh báo; nếu AS-04 của hai máy cùng rack cách nhau hơn 45 s thì tăng `W_CORR`.
+
+### 4.5. Quy tắc xác định nguyên nhân gốc
+
+Áp dụng theo thứ tự, quy tắc đầu tiên khớp thì dừng:
+
+| Quy tắc       | Điều kiện trong sự cố                          | Nguyên nhân gốc                                                 | Ảnh hưởng                                                                        |
+| ------------- | ---------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| R1 – Rack     | Mọi máy của một rack có ≥ 2 máy đều có AS-04   | Rack đó (ghi kèm "hoặc mất kết nối mạng tới rack", xem mục 4.9) | Mọi máy và dịch vụ trên rack, cộng dịch vụ phụ thuộc ở rack khác                 |
+| R2 – Máy      | Có AS-04 trên một máy                          | Máy đó                                                          | Dịch vụ trên máy, cộng dịch vụ phụ thuộc. AS-05, AS-07, AS-09 cùng máy là hệ quả |
+| R3 – Dịch vụ  | AS-07 firing, máy chạy Database không có AS-04 | Database                                                        | Web (phụ thuộc Database). Nếu có cả AS-05 thì AS-05 là hệ quả                    |
+| R4 – Dịch vụ  | AS-05 firing, không khớp R1 – R3               | Web                                                             | Không có                                                                         |
+| R5 – Exporter | Chỉ có AS-09, máy không có AS-04               | Exporter trên máy đó                                            | Không có (máy vẫn chạy, chỉ mất số liệu)                                         |
+
+Cảnh báo có `scenario` không nằm trong `scenario_layer` hoặc thiếu nhãn `host` thì chuyển tiếp nguyên dạng, không tương quan.
+
+### 4.6. Mẫu tin tổng hợp
+
+Dòng đầu theo NFR-14 (`severity`, tên sự cố, `host`). Nội dung tối thiểu theo FR-22.
+
+```text
+[CRITICAL] Sự cố rack-02 (site-01)
+Nguyên nhân gốc: rack-02 – cả vm-web và vm-db không phản hồi (AS-04), hoặc mất kết nối mạng tới rack-02
+Ảnh hưởng: vm-web (Web), vm-db (Database)
+Đã gộp 3 cảnh báo: HostDown vm-web, HostDown vm-db, ScrapeTargetFailure vm-db
+Bắt đầu: 08/12 16:02:10
+Dashboard: http://100.88.182.70:3000/...
+```
+
+```text
+[RESOLVED] Sự cố rack-02 (site-01) đã khôi phục
+Thời gian gián đoạn: 6 phút 20 giây
+```
+
+### 4.7. Trạng thái và khởi động lại
+
+- Trạng thái sự cố giữ trong bộ nhớ, không cần cơ sở dữ liệu.
+- Khi dịch vụ khởi động lại, trạng thái mất. Route tới dịch vụ đặt `repeat_interval` = BL-22.7 để Alertmanager gửi lại các cảnh báo còn firing; dịch vụ dựng lại sự cố từ đó. Tin của sự cố dựng lại ghi rõ "dựng lại sau khi dịch vụ khởi động lại", không gửi như sự cố mới.
+
+### 4.8. Chỉ số và nhật ký
+
+Chỉ số tại `/metrics` (Prometheus scrape job `correlator`, nhãn `role="monitoring"`):
+
+| Chỉ số                                   | Kiểu    | Ý nghĩa                               |
+| ---------------------------------------- | ------- | ------------------------------------- |
+| `correlator_alerts_received_total`       | counter | Số cảnh báo nhận được (theo `status`) |
+| `correlator_incidents_total`             | counter | Số sự cố đã mở (theo quy tắc R1 – R5) |
+| `correlator_notifications_sent_total`    | counter | Số tin đã gửi Telegram                |
+| `correlator_notification_failures_total` | counter | Số lần gửi Telegram lỗi               |
+| `correlator_open_incidents`              | gauge   | Số sự cố đang mở                      |
+
+Mỗi sự cố ghi một dòng JSON vào file nhật ký: thời điểm mở, quy tắc khớp, nguyên nhân gốc, danh sách cảnh báo (`fingerprint`, `scenario`, `startsAt`), thời điểm gửi tin, số tin đã gửi. Nhóm 4 dùng file này để tính số liệu RD-4.
+
+Rule `CorrelatorDown`: `up{job="correlator"} == 0` trong 1 phút, `severity="critical"`, `role="monitoring"`, gửi thẳng Telegram.
+
+### 4.9. Định tuyến trong Alertmanager
+
+Sửa vấn đề đã biết số 1 của `architecture-and-alert-flow.md` (gửi trùng): mỗi cảnh báo chỉ đi **một** đường.
+
+| Cấu hình | File                                          | Định tuyến                                    |
+| -------- | --------------------------------------------- | --------------------------------------------- |
+| C0 – C2  | `monitoring/alertmanager/alertmanager.yml`    | Như hiện tại: mọi cảnh báo gửi thẳng Telegram |
+| C3       | `monitoring/alertmanager/alertmanager-c3.yml` | Bảng dưới                                     |
+
+Route của C3, theo thứ tự khớp:
+
+| Thứ tự | Điều kiện                                   | Receiver                                               | Lý do                                                                                                                |
+| ------ | ------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 1      | `alertname="Watchdog"`                      | `null-receiver`                                        | Như hiện tại                                                                                                         |
+| 2      | `role="monitoring"` hoặc `scenario="AS-10"` | `telegram-group`                                       | Cảnh báo về chính hệ thống giám sát (gồm `CorrelatorDown`, `HeartbeatStale`) không được phụ thuộc dịch vụ tương quan |
+| 3      | `scenario=~"AS-04\|AS-05\|AS-07\|AS-09"`    | `correlator` (webhook `http://127.0.0.1:5001/webhook`) | Phần tương quan; `group_wait` BL-22.6, `repeat_interval` BL-22.7                                                     |
+| 4      | Còn lại (AS-01 – AS-03, AS-06, AS-08)       | `telegram-group`                                       | Không tương quan, gửi như hiện tại                                                                                   |
+
+Inhibition giữ như C2 (FR-24). Khi AS-04 firing, AS-05, AS-07, AS-09 cùng máy bị chặn trước khi tới dịch vụ, nên ở kịch bản Host Down dịch vụ chỉ nhận AS-04. Quy tắc R1, R2 vẫn đúng vì chỉ cần AS-04.
+
+**Đường dự phòng và đánh đổi:** khi dịch vụ tương quan dừng, các cảnh báo ở route 3 không đến Telegram. Người vận hành biết qua `CorrelatorDown` (route 2) và xem chi tiết trên Alertmanager UI. Alertmanager không có cơ chế "gửi thẳng khi webhook lỗi" mà không gây gửi trùng lúc bình thường, nên nhóm chấp nhận đánh đổi này và ghi trong báo cáo.
+
+### 4.10. Giới hạn
+
+- R1 không phân biệt được rack hỏng với mất Tailscale giữa VM1 và rack đó, vì nhìn từ VM1 hai trường hợp giống nhau. Tin nhắn ghi cả hai khả năng. (Sửa vấn đề đã biết số 2 của `architecture-and-alert-flow.md`.)
+- Topology chỉ có 1 site, 2 rack, 3 máy (P-27). Báo cáo chỉ kết luận cơ chế chạy đúng, không kết luận hiệu quả ở quy mô lớn.
+- Cửa sổ `W_CORR` làm chậm tin của route 3 tối đa `W_CORR`. Đo trong RD-4.
+
+### 4.11. Kịch bản mẫu
+
+Thời gian tính từ lúc tạo sự cố (`t0`). Cấu hình C3.
+
+| Mã   | Cách tạo                    | Cảnh báo dịch vụ nhận được                                          | Quy tắc | Tin mong đợi                                                                                              |
+| ---- | --------------------------- | ------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| CR-1 | Tắt VM3                     | AS-04 `vm-db` (khoảng t0 + 1 phút). AS-07, AS-09 bị inhibition chặn | R2      | 1 tin: nguyên nhân gốc `vm-db`; ảnh hưởng Database, Web (phụ thuộc). 1 tin khôi phục                      |
+| CR-2 | Dừng MySQL, VM3 vẫn chạy    | AS-07 `vm-db`                                                       | R3      | 1 tin: nguyên nhân gốc Database; ảnh hưởng Web (ghi rõ "Web vẫn trả HTTP 200 nhưng phụ thuộc Database")   |
+| CR-3 | Tắt cùng lúc VM2 và VM3     | AS-04 `vm-web`, AS-04 `vm-db` trong cùng cửa sổ                     | R1      | 1 tin: nguyên nhân gốc `rack-02` hoặc mất mạng tới `rack-02`; ảnh hưởng 2 máy, 2 dịch vụ                  |
+| CR-4 | Dừng Node Exporter trên VM2 | AS-09 `vm-web` (khoảng t0 + 2 phút)                                 | R5      | 1 tin: exporter trên `vm-web` lỗi; không có dịch vụ bị ảnh hưởng                                          |
+| CR-5 | Dừng dịch vụ tương quan     | –                                                                   | –       | `CorrelatorDown` gửi thẳng Telegram sau khoảng 1 phút 45 giây (`for` 1 phút + scrape + `group_wait` 30 s) |
+
+## 5. Yêu cầu mới (đề xuất)
+
+Đánh số tiếp từ FR-28 trong `requirements-fr-nfr.md`. AC đánh số tiếp từ AC24 (AC23, AC24 đã đề xuất cho bản 0.4). Khi duyệt, chép sang `requirements-fr-nfr.md` và `acceptance_criteria.md`; tài liệu này giữ bản gốc đến lúc đó.
+
+### 5.1. Yêu cầu chức năng
+
+| Mã    | Nội dung                                                                                                                                                              | Ưu tiên | Nguồn        |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------ |
+| FR-29 | Bộ heartbeat chạy ngoài VM1, kiểm tra Watchdog qua API Alertmanager theo logic mục 3.3, gửi Telegram trực tiếp sau `N_HB` lần thất bại liên tiếp và gửi tin khôi phục | Must    | RD-2, NFR-13 |
+| FR-30 | Bộ heartbeat ghi trạng thái qua textfile của Node Exporter; có rule `HeartbeatStale` gửi thẳng Telegram                                                               | Should  | RD-2         |
+| FR-31 | Dịch vụ tương quan nhận webhook Alertmanager, khử trùng theo `fingerprint`, gom cảnh báo thành sự cố theo mục 4.4                                                     | Must    | RD-3         |
+| FR-32 | Dịch vụ tương quan xác định nguyên nhân gốc và phạm vi ảnh hưởng theo `topology.yml` và quy tắc R1 – R5                                                               | Must    | RD-3, QĐ-07  |
+| FR-33 | Mỗi sự cố gửi đúng một tin tổng hợp và một tin khôi phục theo mẫu mục 4.6                                                                                             | Must    | RD-3, FR-22  |
+| FR-34 | Dịch vụ tương quan có `/health`, `/metrics`; Prometheus scrape được; có rule `CorrelatorDown` gửi thẳng Telegram                                                      | Must    | RD-3         |
+| FR-35 | Dịch vụ tương quan ghi nhật ký sự cố dạng JSON theo mục 4.8                                                                                                           | Should  | RD-4         |
+| FR-36 | Có hai bộ cấu hình Alertmanager (C0 – C2 và C3) trong Git, cả hai qua `amtool check-config`                                                                           | Must    | RD-4, FR-26  |
+
+### 5.2. Tiêu chí nghiệm thu
+
+| Mã   | Yêu cầu       | Tiêu chí                                                                                                                                                     | Mức      |
+| ---- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| AC25 | FR-29         | HB-1 và HB-2 chạy 10 lần mỗi kịch bản: 10/10 lần có tin sự cố gửi từ VM2 (không qua Alertmanager) trong thời gian chốt ở BL-22.x; 10/10 lần có tin khôi phục | Bắt buộc |
+| AC26 | FR-29         | HB-6: chạy 24 giờ không có tin sự cố nào                                                                                                                     | Bắt buộc |
+| AC27 | FR-31 – FR-33 | CR-1 – CR-4 chạy 10 lần mỗi kịch bản: mỗi lần đúng 1 tin sự cố và 1 tin khôi phục, nguyên nhân gốc đúng như bảng 4.11                                        | Bắt buộc |
+| AC28 | FR-34         | CR-5: `CorrelatorDown` đến Telegram trong vòng 2 phút                                                                                                        | Bắt buộc |
+| AC29 | RD-4          | Notification Time của C3 không vượt Notification Time của C2 quá `W_CORR` + 15 s, cùng kịch bản                                                              | Nên có   |
+| AC30 | FR-30         | HB-5: `HeartbeatStale` đến Telegram                                                                                                                          | Nên có   |
+
+## 6. Phân công
+
+Theo bảng phân công lịch theo tuần và danh sách chức năng (STT 31, 32, 35).
+
+| Việc                                                           | Nhóm                                        | Tuần   |
+| -------------------------------------------------------------- | ------------------------------------------- | ------ |
+| Kiểm chứng `updatedAt` của Watchdog (BL-22.4)                  | 3A                                          | 7      |
+| Bật textfile collector trên VM2                                | Nhóm 2                                      | 7      |
+| Lập trình bộ heartbeat (STT 31)                                | Nhóm 2                                      | 7 – 8  |
+| Lập trình dịch vụ tương quan, `topology.yml` (STT 32)          | 3A, 3B                                      | 7 – 9  |
+| `alertmanager-c3.yml`, nối dịch vụ tương quan vào Alertmanager | 3C                                          | 10     |
+| Kiểm tra heartbeat HB-1 – HB-6                                 | Nhóm 4                                      | 8      |
+| Test case CR-1 – CR-5                                          | Nhóm 4                                      | 9 – 10 |
+| Thực nghiệm RD-4 (C0 – C3, STT 35)                             | Nhóm 4 (dùng script tự động hóa của Nhóm 2) | 12     |
+| Rà soát theo đặc tả, chép FR/AC sang tài liệu yêu cầu          | Nhóm 1                                      | 7 – 9  |
+
+## 7. Lịch sử cập nhật
+
+| Ngày       | Phiên bản | Nội dung                                                                                                                                                                                                                                                               |
+| ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 08/12/2026 | 0.1       | Tạo đặc tả RD-2, RD-3: logic heartbeat, mô hình phụ thuộc, quy tắc R1 – R5, định tuyến C3, kịch bản mẫu, FR-29 – FR-36, AC25 – AC30 (đề xuất).                                                                                                                         |
+| 09/12/2026 | 0.2       | Theo review của 3C: `HeartbeatStale` dùng 90 s thay `3 * P_HB`; nêu vai trò của `heartbeat_status`; khử trùng theo (`fingerprint`, `startsAt`) và vòng đời khi resolved; giải thích giá trị `W_CORR`; thêm giới hạn khi tắt VM1 theo kế hoạch và khi máy chứa VM2 tắt. |
