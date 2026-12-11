@@ -125,7 +125,6 @@ Các labels trả về gồm:
 - `instance=vm3-database-mysql`
 - `site=site-01`
 - `rack=rack-02`
-- `env=lab`
 - `environment=Data Center Simulation`
 - `role=database`
 
@@ -153,7 +152,7 @@ Các rule được hiển thị:
 3306/tcp          ALLOW IN  100.88.182.70
 ```
 
-Như vậy, MySQL có thể lắng nghe trên tất cả địa chỉ IPv4 nhưng kết nối đến cổng 3306 được giới hạn bằng firewall, chỉ cho phép VM1 truy cập.
+UFW đã được cấu hình rule cho phép VM1 truy cập TCP port 3306. Tuy nhiên, qua kiểm tra thực tế, rule ACCEPT tổng quát của Tailscale trong chain ts-input được xử lý trước các rule UFW. Vì vậy, UFW chưa đủ để ngăn các thiết bị Tailscale khác truy cập MySQL. Cần kết hợp thêm rule tại chain ts-input như trình bày ở Mục 9.
 
 ### 3.4. Kiểm tra Blackbox Exporter trên VM1
 
@@ -219,13 +218,11 @@ Các labels được sử dụng trên scrape targets gồm:
 - `host`: Phân biệt máy chủ Web và Database.
 - `site`: Khu vực triển khai.
 - `rack`: Vị trí rack của máy chủ.
-- `env`: Môi trường lab.
 - `environment`: Phân loại môi trường giám sát.
 - `role`: Vai trò của máy chủ.
 
 Không gắn nhãn `scenario` trực tiếp vào scrape targets theo yêu cầu review PR. Nhãn `scenario` chỉ được sử dụng trong alert rules khi cần thiết.
 
-Cấu hình File SD của các job `node` và `mysql` được giữ nguyên, không thay đổi trong phạm vi công việc SCRUM-71.
 
 ### 3.6. Kiểm tra cấu hình Prometheus
 
@@ -305,8 +302,9 @@ Lưu ý: `mysql_up` là metric của MySQL Exporter, không phải metric của 
 | 8 | Kiểm tra trạng thái targets | 4/4 UP |
 | 9 | Truy vấn `probe_success` | 4/4 có giá trị 1 |
 | 10 | Kiểm tra metric `mysql_up` | Giá trị 1 |
-| 11 | Giới hạn truy cập MySQL bằng UFW | Chỉ VM1 được phép truy cập TCP 3306 |
-| 12 | Kiểm tra cổng MySQL đang lắng nghe | Đã kiểm tra |
+| 11 | Cấu hình UFW cho MySQL | Đã cấu hình rule cho phép VM1 truy cập TCP 3306 |
+| 12 | Giới hạn truy cập MySQL qua Tailscale | VM1 được phép, VM2 bị chặn bằng rule trong chain ts-input |
+| 13 | Kiểm tra cổng MySQL đang lắng nghe | Đã kiểm tra |
 
 ## 6. Các đường dẫn quan trọng
 
@@ -379,9 +377,9 @@ STT	Tên file	Nội dung
 05	05-prometheus-blackbox-config.png	Cấu hình job blackbox-icmp
 06	06-prometheus-blackbox-config.png	Cấu hình job blackbox-http và blackbox-tcp
 07	07-promtool-config-validation.png	Kết quả kiểm tra cấu hình Prometheus và alert rules
-08	08-prometheus-targets-4-up-UI.png	Giao diện Prometheus hiển thị 4 targets UP
+08	08-prometheus-targets-4-up.png	Giao diện Prometheus hiển thị 4 targets UP
 09	09-prometheus-probe-success.png	Kết quả truy vấn 4 probes đều có giá trị 1
-10	10-vm3-ufw-mysql-restriction.png	Cấu hình UFW giới hạn truy cập MySQL chỉ từ VM1
+10	10-vm3-ufw-mysql-restriction.png	Cấu hình UFW cho phép VM1 truy cập TCP port 3306 trên VM3.
 11	11-prometheus-mysql-up.png	Kết quả truy vấn mysql_up trả về giá trị 1
 12	12-vm3-mysql-listening-ports.png	Kiểm tra các cổng MySQL đang lắng nghe trên VM3
 
@@ -454,6 +452,6 @@ Hệ thống triển khai ba phương thức giám sát ICMP, HTTP và TCP đố
 
 Kết quả kiểm tra xác nhận cả 4 targets đều ở trạng thái `UP` và metric `probe_success` đều trả về giá trị `1` tại thời điểm thực hiện. Metric `mysql_up` cũng trả về giá trị `1`, xác nhận MySQL Exporter đang thu thập trạng thái MySQL thành công.
 
-Cổng MySQL 3306 trên VM3 được giới hạn truy cập bằng UFW, chỉ cho phép VM1 kết nối. Cấu hình File SD hiện có của các job `node` và `mysql` được giữ nguyên trong phạm vi công việc này.
+Truy cập MySQL TCP port 3306 trên VM3 được kiểm soát bằng UFW kết hợp với các rule trong chain ts-input của Tailscale. VM1 được phép kết nối, trong khi VM2 bị chặn theo kết quả kiểm tra thực tế. Các rule được tự động khôi phục sau khi VM3 khởi động lại thông qua systemd service.
 
 Kết quả triển khai được ghi nhận để phục vụ Jira Issue **SCRUM-71** trong dự án HKDN Monitoring.
