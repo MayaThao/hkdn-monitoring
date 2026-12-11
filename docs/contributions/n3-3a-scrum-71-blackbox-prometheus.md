@@ -369,19 +369,20 @@ Các ảnh minh chứng được lưu trong repository tại:
 
 `monitoring/evidence/2026-12-08/blackbox-prometheus-integration-vm1/`
 
-STT	Tên file	Nội dung
-01	01-vm1-connectivity-checks.png	Kiểm tra kết nối HTTP, ICMP và TCP từ VM1
-02	02-vm3-mysql-bind-address.png	Cấu hình bind-address của MySQL trên VM3
-03	03-blackbox-exporter-service.png	Trạng thái dịch vụ Blackbox Exporter
-04	04-blackbox-exporter-modules.png	Các module Blackbox Exporter
-05	05-prometheus-blackbox-config.png	Cấu hình job blackbox-icmp
-06	06-prometheus-blackbox-config.png	Cấu hình job blackbox-http và blackbox-tcp
-07	07-promtool-config-validation.png	Kết quả kiểm tra cấu hình Prometheus và alert rules
-08	08-prometheus-targets-4-up.png	Giao diện Prometheus hiển thị 4 targets UP
-09	09-prometheus-probe-success.png	Kết quả truy vấn 4 probes đều có giá trị 1
-10	10-vm3-ufw-mysql-restriction.png	Cấu hình UFW cho phép VM1 truy cập TCP port 3306 trên VM3.
-11	11-prometheus-mysql-up.png	Kết quả truy vấn mysql_up trả về giá trị 1
-12	12-vm3-mysql-listening-ports.png	Kiểm tra các cổng MySQL đang lắng nghe trên VM3
+| STT | Tên file | Nội dung |
+|---:|---|---|
+| 01 | `01-vm1-connectivity-checks.png` | Kiểm tra kết nối HTTP, ICMP và TCP từ VM1. |
+| 02 | `02-vm3-mysql-bind-address.png` | Cấu hình `bind-address` của MySQL trên VM3. |
+| 03 | `03-blackbox-exporter-service.png` | Trạng thái dịch vụ Blackbox Exporter. |
+| 04 | `04-blackbox-exporter-modules.png` | Các module được cấu hình trong Blackbox Exporter. |
+| 05 | `05-prometheus-blackbox-config.png` | Cấu hình job `blackbox-icmp` trong Prometheus. |
+| 06 | `06-prometheus-blackbox-config.png` | Cấu hình hai job `blackbox-http` và `blackbox-tcp` trong Prometheus. |
+| 07 | `07-promtool-config-validation.png` | Kết quả kiểm tra cấu hình Prometheus và alert rules bằng `promtool`. |
+| 08 | `08-prometheus-targets-4-up.png` | Giao diện Prometheus hiển thị 4 targets ở trạng thái UP. |
+| 09 | `09-prometheus-probe-success.png` | Kết quả truy vấn cho thấy 4 probes đều có giá trị `1`. |
+| 10 | `10-vm3-ufw-mysql-restriction.png` | Cấu hình UFW cho phép VM1 truy cập TCP port 3306 trên VM3. |
+| 11 | `11-prometheus-mysql-up.png` | Kết quả truy vấn `mysql_up` trả về giá trị `1`. |
+| 12 | `12-vm3-mysql-listening-ports.png` | Kiểm tra các cổng MySQL đang lắng nghe trên VM3. |
 
 ## 9. MySQL Access Control over Tailscale (VM3)
 
