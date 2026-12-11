@@ -1,0 +1,9 @@
+- targets:
+  - 100.96.202.53:9100
+  labels:
+    instance: vm2-webserver
+    host: vm-web
+    site: site-01
+    rack: rack-02
+    environment: Server
+    role: webserver
