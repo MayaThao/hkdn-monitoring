@@ -2,12 +2,13 @@
 
 **Dự án:** N4.7 – Xây dựng hệ thống giám sát máy chủ, Cloud và trung tâm dữ liệu  
 **Nhóm phụ trách:** Nhóm 1 – Phân tích & Thiết kế  
-**Mã Jira:** Chưa cập nhật  
+**Mã Jira:** SCRUM-78  
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 21/11/2026  
-**Ngày cập nhật:** 21/11/2026  
-**Người review:** Chờ review  
-**Trạng thái:** Draft
+**Ngày cập nhật:** 09/12/2026  
+**Người review:** Lê Minh Đức (3C)  
+**Phiên bản:** 0.2  
+**Trạng thái:** Draft – Tuần 6
 
 ---
 
@@ -23,7 +24,7 @@ Alert Scenarios là đầu vào cho:
 - Xây dựng Test Plan và Test Case cho Nhóm 4.
 - Xác định mối quan hệ giữa các cảnh báo và hạn chế cảnh báo trùng lặp.
 
-Tài liệu này **không phải danh sách Alert Rules hoàn chỉnh**. Các ngưỡng, thời gian duy trì, thời gian phát hiện và thời gian gửi thông báo sẽ được xác định trong giai đoạn thiết kế và Baseline.
+Mục 4 – 7 mô tả tình huống ở mức phân tích. Từ phiên bản 0.2, mục 9.3 là đặc tả Alert Rule để Nhóm 3 cấu hình và Nhóm 4 kiểm thử: biểu thức PromQL, `for`, severity, label, điều kiện Resolved và mã Baseline tương ứng. Mục 8 là quy tắc inhibition đã chốt cho FR-24. Giá trị ngưỡng lấy từ `baseline.md`; khi Baseline đổi thì mục 9.3 đổi theo.
 
 ## 2. Phạm vi và giả định
 
@@ -43,9 +44,9 @@ Tài liệu này **không phải danh sách Alert Rules hoàn chỉnh**. Các ng
 - Alertmanager tiếp nhận Alert từ Prometheus, thực hiện group, route, inhibition và gửi notification.
 - Node Exporter cung cấp Metrics cấp hệ điều hành Linux.
 - Blackbox Exporter thực hiện các probe HTTP, TCP hoặc ICMP.
-- Database đang chờ nhóm thống nhất MySQL hay PostgreSQL.
-- Kênh thông báo dự kiến là Telegram, nhưng cần xác nhận trước khi chốt cấu hình.
-- Các ngưỡng cảnh báo và thời gian duy trì chưa được xác định tại giai đoạn này.
+- Database là MySQL (QĐ-02), Metrics lấy qua `mysqld_exporter`.
+- Kênh thông báo là Telegram.
+- Ngưỡng và thời gian duy trì lấy theo `baseline.md` (BL-04 – BL-12, BL-21). Giá trị hiện là đề xuất, chưa đo trên môi trường thực tế.
 - Các phương pháp kiểm thử trong tài liệu là đề xuất, chưa có nghĩa đã được thực hiện trên môi trường thực tế.
 
 ## 3. Nguyên tắc xây dựng Alert
@@ -84,7 +85,7 @@ Lưu ý:
 | Critical | Sự cố nghiêm trọng, ảnh hưởng trực tiếp đến khả năng hoạt động của hệ thống hoặc dịch vụ quan trọng | Host Down hoặc dịch vụ quan trọng không thể truy cập |
 | Warning  | Tình trạng bất thường cần theo dõi hoặc xử lý trước khi trở thành sự cố nghiêm trọng                | CPU, RAM, Disk hoặc Connection vượt ngưỡng           |
 
-Mức độ cụ thể của từng Alert sẽ được xác nhận khi thiết kế Alert Rules.
+Severity của từng rule nằm ở mục 9.3. AS-01, AS-02, AS-03 và AS-08 có hai mức: Warning theo ngưỡng `Y_*`, Critical theo ngưỡng BL-21. Alertmanager chặn Warning khi Critical cùng tình huống, cùng máy đang firing.
 
 ### 3.4. Nguyên tắc xác định thời gian cảnh báo
 
@@ -149,7 +150,7 @@ Lưu ý:
 | Metric chính       | CPU Usage (%) – Derived từ `node_cpu_seconds_total`                                                                                   |
 | Metric hỗ trợ      | `node_load1`, `node_load5`, `node_load15`                                                                                             |
 | Trigger Condition  | CPU Usage vượt ngưỡng Y_CPU% liên tục trong F_CPU phút.                                                                               |
-| Severity           | Warning                                                                                                                               |
+| Severity           | Warning theo `Y_*`; Critical khi vượt ngưỡng BL-21                                                                                    |
 | Expected Result    | Prometheus chuyển Alert sang Firing và Alertmanager gửi thông báo đến kênh nhận đã cấu hình.                                          |
 | Test Method        | Sử dụng `stress-ng` tạo tải CPU có kiểm soát, ghi nhận thời điểm bắt đầu và thời điểm nhận cảnh báo.                                  |
 | Recovery Condition | CPU Usage giảm xuống dưới ngưỡng phục hồi đã thống nhất và Alert chuyển sang Resolved.                                                |
@@ -166,19 +167,19 @@ Lưu ý:
 
 **Mục đích:** Phát hiện tình trạng bộ nhớ khả dụng thấp trên máy chủ.
 
-| Thuộc tính         | Nội dung                                                                                                                                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Alert ID           | AS-02                                                                                                                                                                                            |
-| Tên tình huống     | Memory Available Low                                                                                                                                                                             |
-| Mô tả              | Lượng RAM khả dụng giảm xuống dưới ngưỡng, có thể khiến hệ thống tăng sử dụng Swap hoặc gặp tình trạng thiếu bộ nhớ.                                                                             |
-| Metric chính       | `node_memory_MemAvailable_bytes` hoặc RAM Usage (%)                                                                                                                                              |
-| Metric hỗ trợ      | `node_memory_SwapFree_bytes`, `node_memory_SwapTotal_bytes`                                                                                                                                      |
-| Trigger Condition  | RAM Usage vượt ngưỡng Y_RAM_USAGE% hoặc MemAvailable giảm dưới ngưỡng Y_MEM_AVAILABLE trong F_RAM phút. Nhóm triển khai cần lựa chọn và thống nhất phương pháp đo trước khi cấu hình Alert Rule. |
-| Severity           | Warning                                                                                                                                                                                          |
-| Expected Result    | Prometheus phát sinh Alert và Alertmanager gửi thông báo về tình trạng RAM khả dụng thấp.                                                                                                        |
-| Test Method        | Sử dụng công cụ tạo tải bộ nhớ có kiểm soát, theo dõi MemAvailable và trạng thái cảnh báo.                                                                                                       |
-| Recovery Condition | Chỉ số được sử dụng trong Trigger Condition trở về vùng an toàn theo ngưỡng phục hồi đã thống nhất.                                                                                              |
-| Related Problem    | PRB02 – RAM utilization cao                                                                                                                                                                      |
+| Thuộc tính         | Nội dung                                                                                                                               |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Alert ID           | AS-02                                                                                                                                  |
+| Tên tình huống     | Memory Available Low                                                                                                                   |
+| Mô tả              | Lượng RAM khả dụng giảm xuống dưới ngưỡng, có thể khiến hệ thống tăng sử dụng Swap hoặc gặp tình trạng thiếu bộ nhớ.                   |
+| Metric chính       | RAM Usage (%) – Derived từ `node_memory_MemAvailable_bytes` và `node_memory_MemTotal_bytes`                                            |
+| Metric hỗ trợ      | `node_memory_SwapFree_bytes`, `node_memory_SwapTotal_bytes`                                                                            |
+| Trigger Condition  | RAM Usage = `100 * (1 - MemAvailable / MemTotal)` vượt Y_RAM% liên tục trong F_RAM phút. Chỉ dùng một phương pháp này (P-07, BL-05.1). |
+| Severity           | Warning theo `Y_*`; Critical khi vượt ngưỡng BL-21                                                                                     |
+| Expected Result    | Prometheus phát sinh Alert và Alertmanager gửi thông báo về tình trạng RAM khả dụng thấp.                                              |
+| Test Method        | Sử dụng công cụ tạo tải bộ nhớ có kiểm soát, theo dõi MemAvailable và trạng thái cảnh báo.                                             |
+| Recovery Condition | Chỉ số được sử dụng trong Trigger Condition trở về vùng an toàn theo ngưỡng phục hồi đã thống nhất.                                    |
+| Related Problem    | PRB02 – RAM utilization cao                                                                                                            |
 
 Lưu ý:
 
@@ -198,7 +199,7 @@ Lưu ý:
 | Metric chính       | Disk Usage (%) – Derived từ `node_filesystem_size_bytes` và `node_filesystem_avail_bytes`                                                |
 | Metric hỗ trợ      | `node_filesystem_avail_bytes`, `node_filesystem_free_bytes`                                                                              |
 | Trigger Condition  | Disk Usage vượt ngưỡng Y_DISK% trên filesystem thuộc phạm vi giám sát liên tục trong F_DISK phút.                                        |
-| Severity           | Warning                                                                                                                                  |
+| Severity           | Warning theo `Y_*`; Critical khi vượt ngưỡng BL-21                                                                                       |
 | Expected Result    | Prometheus phát sinh Alert và Alertmanager gửi thông báo về filesystem có dung lượng sử dụng cao.                                        |
 | Test Method        | Tạo file có dung lượng lớn trong filesystem thử nghiệm để tăng mức sử dụng Disk có kiểm soát.                                            |
 | Recovery Condition | Disk Usage giảm xuống dưới ngưỡng phục hồi đã thống nhất sau khi giải phóng dung lượng.                                                  |
@@ -273,7 +274,7 @@ Lưu ý:
 | Alert ID           | AS-06                                                                                                            |
 | Tên tình huống     | Web Response Time High                                                                                           |
 | Mô tả              | Web Service vẫn phản hồi HTTP nhưng thời gian phản hồi vượt ngưỡng, có thể ảnh hưởng đến trải nghiệm người dùng. |
-| Metric chính       | `probe_http_duration_seconds` hoặc `probe_duration_seconds`                                                      |
+| Metric chính       | `probe_duration_seconds` (job `blackbox-http`)                                                                   |
 | Metric hỗ trợ      | `probe_http_status_code`, `probe_success`                                                                        |
 | Trigger Condition  | Thời gian phản hồi vượt ngưỡng Y_WEB_TIME trong F_WEB_TIME phút và probe vẫn thành công.                         |
 | Severity           | Warning                                                                                                          |
@@ -329,7 +330,7 @@ Lưu ý:
 | Metric chính       | Active Connections từ Database Exporter                                                                        |
 | Metric hỗ trợ      | Maximum Connections; Connection Usage (%)                                                                      |
 | Trigger Condition  | Số lượng kết nối hoặc Connection Usage vượt ngưỡng Y_DB_CONN trong F_DB_CONN phút.                             |
-| Severity           | Warning                                                                                                        |
+| Severity           | Warning theo `Y_*`; Critical khi vượt ngưỡng BL-21                                                             |
 | Expected Result    | Hệ thống phát hiện số lượng kết nối Database cao và gửi cảnh báo.                                              |
 | Test Method        | Tạo nhiều kết nối Database có kiểm soát, theo dõi số lượng kết nối và trạng thái Alert.                        |
 | Recovery Condition | Số lượng kết nối giảm xuống dưới ngưỡng phục hồi đã thống nhất.                                                |
@@ -357,7 +358,7 @@ Lưu ý:
 | Metric chính       | `up`                                                                                                         |
 | Metric hỗ trợ      | `scrape_duration_seconds`, `scrape_samples_scraped`                                                          |
 | Trigger Condition  | `up = 0` liên tục trong khoảng thời gian F_SCRAPE đối với target thuộc phạm vi giám sát.                     |
-| Severity           | Critical hoặc Warning tùy loại target                                                                        |
+| Severity           | Warning. Máy ngừng hoạt động đã có AS-04 (Critical); AS-09 đứng riêng thường là lỗi exporter.                |
 | Expected Result    | Prometheus phát hiện scrape thất bại và phát sinh Alert cho target tương ứng.                                |
 | Test Method        | Dừng exporter hoặc chặn kết nối đến exporter trong môi trường thử nghiệm; kiểm tra `up` và trạng thái Alert. |
 | Recovery Condition | Prometheus scrape target thành công trở lại và Alert chuyển sang Resolved.                                   |
@@ -383,7 +384,7 @@ Lưu ý:
 | Metric chính       | `alertmanager_notifications_failed_total`                                                                                         |
 | Metric hỗ trợ      | `alertmanager_notifications_total`                                                                                                |
 | Trigger Condition  | Tốc độ tăng của Counter notification thất bại vượt điều kiện đã thống nhất trong khoảng thời gian theo dõi.                       |
-| Severity           | Critical hoặc Warning tùy mức độ ảnh hưởng                                                                                        |
+| Severity           | Warning                                                                                                                           |
 | Expected Result    | Hệ thống phát hiện lỗi gửi notification và cung cấp thông tin để người vận hành nhận biết.                                        |
 | Test Method        | Mô phỏng lỗi kết nối đến receiver hoặc cấu hình receiver thử nghiệm không gửi được thông báo; kiểm tra Metrics và trạng thái lỗi. |
 | Recovery Condition | Alertmanager gửi notification thành công trở lại và tình trạng lỗi không còn xuất hiện theo điều kiện đã thống nhất.              |
@@ -401,33 +402,48 @@ Lưu ý:
 
 ## 8. Quy tắc Alert Inhibition
 
-Alert Inhibition được sử dụng để hạn chế các cảnh báo thứ cấp khi đã xác định được cảnh báo gốc có khả năng gây ra chúng.
+Alert Inhibition chặn notification của cảnh báo phụ khi cảnh báo gốc trên cùng máy đang firing. Mục này hiện thực FR-24 và là căn cứ kiểm thử AC11.
 
-### 8.1. Các quan hệ inhibition dự kiến
+### 8.1. Quy tắc đã chốt
 
-| Cảnh báo gốc    | Cảnh báo có thể bị hạn chế  | Điều kiện                                                                             |
-| --------------- | --------------------------- | ------------------------------------------------------------------------------------- |
-| AS-04 Host Down | AS-05 Web Service Down      | Cùng một máy chủ và có đủ căn cứ xác định Host Down là nguyên nhân gốc.               |
-| AS-04 Host Down | AS-07 Database Unreachable  | Cùng một máy chủ và có đủ căn cứ xác định Host Down là nguyên nhân gốc.               |
-| AS-04 Host Down | AS-09 Scrape Target Failure | Target scrape thuộc cùng máy chủ và lỗi scrape được xác định là hệ quả của Host Down. |
+| Mã   | Cảnh báo gốc (source) | Cảnh báo bị chặn (target) | Label so khớp (`equal`) | Lý do                                                                        |
+| ---- | --------------------- | ------------------------- | ----------------------- | ---------------------------------------------------------------------------- |
+| IH-1 | AS-04 Host Down       | AS-05, AS-07, AS-09       | `host`                  | Máy ngừng thì Web, Database và scrape trên máy đó đều lỗi theo.              |
+| IH-2 | Severity `critical`   | Severity `warning`        | `scenario`, `host`      | Một tình huống trên một máy chỉ cần một tin ở mức cao nhất. Đã có trên main. |
 
-### 8.2. Nguyên tắc cấu hình
+Cấu hình Alertmanager tương ứng:
 
-- Cần có một label chung để xác định các target thuộc cùng một máy chủ, ví dụ `host` hoặc `vm`.
-- Không nên chỉ dựa vào label `instance` nếu các exporter hoặc probe sử dụng địa chỉ và cổng khác nhau.
-- Label dùng cho inhibition phải được gắn nhất quán giữa các Alert liên quan.
-- Không nên mặc định mọi Scrape Failure đều do Host Down.
-- Các cảnh báo liên quan đến chính Prometheus hoặc Alertmanager không nên bị hạn chế chỉ vì một máy chủ đích gặp sự cố.
-- Chưa kích hoạt inhibition dựa trên AS-04 cho đến khi xác minh ICMP probe hoạt động đáng tin cậy trong môi trường thử nghiệm.
-- Chỉ áp dụng inhibition khi cảnh báo gốc và cảnh báo phụ thuộc có cùng thông tin định danh máy chủ và có đủ căn cứ xác định quan hệ nguyên nhân.
-- Cần kiểm thử trường hợp Web Service hoặc Database bị lỗi trong khi Host vẫn hoạt động để bảo đảm AS-05 và AS-07 vẫn được phát cảnh báo.
-- Cần bảo đảm cảnh báo Host Down được phát hiện trước thời điểm notification của các cảnh báo phụ thuộc được gửi, nếu muốn sử dụng inhibition để hạn chế notification trùng lặp.
-- Không áp dụng inhibition của Host Down cho các cảnh báo giám sát chính Prometheus hoặc Alertmanager.
+```yaml
+inhibit_rules:
+  # IH-1 – FR-24: Host Down chặn Web Down, Database Unreachable, Scrape Failure cùng máy
+  - source_matchers:
+      - scenario="AS-04"
+    target_matchers:
+      - scenario=~"AS-05|AS-07|AS-09"
+    equal: ["host"]
 
-Lưu ý:
+  # IH-2 – Critical chặn Warning cùng tình huống, cùng máy
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ["scenario", "host"]
+```
 
-- Các quan hệ inhibition trên là thiết kế dự kiến, chưa phải cấu hình Alertmanager đã triển khai.
-- Cần xác nhận cách gắn label trong cấu hình Prometheus và Blackbox Exporter trước khi hiện thực.
+AS-06 và AS-08 không cần đưa vào IH-1. Khi máy ngừng, rule AS-06 không khớp vì có điều kiện `probe_success == 1`, còn `mysqld_exporter` không trả Metric kết nối nên AS-08 không có dữ liệu để firing.
+
+### 8.2. Điều kiện để inhibition hoạt động đúng
+
+- Mọi Alert liên quan phải có label `host` cùng giá trị cho cùng một máy: `vm-web`, `vm-db`, `vm-monitoring`. Label lấy từ target trong `prometheus.yml` (Baseline mục 2.5), không gán cứng trong rule.
+- Rule không được làm mất label `host`. Không dùng `on(...)` hoặc `by (...)` bỏ sót `host` (xem mục 9.4, lỗi của AS-08 hiện tại).
+- `scenario` gắn trong rule, không gắn trên target (QĐ-10). Nếu target có `scenario`, mọi Metric của target đó mang nhãn tình huống sai, ví dụ `up` của job ICMP mang `AS-04`.
+- AS-04 phải tới Alertmanager trước khi nhóm của AS-05 hoặc AS-07 gửi tin đầu tiên. AS-04, AS-05, AS-07 cùng `for: 1m` và cùng `group_wait` 30 s (BL-03), nên chỉ cần AS-04 firing chậm hơn không quá 30 s. Không đặt `F_HOST` lớn hơn `F_WEB_DOWN` hoặc `F_DB`. AS-09 có `for: 2m` nên luôn đến sau AS-04.
+- VM1 (`vm-monitoring`) không có ICMP probe từ chính nó. VM1 ngừng thì Prometheus và Alertmanager cùng ngừng; trường hợp này do heartbeat RD-2 phát hiện, không thuộc inhibition.
+- Nhóm 4 kiểm thử cả hai chiều: tắt VM3 thì chỉ nhận AS-04 cho `vm-db`; dừng riêng MySQL trong khi VM3 vẫn chạy thì vẫn nhận AS-07.
+
+### 8.3. Quan hệ với correlator RD-3
+
+Inhibition chạy trong Alertmanager trước khi route, nên ở kịch bản Host Down correlator chỉ nhận AS-04. Quy tắc R1, R2 trong `rd2-rd3-specification.md` dựa trên AS-04 nên không bị ảnh hưởng. Nếu sau này bỏ IH-1 để correlator tự xử lý, phải sửa cùng lúc mục này và bảng CR trong đặc tả RD-3.
 
 ## 9. Bảng tổng hợp Alert Scenarios
 
@@ -441,18 +457,18 @@ Lưu ý:
 
 ### 9.2. Bảng tổng hợp
 
-| Alert ID | Tình huống                        | Metric chính                              | PRB liên quan | Priority | Severity dự kiến | Trạng thái |
+| Alert ID | Tình huống                        | Metric chính                              | PRB liên quan | Priority | Severity         | Trạng thái |
 | -------- | --------------------------------- | ----------------------------------------- | ------------- | -------- | ---------------- | ---------- |
-| AS-01    | CPU Usage High                    | CPU Usage (%)                             | PRB01         | Must     | Warning          | Draft      |
-| AS-02    | Memory Available Low              | `node_memory_MemAvailable_bytes`          | PRB02         | Must     | Warning          | Draft      |
-| AS-03    | Disk Usage High                   | Disk Usage (%)                            | PRB03         | Must     | Warning          | Draft      |
-| AS-04    | Host Down                         | `probe_success` (ICMP)                    | PRB04         | Must     | Critical         | Draft      |
-| AS-05    | Web Service Down                  | `probe_success` (HTTP)                    | PRB05         | Must     | Critical         | Draft      |
-| AS-06    | Web Response Time High            | `probe_http_duration_seconds`             | PRB06         | Should   | Warning          | Draft      |
-| AS-07    | Database Unreachable              | `probe_success` (TCP)                     | PRB07         | Must     | Critical         | Draft      |
-| AS-08    | Database Connections High         | Active Connections                        | PRB08         | Should   | Warning          | Draft      |
-| AS-09    | Prometheus Scrape Target Failure  | `up`                                      | PRB09         | Must     | Critical/Warning | Draft      |
-| AS-10    | Alertmanager Notification Failure | `alertmanager_notifications_failed_total` | PRB10         | Should   | Critical/Warning | Draft      |
+| AS-01    | CPU Usage High                    | CPU Usage (%)                             | PRB01         | Must     | Warning/Critical | Đã đặc tả  |
+| AS-02    | Memory Available Low              | RAM Usage (%)                             | PRB02         | Must     | Warning/Critical | Đã đặc tả  |
+| AS-03    | Disk Usage High                   | Disk Usage (%)                            | PRB03         | Must     | Warning/Critical | Đã đặc tả  |
+| AS-04    | Host Down                         | `probe_success` (ICMP)                    | PRB04         | Must     | Critical         | Đã đặc tả  |
+| AS-05    | Web Service Down                  | `probe_success` (HTTP)                    | PRB05         | Must     | Critical         | Đã đặc tả  |
+| AS-06    | Web Response Time High            | `probe_duration_seconds`                  | PRB06         | Should   | Warning          | Đã đặc tả  |
+| AS-07    | Database Unreachable              | `probe_success` (TCP)                     | PRB07         | Must     | Critical         | Đã đặc tả  |
+| AS-08    | Database Connections High         | Active Connections                        | PRB08         | Should   | Warning/Critical | Đã đặc tả  |
+| AS-09    | Prometheus Scrape Target Failure  | `up`                                      | PRB09         | Must     | Warning          | Đã đặc tả  |
+| AS-10    | Alertmanager Notification Failure | `alertmanager_notifications_failed_total` | PRB10         | Should   | Warning          | Đã đặc tả  |
 
 | Alert ID | Acceptance Criteria liên quan |
 | :------- | :---------------------------- |
@@ -470,9 +486,8 @@ Lưu ý:
 Ghi chú:
 
 - Priority được kế thừa từ mức ưu tiên của Problem Survey.
-- Severity là mức độ nghiêm trọng kỹ thuật dự kiến, cần được xác nhận trong giai đoạn thiết kế.
+- Severity theo mục 9.3.
 - Không nên đồng nhất Priority của yêu cầu với Severity của Alert.
-- Tên Metric DB cần được xác nhận sau khi chọn Database và exporter.
 - `probe_success` được sử dụng cho nhiều loại probe; cần phân biệt bằng `job`, `instance` và các Labels phù hợp.
 - AC09 và AC10 là các tiêu chí áp dụng chung cho notification và thông báo phục hồi.
 - AC11 áp dụng cho cơ chế hạn chế cảnh báo trùng lặp giữa Host và các dịch vụ phụ thuộc.
@@ -481,24 +496,161 @@ Ghi chú:
 - PRB09 được phân loại Must nhưng chưa có Acceptance Criteria trực tiếp. Cần xem xét bổ sung tiêu chí nghiệm thu cho AS-09 trước khi chốt phạm vi Prototype.
 - Bảng ánh xạ này là dự thảo và cần cập nhật khi Acceptance Criteria được thống nhất chính thức.
 
+### 9.3. Đặc tả Alert Rule
+
+Giá trị lấy theo `baseline.md`. Thời gian phát hiện ước lượng = trễ scrape (≤ 15 s) + trễ đánh giá (≤ 15 s) + `for`; thời gian thông báo cộng thêm `group_wait` 30 s. Với CPU cộng thêm độ trễ của cửa sổ `rate([1m])`.
+
+| AS    | Tên Alert                                                     | Nguồn Metric (job)                                        | Điều kiện firing                                            | `for` | Severity           | Mã Baseline                      | Thông báo ước lượng / giới hạn    |
+| ----- | ------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------- | ----- | ------------------ | -------------------------------- | --------------------------------- |
+| AS-01 | `CPUUsageHighWarning`, `CPUUsageHighCritical`                 | `node`                                                    | CPU Usage > 80 % / > 95 %                                   | 5m    | warning / critical | BL-04.1, BL-04.2, BL-20, BL-21.1 | ≈ 7 phút / `X_CPU` 8 phút         |
+| AS-02 | `RAMUsageHighWarning`, `RAMUsageHighCritical`                 | `node`                                                    | RAM Usage > 85 % / > 95 %                                   | 5m    | warning / critical | BL-05.1, BL-05.2, BL-21.2        | ≈ 6 phút / `X_RAM` 7 phút         |
+| AS-03 | `DiskUsageHighWarning`, `DiskUsageHighCritical`               | `node`                                                    | Disk Usage `/` > 85 % / > 95 %                              | 2m    | warning / critical | BL-06.1, BL-06.2, BL-21.3        | ≈ 3 phút / `X_DISK` 4 phút        |
+| AS-04 | `HostDown`                                                    | `blackbox-icmp`                                           | `probe_success == 0`                                        | 1m    | critical           | BL-07                            | ≈ 2 phút / `X_HOST` 3 phút        |
+| AS-05 | `WebServiceDown`                                              | `blackbox-http`                                           | `probe_success == 0`                                        | 1m    | critical           | BL-08                            | ≈ 2 phút / `X_WEB` 3 phút         |
+| AS-06 | `WebResponseTimeHigh`                                         | `blackbox-http`                                           | `probe_duration_seconds > 1` và probe thành công            | 5m    | warning            | BL-09.1, BL-09.2                 | ≈ 6 phút / `X_WEB_TIME` 7 phút    |
+| AS-07 | `MySQLUnavailable`                                            | `blackbox-tcp` (cổng 3306)                                | `probe_success == 0`                                        | 1m    | critical           | BL-10                            | ≈ 2 phút / `X_DB` 3 phút          |
+| AS-07 | `MySQLExporterCannotConnect`                                  | `mysql`, `blackbox-tcp`                                   | `mysql_up == 0` trong khi TCP 3306 vẫn thành công           | 2m    | warning            | BL-10                            | ≈ 3 phút / không có `X_*` riêng   |
+| AS-08 | `MySQLConnectionsHighWarning`, `MySQLConnectionsHighCritical` | `mysql`                                                   | Threads_connected / max_connections > 80 % / > 90 %         | 5m    | warning / critical | BL-11.1, BL-11.2, BL-21.4        | ≈ 6 phút / `X_DB_CONN` 7 phút     |
+| AS-09 | `ScrapeTargetFailure`                                         | `node`, `mysql`, `prometheus`, `alertmanager`, `blackbox` | `up == 0`                                                   | 2m    | warning            | BL-12                            | ≈ 3 phút / `X_SCRAPE` 4 phút      |
+| AS-10 | `AlertmanagerTelegramNotificationFailure`                     | `alertmanager`                                            | `increase(...failed_total{integration="telegram"}[5m]) > 0` | 0m    | warning            | BL-12.1                          | Không có `X_*` (P-04)             |
+| –     | `Watchdog`                                                    | –                                                         | `vector(1)`, luôn firing                                    | –     | none               | –                                | Không gửi Telegram; dùng cho RD-2 |
+
+Biểu thức tham chiếu. Nhóm 3 giữ tên Alert như trên để Nhóm 4 và correlator RD-3 không phải đổi theo. Rule Critical dùng cùng biểu thức, chỉ đổi ngưỡng.
+
+```yaml
+# AS-01 – giữ mọi label của target (host, environment, site, rack)
+- alert: CPUUsageHighWarning
+  expr: 100 * (1 - avg without (cpu, mode) (rate(node_cpu_seconds_total{job="node", mode="idle"}[1m]))) > 80
+  for: 5m
+  labels: { severity: warning, scenario: AS-01 }
+
+# AS-02
+- alert: RAMUsageHighWarning
+  expr: 100 * (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}) > 85
+  for: 5m
+  labels: { severity: warning, scenario: AS-02 }
+
+# AS-03 – chỉ filesystem gốc
+- alert: DiskUsageHighWarning
+  expr: 100 * (1 - node_filesystem_avail_bytes{job="node", mountpoint="/", fstype!="rootfs"} / node_filesystem_size_bytes{job="node", mountpoint="/", fstype!="rootfs"}) > 85
+  for: 2m
+  labels: { severity: warning, scenario: AS-03 }
+
+# AS-04
+- alert: HostDown
+  expr: probe_success{job="blackbox-icmp"} == 0
+  for: 1m
+  labels: { severity: critical, scenario: AS-04 }
+
+# AS-05
+- alert: WebServiceDown
+  expr: probe_success{job="blackbox-http"} == 0
+  for: 1m
+  labels: { severity: critical, scenario: AS-05 }
+
+# AS-06 – chỉ tính khi probe thành công, tránh trùng với AS-05 khi probe timeout
+- alert: WebResponseTimeHigh
+  expr: probe_duration_seconds{job="blackbox-http"} > 1 and probe_success{job="blackbox-http"} == 1
+  for: 5m
+  labels: { severity: warning, scenario: AS-06 }
+
+# AS-07 – nguồn chính là TCP 3306 từ VM1, không phụ thuộc mysqld_exporter
+- alert: MySQLUnavailable
+  expr: probe_success{job="blackbox-tcp"} == 0
+  for: 1m
+  labels: { severity: critical, scenario: AS-07 }
+
+# AS-07 bổ sung – cổng 3306 mở nhưng mysqld_exporter không đăng nhập hoặc truy vấn được MySQL.
+# Đã xảy ra thật ngày 08/12/2026 khi đổi bind-address trên VM3 (PR #50 mục 5).
+# "and on(host)" giữ nguyên label của vế trái (mysql_up), nên không mất host.
+- alert: MySQLExporterCannotConnect
+  expr: mysql_up{job="mysql"} == 0 and on(host) probe_success{job="blackbox-tcp"} == 1
+  for: 2m
+  labels: { severity: warning, scenario: AS-07 }
+
+# AS-08 – không dùng on(...), để giữ label host
+- alert: MySQLConnectionsHighWarning
+  expr: 100 * mysql_global_status_threads_connected{job="mysql"} / mysql_global_variables_max_connections{job="mysql"} > 80
+  for: 5m
+  labels: { severity: warning, scenario: AS-08 }
+
+# AS-09 – job blackbox là scrape /metrics của chính Blackbox Exporter trên VM1.
+# Job này chưa có trong prometheus.yml (mục 9.4, dòng 6). Trước khi Nhóm 3 thêm job, AS-09 chưa giám sát Blackbox Exporter.
+# up{job="blackbox-*"} của các job probe không dùng ở đây: up = 1 chỉ cho biết Prometheus gọi được /probe, kết quả probe nằm ở probe_success (AS-04, AS-05, AS-07).
+- alert: ScrapeTargetFailure
+  expr: up{job=~"node|mysql|prometheus|alertmanager|blackbox"} == 0
+  for: 2m
+  labels: { severity: warning, scenario: AS-09 }
+
+# AS-10 – sum() làm mất label, nên gán host trong rule
+- alert: AlertmanagerTelegramNotificationFailure
+  expr: sum(increase(alertmanager_notifications_failed_total{integration="telegram"}[5m])) > 0
+  labels:
+    {
+      severity: warning,
+      scenario: AS-10,
+      host: vm-monitoring,
+      environment: Server,
+    }
+```
+
+Điều kiện Resolved:
+
+| AS                  | Resolved khi                                                             | Ghi chú                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| AS-01, AS-02, AS-03 | Giá trị xuống dưới ngưỡng ở một lần đánh giá                             | Chưa dùng hysteresis. Nếu kiểm thử thấy cảnh báo bật tắt liên tục quanh ngưỡng, bổ sung `keep_firing_for`. |
+| AS-04, AS-05, AS-07 | Probe thành công trở lại                                                 | Tin Resolved đến sau khoảng `group_interval` 1 phút (BL-17), trong giới hạn `W` 4 phút.                    |
+| AS-06               | Thời gian phản hồi ≤ 1 s, hoặc probe thất bại (khi đó AS-05 firing thay) | AS-06 chuyển Resolved khi Web ngừng hẳn là hành vi đúng, không phải lỗi.                                   |
+| AS-08               | Tỷ lệ kết nối ≤ ngưỡng, hoặc `mysqld_exporter` không còn trả Metric      |                                                                                                            |
+| AS-09               | `up == 1` trở lại                                                        |                                                                                                            |
+| AS-10               | Không còn lỗi gửi Telegram trong 5 phút                                  | Resolved chậm tối thiểu 5 phút do cửa sổ `increase`. Vượt `W`, nhưng AS-10 không thuộc AC10.               |
+
+Lưu ý về AS-07 và AS-10:
+
+- AS-07 dùng TCP probe làm nguồn chính vì `mysql_up` phụ thuộc `mysqld_exporter`. Khi exporter ngừng, `mysql_up` mất dữ liệu và AS-07 dựa trên `mysql_up` sẽ không firing.
+- Giới hạn của TCP probe: probe thành công chỉ xác nhận cổng 3306 nhận kết nối, không chứng minh MySQL xác thực được tài khoản hoặc chạy được truy vấn. Trường hợp này do `MySQLExporterCannotConnect` (warning) phát hiện. Rule này cũng báo khi exporter mất quyền đăng nhập, vì khi đó AS-08 không còn dữ liệu. Kiểm tra truy vấn SQL thật (FR-06) vẫn là Could.
+- Hai rule AS-07 không firing cùng lúc: `MySQLExporterCannotConnect` chỉ khớp khi TCP thành công.
+- AS-10 gửi qua chính Telegram. Nếu Telegram lỗi hoàn toàn, tin AS-10 cũng không tới. AS-10 chỉ có ích khi lỗi một phần hoặc lỗi tạm thời; bằng chứng kiểm thử lấy từ giao diện Alertmanager hoặc Grafana, không lấy từ Telegram.
+
+### 9.4. Chênh lệch với cấu hình trên `main` (09/12/2026)
+
+Đối chiếu `monitoring/prometheus/alert_rules.yml` và `monitoring/alertmanager/alertmanager.yml` trên `main`. Nhóm 3 sửa theo mục 9.3 và mục 8.
+
+| #   | Chênh lệch                                                                          | Ảnh hưởng                                                                                                                                               |
+| --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Chưa có rule AS-04, AS-05, AS-06. Các PR đang mở tính đến 09/12 cũng không bổ sung. | Không kiểm thử được AC03, AC07, AC11. Job Blackbox ở PR #46 chỉ thu Metric, không sinh cảnh báo.                                                        |
+| 2   | AS-07 dùng `mysql_up{host="vm-db"} == 0`.                                           | Exporter ngừng thì AS-07 im lặng. Đổi sang `probe_success{job="blackbox-tcp"} == 0`.                                                                    |
+| 3   | AS-08 dùng `on(instance, job)` khi chia hai Metric.                                 | Kết quả chỉ còn label `instance`, `job`; mất `host`. Tin nhắn hiện `{{ $labels.host }}` rỗng, `group_by` và inhibition theo `host` không khớp.          |
+| 4   | AS-07, AS-08 gán cứng `host="vm-db"` trong selector.                                | Thừa khi target đã có label `host`. Bỏ để rule dùng được cho nhiều máy Database sau này.                                                                |
+| 5   | AS-01 dùng `avg by (instance, job, host, environment)`.                             | Mất `site`, `rack` (QĐ-10). Đổi sang `avg without (cpu, mode)`.                                                                                         |
+| 6   | AS-09 không có job `blackbox`.                                                      | Blackbox Exporter ngừng thì AS-04, AS-05, AS-07 cùng mất dữ liệu mà không có cảnh báo nào. Cần thêm job scrape `localhost:9115/metrics` tên `blackbox`. |
+| 7   | `alertmanager.yml` chưa có IH-1.                                                    | Chưa đáp ứng FR-24, AC11.                                                                                                                               |
+| 8   | Chưa có rule `MySQLExporterCannotConnect`.                                          | Sự cố ngày 08/12 (cổng mở, exporter không kết nối được) sẽ không có cảnh báo khi AS-07 chuyển sang TCP.                                                 |
+
+Ngoài ra, cấu hình đang chạy trên VM1 lệch với `main` (3C kiểm tra ngày 09/12, PR #50 mục 4.1):
+
+- AS-01 Critical trên VM1 là > 90 %, trên `main` là > 95 % (BL-21.1).
+- VM1 có job `node-file-sd` và nhãn `role`, `env` chưa có trong repository. Một số series trùng `host` nhưng khác `instance`, nên rule dùng `without (cpu, mode)` có thể sinh hai Alert cho một máy. Nhóm thay đổi cấu hình VM1 mở PR đưa `prometheus.yml` và file `file_sd` về repository; Baseline mục 2.5 quy định target động thuộc job `node`.
+- Nguyên tắc: sửa trong repository qua PR rồi mới áp dụng lên VM1, không sửa trực tiếp trên VM1.
+
+Nhóm 3 chạy `promtool check rules` và `promtool check config` trước khi mở PR. Sau khi áp dụng, kiểm tra trên Prometheus UI (Alerts) rằng mỗi Alert có đủ `host`, `environment`, `scenario`, `severity`.
+
 ## 10. Những điểm cần xác nhận
 
-| Nội dung                                    | Trạng thái    | Hướng xử lý                                                                                               | Người phụ trách                   | Thời hạn dự kiến              |
-| :------------------------------------------ | :------------ | :-------------------------------------------------------------------------------------------------------- | :-------------------------------- | :---------------------------- |
-| Ngưỡng CPU Usage và thời gian duy trì       | Chưa chốt     | Xác định ngưỡng cảnh báo và thời gian duy trì trong giai đoạn Baseline                                    | Nhóm 1 / Nhóm 4                   | Tuần 6 (06–12/12/2026)        |
-| Ngưỡng RAM Usage và thời gian duy trì       | Chưa chốt     | Xác định ngưỡng cảnh báo và thời gian duy trì trong giai đoạn Baseline                                    | Nhóm 1 / Nhóm 4                   | Tuần 6 (06–12/12/2026)        |
-| Ngưỡng Disk Usage                           | Chưa chốt     | Xác định filesystem được giám sát, ngưỡng cảnh báo và thời gian duy trì phù hợp                           | Nhóm 1 / Nhóm 2 / Nhóm 4          | Tuần 6 (06–12/12/2026)        |
-| Thời gian phát hiện Host Down               | Chưa chốt     | Thống nhất probe interval, timeout và thời gian duy trì điều kiện cảnh báo (`for`)                        | Nhóm 1 / Nhóm 2 / Nhóm 3 / Nhóm 4 | Tuần 6 (06–12/12/2026)        |
-| Phương pháp ICMP probe                      | Chưa xác minh | Kiểm tra quyền ICMP và cấu hình mạng; xác định phương án thay thế nếu ICMP không khả dụng                 | Nhóm 1 / Nhóm 2 / Nhóm 3          | Tuần 6 (06–12/12/2026)        |
-| HTTP module và mã trạng thái được chấp nhận | Chưa chốt     | Xác định module kiểm tra, HTTP method, mã trạng thái được chấp nhận và cấu hình Blackbox Exporter         | Nhóm 1 / Nhóm 3                   | Tuần 6 (06–12/12/2026)        |
-| Ngưỡng Web Response Time                    | Chưa chốt     | Xác định dựa trên yêu cầu hiệu năng và tiêu chí nghiệm thu; kiểm tra tương quan với probe timeout         | Nhóm 1 / Nhóm 3 / Nhóm 4          | Tuần 6 (06–12/12/2026)        |
-| Chọn MySQL hay PostgreSQL                   | Chưa chốt     | Đánh giá mức độ phù hợp với môi trường triển khai, exporter và khả năng kiểm thử; phối hợp PM để xác nhận | Nhóm 1 / Nhóm 2 / Nhóm 3 / PM     | Trước Tuần 6                  |
-| Metric Database Connections                 | Chưa xác minh | Kiểm tra metric khả dụng sau khi chọn DB và exporter; xác định cách thu thập và ngưỡng cảnh báo           | Nhóm 1 / Nhóm 3 / Nhóm 4          | Sau khi chốt DB               |
-| Phương pháp SQL Availability Check          | Tùy chọn      | Xác nhận có đưa kiểm tra truy vấn SQL (ví dụ `SELECT 1`) vào Prototype hay không                          | Team Leader / Mentor / Nhóm 3     | Tuần 6 (06–12/12/2026)        |
-| Kênh gửi notification                       | Chưa chốt     | Telegram dự kiến; PM/Mentor xác nhận, Nhóm 3 đánh giá khả năng tích hợp và triển khai                     | PM / Mentor / Nhóm 3              | Trước 28/11/2026              |
-| Metric Alertmanager                         | Chưa xác minh | Cấu hình scrape job và kiểm tra endpoint `/metrics`; xác định các metric cần theo dõi                     | Nhóm 3                            | Giai đoạn triển khai          |
-| Label chung phục vụ Alert Inhibition        | Chưa chốt     | Thống nhất label định danh máy chủ như `host` hoặc `vm`, bảo đảm các alert liên quan sử dụng nhất quán    | Nhóm 1 / Nhóm 3                   | Trước giai đoạn thiết kế rule |
-| Phạm vi giám sát Monitoring Server          | Chưa chốt     | Xác định các thành phần cần giám sát và cơ chế phát hiện khi hệ thống monitoring ngừng hoạt động          | Nhóm 1 / Nhóm 3 / Mentor          | Tuần 6 (06–12/12/2026)        |
+| Nội dung                                              | Trạng thái    | Hướng xử lý                                                                                                                                                                                                              | Người phụ trách | Thời hạn      |
+| :---------------------------------------------------- | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------- | :------------ |
+| Ngưỡng và `for` của AS-01, AS-02, AS-03, AS-06, AS-08 | Giữ nguyên    | 3C đo 7 ngày (SCRUM-69, review PR #51): RAM không vượt 85 %; CPU vượt 80 % trong 5 phút trên cả 3 VM, chủ yếu khi chạy thử tải; Disk VM1 đã > 85 % (12 GB, dùng khoảng 91 %). Giữ ngưỡng, theo dõi tiếp CPU và Disk VM1. | Nhóm 1 / Nhóm 4 | Tuần 7        |
+| Thời gian phát hiện Host Down                         | Đã đề xuất    | `for: 1m`, probe timeout 5 s (BL-01.2, BL-07). Đo thực tế khi tắt VM2, VM3.                                                                                                                                              | Nhóm 4          | Tuần 7        |
+| ICMP probe qua Tailscale                              | Chưa xác minh | Kiểm tra `probe_success{job="blackbox-icmp"}` = 1 ổn định ít nhất 1 giờ trước khi bật IH-1. Không ổn định thì dùng `up{job="node"}` làm nguồn AS-04 tạm thời.                                                            | Nhóm 3 / Nhóm 4 | Tuần 7        |
+| HTTP module                                           | Đã chốt       | `http_2xx`, phương thức GET, chấp nhận 2xx (BL-08).                                                                                                                                                                      | –               | –             |
+| Database                                              | Đã chốt       | MySQL (QĐ-02).                                                                                                                                                                                                           | –               | –             |
+| Metric Database Connections                           | Đã chốt       | `mysql_global_status_threads_connected` / `mysql_global_variables_max_connections`.                                                                                                                                      | –               | –             |
+| MySQL mở cổng nhưng từ chối đăng nhập hoặc truy vấn   | Đã đặc tả     | Thêm rule `MySQLExporterCannotConnect` (mục 9.3) sau sự cố thật ngày 08/12. Kiểm tra truy vấn SQL (FR-06) vẫn là Could.                                                                                                  | Nhóm 3          | Tuần 7        |
+| Kênh gửi notification                                 | Đã chốt       | Telegram.                                                                                                                                                                                                                | –               | –             |
+| Label chung cho inhibition                            | Đã chốt       | `host` (Baseline mục 2.5, QĐ-10).                                                                                                                                                                                        | –               | –             |
+| Phát hiện Monitoring Server ngừng                     | Đã chốt       | Heartbeat RD-2 (`rd2-rd3-specification.md`).                                                                                                                                                                             | –               | –             |
+| Job `blackbox` cho AS-09                              | Chưa làm      | Thêm scrape `localhost:9115/metrics` vào `prometheus.yml`.                                                                                                                                                               | Nhóm 3          | Tuần 7        |
+| AC cho AS-06, AS-08, AS-09, AS-10                     | Chưa có       | Đưa vào AC 0.4 (AC19 – AC22 đề xuất).                                                                                                                                                                                    | Nhóm 1          | Theo SCRUM-79 |
 
 ## 11. Tài liệu tham khảo
 
@@ -523,19 +675,22 @@ Ghi chú:
 
 ## 12. Lịch sử cập nhật
 
-| Ngày       | Nội dung                                                                                                                                                                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 21/11/2026 | Tạo bản nháp Alert Scenarios, xác định 10 tình huống cảnh báo thuộc nhóm Host, Web, Database và Monitoring.                                                                                                                |
-| 21/11/2026 | Chuẩn hóa cấu trúc tài liệu theo Metrics Inventory; bổ sung nguyên tắc xây dựng Alert, phân biệt Detection Time và Notification Time, làm rõ TCP/SQL, Host Down/Scrape Failure, Alert Inhibition và các điểm cần xác nhận. |
-| 21/11/2026 | Bổ sung quy ước tham số cảnh báo, làm rõ thời gian xử lý notification, điều kiện Trigger/Recovery, Alert Inhibition và ánh xạ Acceptance Criteria.                                                                         |
+| Ngày       | Nội dung                                                                                                                                                                                                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 21/11/2026 | Tạo bản nháp Alert Scenarios, xác định 10 tình huống cảnh báo thuộc nhóm Host, Web, Database và Monitoring.                                                                                                                                                          |
+| 21/11/2026 | Chuẩn hóa cấu trúc tài liệu theo Metrics Inventory; bổ sung nguyên tắc xây dựng Alert, phân biệt Detection Time và Notification Time, làm rõ TCP/SQL, Host Down/Scrape Failure, Alert Inhibition và các điểm cần xác nhận.                                           |
+| 21/11/2026 | Bổ sung quy ước tham số cảnh báo, làm rõ thời gian xử lý notification, điều kiện Trigger/Recovery, Alert Inhibition và ánh xạ Acceptance Criteria.                                                                                                                   |
+| 09/12/2026 | v0.2 (SCRUM-78): thêm đặc tả Alert Rule AS-01 – AS-10 (mục 9.3), điều kiện Resolved, chênh lệch với `main` (mục 9.4). Chốt quy tắc inhibition IH-1 cho FR-24 (mục 8). AS-07 đổi nguồn chính sang TCP probe. Cập nhật giả định và mục 10.                             |
+| 09/12/2026 | v0.2 – rà soát 1 (review của 3C): thêm rule `MySQLExporterCannotConnect` và giới hạn của TCP probe cho AS-07; làm rõ AS-09 chưa giám sát Blackbox Exporter cho đến khi có job `blackbox`; ghi chênh lệch cấu hình VM1 với `main`; cập nhật mục 10 theo số đo 7 ngày. |
 
 ---
 
 **Tài liệu liên quan:**
 
-- Jira Task: Chưa cập nhật – Xây dựng tình huống cảnh báo.
+- Jira Task: SCRUM-78 – Đặc tả cảnh báo AS-01 – AS-10 và quy tắc Host Down inhibition.
 - Jira Task: SCRUM-6 – Khảo sát bài toán giám sát hệ thống.
 - Jira Task: SCRUM-8 – Liệt kê và phân loại Metrics.
 - Tài liệu: `problem-survey.md`.
 - Tài liệu: `metrics-inventory.md`.
-- Tài liệu tiếp theo: Functional Requirements và Non-functional Requirements.
+- Tài liệu: `baseline.md`, `requirements-traceability-matrix.md`.
+- Tài liệu: `docs/design/rd2-rd3-specification.md`.

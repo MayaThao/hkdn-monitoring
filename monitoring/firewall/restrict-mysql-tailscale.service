@@ -1,0 +1,13 @@
+[Unit]
+Description=Restrict MySQL access over Tailscale
+Wants=tailscaled.service
+After=tailscaled.service
+PartOf=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/restrict-mysql-tailscale.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
