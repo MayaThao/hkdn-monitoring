@@ -84,12 +84,15 @@ Lệnh: `python -m pytest monitoring/correlator/tests -v` (Python 3.12.8, PyYAML
 | YAML không hợp lệ (file và giá trị) | 17 | Đạt |
 | **Tổng** | **56** | **56/56 đạt** |
 
-Minh chứng:
+Minh chứng (`monitoring/evidence/2026-12-14/scrum-93-topology-yml/`):
 
 | Ảnh/File | Nội dung |
 |---|---|
-| `01-pytest-topology.txt` | Kết quả chạy toàn bộ 56 test |
-| `02-kiem-tra-topology-cli.txt` | Kiểm tra nhanh `topology.yml` của repo (hợp lệ) và một file sai (báo đủ 4 lỗi, mã thoát 1) |
+| `01-pytest-56-passed.png` | Chạy `python -m pytest monitoring/correlator/tests -v`: 56 passed |
+| `02-topology-hop-le.png` | `python monitoring/correlator/topology.py`: đọc `topology.yml` của repo, kết quả `OK: topology hợp lệ` |
+| `03-topology-loi.png` | Kiểm tra file sai `invalid_unknown_references.yml`: báo đủ 4 lỗi trong một lần |
+| `04-pytest-topology-log.txt` | Bản chữ đầy đủ kết quả 56 test |
+| `05-kiem-tra-topology-cli-log.txt` | Bản chữ kết quả kiểm tra file đúng và file sai (mã thoát 1) |
 
 ## 7. Đã thống nhất với N3-3A (Tuyền, 14/12/2026)
 
