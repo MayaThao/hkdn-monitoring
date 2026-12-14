@@ -1,0 +1,46 @@
+
+groups:
+  - name: ram-simulation
+    rules:
+      - alert: RAMSimulationHighWarning
+        expr: |
+          (
+            100 * (
+              1 -
+              node_memory_MemAvailable_bytes{job="ram-simulation"}
+              /
+              node_memory_MemTotal_bytes{job="ram-simulation"}
+            )
+          ) > 85
+          and
+          (
+            100 * (
+              1 -
+              node_memory_MemAvailable_bytes{job="ram-simulation"}
+              /
+              node_memory_MemTotal_bytes{job="ram-simulation"}
+            )
+          ) <= 95
+        for: 5m
+        labels:
+          severity: warning
+          scenario: SC-02
+        annotations:
+          summary: "RAM simulation vượt ngưỡng cảnh báo"
+          description: "RAM giả lập trên VM1 đã vượt 85% trong 5 phút."
+
+      - alert: RAMSimulationHighCritical
+        expr: |
+          100 * (
+            1 -
+            node_memory_MemAvailable_bytes{job="ram-simulation"}
+            /
+            node_memory_MemTotal_bytes{job="ram-simulation"}
+          ) > 95
+        for: 5m
+        labels:
+          severity: critical
+          scenario: SC-02
+        annotations:
+          summary: "RAM simulation vượt ngưỡng nghiêm trọng"
+          description: "RAM giả lập trên VM1 đã vượt 95% trong 5 phút."

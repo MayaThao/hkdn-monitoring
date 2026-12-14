@@ -1,12 +1,14 @@
-
 #!/usr/bin/env bash
 
 # ============================================================
 # N4.7 - Prometheus Configuration Deployment
-# Scope: Prometheus config + File SD targets
-# Does NOT modify /etc/prometheus/alert_rules.yml
+# Scope:
+#   - Prometheus configuration
+#   - File SD targets
+#   - RAM simulation rules
+# Protected:
+#   - /etc/prometheus/alert_rules.yml
 # ============================================================
-
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,11 +16,13 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 SOURCE_CONFIG="$PROJECT_DIR/monitoring/prometheus/prometheus.yml"
 SOURCE_TARGETS="$PROJECT_DIR/monitoring/prometheus/file_sd/targets.yml"
+SOURCE_RAM_RULES="$PROJECT_DIR/monitoring/prometheus/rules/ram_simulation_rules.yml"
 
 PROM_DIR="/etc/prometheus"
 LIVE_CONFIG="$PROM_DIR/prometheus.yml"
 LIVE_TARGETS="$PROM_DIR/file_sd/targets.yml"
 LIVE_RULES="$PROM_DIR/alert_rules.yml"
+LIVE_RAM_RULES="$PROM_DIR/ram_simulation_rules.yml"
 
 SERVICE="prometheus"
 BACKUP_DIR="$PROM_DIR/backups"
@@ -26,12 +30,18 @@ BACKUP_DIR="$PROM_DIR/backups"
 TEMP_DIR=""
 STAGED_CONFIG=""
 STAGED_TARGETS=""
+STAGED_RAM_RULES=""
+
 BACKUP_CONFIG=""
 BACKUP_TARGETS=""
+BACKUP_RAM_RULES=""
+
 DEPLOY_STARTED=0
 DEPLOY_CHANGED=0
+
 CONFIG_EXISTED=0
 TARGETS_EXISTED=0
+RAM_RULES_EXISTED=0
 
 log() {
     echo "[INFO] $*"
@@ -43,6 +53,7 @@ warn() {
 
 error() {
     echo "[ERROR] $*" >&2
+    return 1
 }
 
 usage() {
@@ -71,6 +82,7 @@ cleanup() {
 
     [[ -z "$STAGED_CONFIG" ]] || rm -f -- "$STAGED_CONFIG"
     [[ -z "$STAGED_TARGETS" ]] || rm -f -- "$STAGED_TARGETS"
+    [[ -z "$STAGED_RAM_RULES" ]] || rm -f -- "$STAGED_RAM_RULES"
 }
 
 require_root() {
@@ -133,12 +145,20 @@ check_sources() {
         return 1
     }
 
+    [[ -f "$SOURCE_RAM_RULES" ]] || {
+        error "Missing RAM simulation rules: $SOURCE_RAM_RULES"
+        return 1
+    }
+
     [[ -f "$LIVE_RULES" ]] || {
         error "Live alert rules not found: $LIVE_RULES"
         return 1
     }
 
-    log "Source files found."
+    log "Prometheus config source found."
+    log "File SD source found."
+    log "RAM simulation rules source found."
+    log "Existing alert rules found and protected."
 }
 
 check_service() {
@@ -204,14 +224,19 @@ PY
 
     # Validate candidate config against candidate File SD.
     # Keep alert rules pointing to the existing live rules file.
-    sed "s|$LIVE_TARGETS|$candidate_targets|g" \
-        "$candidate_config" > "$TEMP_DIR/prometheus-check.yml"
+    sed \
+    -e "s|$LIVE_TARGETS|$candidate_targets|g" \
+    -e "s|$LIVE_RAM_RULES|$SOURCE_RAM_RULES|g" \
+    "$candidate_config" > "$TEMP_DIR/prometheus-check.yml"
 
     log "Validating candidate Prometheus configuration..."
     promtool check config "$TEMP_DIR/prometheus-check.yml"
 
     log "Validating existing live alert rules..."
     promtool check rules "$LIVE_RULES"
+
+    log "Validating RAM simulation rules source..."
+    promtool check rules "$SOURCE_RAM_RULES"
 
     log "All candidate checks passed."
 }
@@ -229,9 +254,10 @@ check_only() {
 create_backup() {
     local stamp
     stamp="$(date '+%Y%m%d-%H%M%S-%N')"
-    mkdir -p "$BACKUP_DIR"
+    install -d -o root -g root -m 0700 "$BACKUP_DIR"
     BACKUP_CONFIG="$BACKUP_DIR/prometheus.yml.$stamp.bak"
     BACKUP_TARGETS="$BACKUP_DIR/targets.yml.$stamp.bak"
+    BACKUP_RAM_RULES="$BACKUP_DIR/ram_simulation_rules.yml.$stamp.bak"
 
     if [[ -f "$LIVE_CONFIG" ]]; then
         cp -a -- "$LIVE_CONFIG" "$BACKUP_CONFIG"
@@ -243,44 +269,99 @@ create_backup() {
         TARGETS_EXISTED=1
     fi
 
+    if [[ -f "$LIVE_RAM_RULES" ]]; then
+        cp -a -- "$LIVE_RAM_RULES" "$BACKUP_RAM_RULES"
+        RAM_RULES_EXISTED=1
+    fi
+
     log "Backup directory: $BACKUP_DIR"
 }
 
-restore_file() {
-    local backup="$1"
-    local destination="$2"
-    local existed="$3"
-
-    if [[ "$existed" -eq 1 ]]; then
-        cp -a -- "$backup" "$destination"
-    else
-        rm -f -- "$destination"
-    fi
-}
 
 rollback() {
     warn "Deployment failed. Attempting rollback..."
 
-    install -d -o root -g prometheus -m 0755 "$PROM_DIR/file_sd"
+    install -d -o root -g prometheus -m 0755 "$PROM_DIR/file_sd" || {
+        error "Cannot prepare File SD directory for rollback."
+        return 1
+    }
 
-    if [[ "$CONFIG_EXISTED" -eq 1 && -f "$BACKUP_CONFIG" ]]; then
-        cp -a -- "$BACKUP_CONFIG" "$LIVE_CONFIG"
+    if [[ "$CONFIG_EXISTED" -eq 1 ]]; then
+        [[ -f "$BACKUP_CONFIG" ]] || {
+            error "Prometheus config backup is missing."
+            return 1
+        }
+        cp -a -- "$BACKUP_CONFIG" "$LIVE_CONFIG" || {
+            error "Cannot restore Prometheus config."
+            return 1
+        }
     else
-        rm -f -- "$LIVE_CONFIG"
+        rm -f -- "$LIVE_CONFIG" || {
+            error "Cannot remove newly created Prometheus config."
+            return 1
+        }
     fi
 
-    if [[ "$TARGETS_EXISTED" -eq 1 && -f "$BACKUP_TARGETS" ]]; then
-        cp -a -- "$BACKUP_TARGETS" "$LIVE_TARGETS"
+    if [[ "$TARGETS_EXISTED" -eq 1 ]]; then
+        [[ -f "$BACKUP_TARGETS" ]] || {
+            error "File SD backup is missing."
+            return 1
+        }
+        cp -a -- "$BACKUP_TARGETS" "$LIVE_TARGETS" || {
+            error "Cannot restore File SD targets."
+            return 1
+        }
     else
-        rm -f -- "$LIVE_TARGETS"
+        rm -f -- "$LIVE_TARGETS" || {
+            error "Cannot remove newly created File SD targets."
+            return 1
+        }
     fi
 
-    if [[ -f "$LIVE_CONFIG" ]] && promtool check config "$LIVE_CONFIG"; then
-        systemctl reload "$SERVICE" || \
-            warn "Could not reload restored configuration."
+    if [[ "$RAM_RULES_EXISTED" -eq 1 ]]; then
+        [[ -f "$BACKUP_RAM_RULES" ]] || {
+            error "RAM simulation rules backup is missing."
+            return 1
+        }
+        cp -a -- "$BACKUP_RAM_RULES" "$LIVE_RAM_RULES" || {
+            error "Cannot restore RAM simulation rules."
+            return 1
+        }
     else
-        error "No valid previous configuration is available. Manual recovery may be required."
+        rm -f -- "$LIVE_RAM_RULES" || {
+            error "Cannot remove newly created RAM simulation rules."
+            return 1
+        }
     fi
+
+    if [[ -f "$LIVE_RAM_RULES" ]]; then
+        promtool check rules "$LIVE_RAM_RULES" || {
+            error "Restored RAM simulation rules are invalid."
+            return 1
+        }
+    fi
+
+    [[ -f "$LIVE_CONFIG" ]] || {
+        error "Previous Prometheus config is unavailable."
+        return 1
+    }
+
+    promtool check config "$LIVE_CONFIG" || {
+        error "Restored Prometheus config is invalid."
+        return 1
+    }
+
+    systemctl reload "$SERVICE" || {
+        error "Could not reload restored configuration."
+        return 1
+    }
+
+    systemctl is-active --quiet "$SERVICE" || {
+        error "Prometheus service is not active after rollback."
+        return 1
+    }
+
+    log "Rollback completed successfully."
 }
 
 on_error() {
@@ -293,6 +374,7 @@ on_error() {
 
     exit "$status"
 }
+
 
 deploy() {
     require_root
@@ -307,6 +389,7 @@ deploy() {
     # Detect changes before creating backups.
     local config_changed=1
     local targets_changed=1
+    local ram_rules_changed=1
 
     if [[ -f "$LIVE_CONFIG" ]] && cmp -s "$SOURCE_CONFIG" "$LIVE_CONFIG"; then
         config_changed=0
@@ -316,36 +399,52 @@ deploy() {
         targets_changed=0
     fi
 
-    if [[ "$config_changed" -eq 0 && "$targets_changed" -eq 0 ]]; then
+    if [[ -f "$LIVE_RAM_RULES" ]] && cmp -s "$SOURCE_RAM_RULES" "$LIVE_RAM_RULES"; then
+        ram_rules_changed=0
+    fi
+
+    if [[ "$config_changed" -eq 0 && \
+          "$targets_changed" -eq 0 && \
+          "$ram_rules_changed" -eq 0 ]]; then
         log "No changes detected. No backup or reload needed."
         return 0
     fi
 
-    # Backup only when changes are detected.
+    # Backup all files that may be replaced.
     create_backup
 
-    # Stage both files before replacing either live file.
+    # Stage all files before replacing any live file.
     STAGED_CONFIG="$(mktemp "$PROM_DIR/.prometheus.yml.XXXXXX")"
     STAGED_TARGETS="$(mktemp "$PROM_DIR/file_sd/.targets.yml.XXXXXX")"
+    STAGED_RAM_RULES="$(mktemp "$PROM_DIR/.ram_simulation_rules.yml.XXXXXX")"
 
     install -o root -g root -m 0644 \
         "$SOURCE_CONFIG" "$STAGED_CONFIG"
 
-    install -o root -g root -m 0644 \
+    install -o root -g prometheus -m 0644 \
         "$SOURCE_TARGETS" "$STAGED_TARGETS"
 
-    DEPLOY_STARTED=1
+    install -o root -g root -m 0644 \
+        "$SOURCE_RAM_RULES" "$STAGED_RAM_RULES"
 
-    # Replace live files. Alert rules are never copied or modified.
+    # Enable rollback before the first live file replacement.
+    DEPLOY_STARTED=1
+    DEPLOY_CHANGED=1
+
     mv -f -- "$STAGED_TARGETS" "$LIVE_TARGETS"
     STAGED_TARGETS=""
-    DEPLOY_CHANGED=1
+
+    mv -f -- "$STAGED_RAM_RULES" "$LIVE_RAM_RULES"
+    STAGED_RAM_RULES=""
 
     mv -f -- "$STAGED_CONFIG" "$LIVE_CONFIG"
     STAGED_CONFIG=""
 
-    log "Validating installed configuration..."
+    log "Validating installed Prometheus configuration..."
     promtool check config "$LIVE_CONFIG"
+
+    log "Validating installed RAM simulation rules..."
+    promtool check rules "$LIVE_RAM_RULES"
 
     log "Reloading Prometheus..."
     systemctl reload "$SERVICE"
@@ -354,10 +453,11 @@ deploy() {
     DEPLOY_STARTED=0
 
     log "DEPLOYMENT COMPLETED."
-    log "Prometheus configuration and File SD updated."
-    log "Live alert rules were not modified."
+    log "Prometheus config, File SD and RAM simulation rules updated."
+    log "Existing live alert_rules.yml was not modified."
     log "Backup saved in: $BACKUP_DIR"
 }
+
 main() {
     trap cleanup EXIT
     trap on_error ERR

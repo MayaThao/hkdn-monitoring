@@ -1,5 +1,4 @@
-﻿
-global:
+﻿global:
   scrape_interval: 15s
   scrape_timeout: 10s
   evaluation_interval: 15s
@@ -11,8 +10,20 @@ alerting:
 
 rule_files:
   - "/etc/prometheus/alert_rules.yml"
+  - "/etc/prometheus/ram_simulation_rules.yml"
 
 scrape_configs:
+
+  # RAM Simulator - Supplemental Simulation
+  - job_name: 'ram-simulation'
+    static_configs:
+      - targets: ['127.0.0.1:9200']
+        labels:
+          host: vm-monitoring
+          site: site-01
+          rack: rack-01
+          environment: Server
+          role: monitoring
 
   # Prometheus Server - VM1
   - job_name: 'prometheus'
@@ -23,6 +34,7 @@ scrape_configs:
           host: vm-monitoring
           site: site-01
           rack: rack-01
+          environment: Server
 
   # Alertmanager - VM1
   - job_name: 'alertmanager'
@@ -33,31 +45,39 @@ scrape_configs:
           host: vm-monitoring
           site: site-01
           rack: rack-01
+          environment: Server
 
-    # Node Exporter - Core Servers
+  # Node Exporter - Core Servers
   - job_name: 'node'
     static_configs:
       # VM1 - Monitoring Server
       - targets: ['localhost:9100']
         labels:
-          instance: vm1-monitoring
           host: vm-monitoring
           site: site-01
           rack: rack-01
           environment: Server
           role: monitoring
 
+      # VM2 - Web Server
+      - targets: ['100.96.202.53:9100']
+        labels:
+          host: vm-web
+          site: site-01
+          rack: rack-02
+          environment: Server
+          role: webserver
+
       # VM3 - Database Server
       - targets: ['100.75.248.109:9100']
         labels:
-          instance: vm3-database
           host: vm-db
           site: site-01
           rack: rack-02
           environment: Server
           role: database
 
-    # VM2 and dynamic targets - File SD
+    # File SD - Dynamic Cloud Simulation Targets
     file_sd_configs:
       - files:
           - '/etc/prometheus/file_sd/targets.yml'
@@ -68,7 +88,6 @@ scrape_configs:
     static_configs:
       - targets: ['100.75.248.109:9104']
         labels:
-          instance: vm3-database
           host: vm-db
           site: site-01
           rack: rack-02
@@ -118,7 +137,7 @@ scrape_configs:
           host: vm-web
           site: site-01
           rack: rack-02
-          environment: Data Center Simulation
+          environment: Server
           role: webserver
 
     relabel_configs:
@@ -154,3 +173,40 @@ scrape_configs:
 
       - target_label: __address__
         replacement: localhost:9115
+
+  # Blackbox HTTP Slow - VM2 Simulation
+  - job_name: 'blackbox-http-slow'
+    metrics_path: /probe
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://100.96.202.53/__test_slow']
+        labels:
+          host: vm-web
+          site: site-01
+          rack: rack-02
+          environment: Data Center Simulation
+          role: webserver
+
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+
+      - source_labels: [__param_target]
+        target_label: instance
+
+      - target_label: __address__
+        replacement: localhost:9115
+
+  # Blackbox Exporter - VM1
+  - job_name: 'blackbox'
+    static_configs:
+      - targets: ['localhost:9115']
+        labels:
+          host: vm-monitoring
+          site: site-01
+          rack: rack-01
+          environment: Server
+          role: monitoring
