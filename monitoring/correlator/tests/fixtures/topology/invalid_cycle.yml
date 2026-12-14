@@ -1,0 +1,8 @@
+site: site-01
+racks:
+  rack-02: [vm-web, vm-db]
+services:
+  web: {host: vm-web, depends_on: [db]}
+  db: {host: vm-db, depends_on: [web]}
+scenario_layer:
+  AS-04: host

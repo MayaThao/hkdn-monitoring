@@ -1,0 +1,3 @@
+site: site-01
+racks:
+  rack-01: [vm-monitoring]

@@ -1,0 +1,40 @@
+# python monitoring/correlator/topology.py
+{
+  "site": "site-01",
+  "racks": {
+    "rack-01": [
+      "vm-monitoring"
+    ],
+    "rack-02": [
+      "vm-web",
+      "vm-db"
+    ]
+  },
+  "services": {
+    "web": {
+      "host": "vm-web",
+      "depends_on": [
+        "db"
+      ]
+    },
+    "db": {
+      "host": "vm-db",
+      "depends_on": []
+    }
+  },
+  "scenario_layer": {
+    "AS-04": "host",
+    "AS-09": "exporter",
+    "AS-05": "service:web",
+    "AS-07": "service:db"
+  }
+}
+OK: topology hợp lệ
+
+# python monitoring/correlator/topology.py monitoring/correlator/tests/fixtures/topology/invalid_unknown_references.yml
+Topology không hợp lệ (monitoring\correlator\tests\fixtures\topology\invalid_unknown_references.yml):
+  - dịch vụ 'db' chạy trên máy 'vm-dbb' không có trong rack nào
+  - dịch vụ 'web' phụ thuộc 'database' nhưng 'database' chưa khai báo
+  - AS-05: 'service:website' trỏ tới dịch vụ 'website' chưa khai báo
+  - AS-07: tầng 'services:db' không hợp lệ (dùng host, exporter hoặc service:<tên>)
+exit code: 1

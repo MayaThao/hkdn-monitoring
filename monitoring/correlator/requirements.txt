@@ -1,0 +1,3 @@
+# Thư viện cho dịch vụ tương quan cảnh báo (monitoring/correlator).
+# N3-3B: topology.py. N3-3A thêm framework HTTP (Flask/FastAPI) vào đây.
+PyYAML>=6.0

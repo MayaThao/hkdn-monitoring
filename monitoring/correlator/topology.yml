@@ -1,0 +1,24 @@
+# Mô hình phụ thuộc cho dịch vụ tương quan cảnh báo (RD-3).
+# Nguồn: docs/design/rd2-rd3-specification.md mục 4.3, giá trị theo baseline.md mục 2.5.
+# Thêm máy hoặc dịch vụ chỉ cần sửa file này, không sửa mã (xem README-topology.md).
+# Tên máy phải trùng giá trị label `host` trong Prometheus.
+
+site: site-01
+
+racks:
+  rack-01: [vm-monitoring]
+  rack-02: [vm-web, vm-db]
+
+services:
+  web:
+    host: vm-web
+    depends_on: [db]
+  db:
+    host: vm-db
+
+# Tình huống nào ứng với tầng nào
+scenario_layer:
+  AS-04: host # Host Down
+  AS-09: exporter # Scrape Target Failure
+  AS-05: service:web # Web Service Down
+  AS-07: service:db # Database Unreachable
