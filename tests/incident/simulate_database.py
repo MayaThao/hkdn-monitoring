@@ -1,7 +1,7 @@
 """Run the real MySQL AS-07 and AS-08 checks.
 
 AS-07: an operator stops/starts MySQL on VM3; this script observes TCP/3306.
-AS-08: holds N real MySQL client sessions for exactly 360 seconds.
+AS-08: holds N real MySQL client sessions for a configurable window (420 seconds by default).
 """
 
 import argparse
@@ -75,7 +75,7 @@ def run_as08(args):
         print("BLOCKED: MySQL TCP port is not reachable before the test.")
         return 2
 
-    print(f"AS-08 target: {args.host}:{args.port}; requested sessions: {args.connections}; hold: 360 seconds")
+    print(f"AS-08 target: {args.host}:{args.port}; requested sessions: {args.connections}; hold: {args.hold_seconds} seconds")
     print("The password is prompted privately and is not passed as a command-line argument or printed.")
     input("Confirm the database owner approved this N-session test, then press Enter...")
     password = getpass("MySQL test-user password: ")
@@ -119,20 +119,24 @@ def run_as08(args):
                 return 1
 
         print(f"INCIDENT_START_UTC={utc_now()}")
-        print(f"{len(threads)} real MySQL sessions are open. Hold window: 360 seconds.")
-        for remaining in range(360, 0, -1):
+        print(f"{len(threads)} real MySQL sessions are open. Hold window: {args.hold_seconds} seconds.")
+        for remaining in range(args.hold_seconds, 0, -1):
             if any(not thread.is_alive() for thread in threads):
-                print("FAIL: a MySQL session exited before 360 seconds.")
+                print(f"FAIL: a MySQL session exited before {args.hold_seconds} seconds.")
                 return 1
             if remaining % 60 == 0:
                 print(f"Remaining hold time: {remaining} seconds")
             time.sleep(1)
 
-        print(f"RECOVERY_UTC={utc_now()}")
         release.set()
         for thread in threads:
-            thread.join(timeout=5)
-        print("The six-minute session hold completed; clients disconnected. Verify AS-08 Resolved.")
+            thread.join(timeout=10)
+        still_open = [thread for thread in threads if thread.is_alive()]
+        if still_open:
+            print("FAIL: one or more test sessions did not close cleanly.")
+            return 1
+        print(f"RECOVERY_UTC={utc_now()}")
+        print(f"The {args.hold_seconds}-second session hold completed; clients disconnected. Verify AS-08 Resolved.")
         return 0
     except KeyboardInterrupt:
         print(f"INTERRUPTED_UTC={utc_now()}: closing test sessions early.")
@@ -152,14 +156,15 @@ def main():
     parser.add_argument("--interval", type=float, default=1.0)
     parser.add_argument("--max-wait", type=int, default=300)
     parser.add_argument("--connections", type=int, help="N from the approved baseline (AS-08)")
+    parser.add_argument("--hold-seconds", type=int, default=420, help="AS-08 hold duration; default 420 seconds to exceed the 5-minute alert for")
     parser.add_argument("--approved-max", type=int, help="approved upper bound from baseline (AS-08)")
     parser.add_argument("--user", help="dedicated least-privilege MySQL test user (AS-08)")
     args = parser.parse_args()
 
     if args.incident == "AS-08":
         missing = [name for name in ("connections", "approved_max", "user") if getattr(args, name) is None]
-        if missing or args.connections < 1 or args.approved_max < 1:
-            parser.error("AS-08 requires --connections N, --approved-max from baseline, and --user")
+        if missing or args.connections < 1 or args.approved_max < 1 or args.hold_seconds < 360:
+            parser.error("AS-08 requires positive --connections N, --approved-max from baseline, --user, and --hold-seconds >= 360")
         return run_as08(args)
     return run_as07(args)
 

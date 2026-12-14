@@ -46,7 +46,7 @@ def main():
     parser.add_argument("--incident", choices=["AS-10"], required=True)
     parser.add_argument("--prometheus-url", required=True, help="Prometheus base URL, e.g. http://VM1-IP:9090")
     parser.add_argument("--interval", type=float, default=2.0)
-    parser.add_argument("--max-wait", type=int, default=180)
+    parser.add_argument("--max-wait", type=int, default=1500, help="maximum wait for failure/recovery metrics; default 25 minutes")
     parser.add_argument("--timeout", type=float, default=5.0)
     args = parser.parse_args()
 
@@ -80,7 +80,8 @@ def main():
             break
         time.sleep(args.interval)
     if not failure_seen:
-        print("FAIL: Telegram failure counter did not increase before timeout; inspect Alertmanager logs/metric labels.")
+        print("FAIL: Telegram failure counter did not increase before timeout.")
+        print("Restore the valid token and reload Alertmanager immediately; then inspect routing, group_wait, notification logs, and metric labels.")
         return 1
 
     input("Restore the valid token and reload/restart Alertmanager; trigger one approved recovery test alert, then press Enter...")

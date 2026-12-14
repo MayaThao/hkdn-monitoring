@@ -73,8 +73,10 @@ def run_as06(args):
         return 2
     print(f"AS-06 target: {args.url}; baseline={elapsed:.3f}s")
     input("Press Enter immediately before applying the controlled delay on VM2 Nginx...")
-    print(f"INCIDENT_START_UTC={utc_now()}")
-    input("Apply the delay route/backend now, confirm Blackbox probes this same URL with a 5-second timeout, then press Enter...")
+    input("Enable the temporary delay route/backend on VM2 now; confirm Blackbox probes this exact URL with a 5-second timeout, then press Enter...")
+    incident_start = utc_now()
+    print(f"INCIDENT_START_UTC={incident_start}")
+    print(f"DELAY_ENABLED_UTC={incident_start}")
     delayed = request(args.url, args.timeout)
     if delayed[0] is None or not 200 <= delayed[0] < 300:
         print(f"FAIL: delayed request failed or timed out (status={delayed[0]}, error={delayed[2]}).")
@@ -86,9 +88,15 @@ def run_as06(args):
         print("Remove the temporary delay and check the test route/configuration.")
         return 1
 
-    input("Remove the temporary Nginx delay route/backend, then press Enter...")
+    print(f"Keeping the temporary delay enabled for at least {args.min_delay_seconds} seconds so the 5-minute alert for can elapse.")
+    for remaining in range(args.min_delay_seconds, 0, -1):
+        if remaining % 60 == 0:
+            print(f"Minimum delay window remaining: {remaining} seconds; watch AS-06 in Prometheus Alerts.")
+        time.sleep(1)
+    print(f"MIN_DELAY_WINDOW_COMPLETE_UTC={utc_now()}")
+    input("Confirm whether WebResponseTimeHigh fired in Prometheus. Then remove the temporary Nginx delay route/backend and press Enter...")
     normal = wait_for(args.url, args.timeout, args.interval, args.max_wait,
-                      lambda code, duration: code is not None and 200 <= code < 300 and duration < 1.5)
+                      lambda code, duration: code is not None and 200 <= code < 300 and duration < 1.0)
     if normal is None:
         print("FAIL: normal response time was not observed. Restore the original Nginx configuration.")
         return 1
@@ -104,7 +112,10 @@ def main():
     parser.add_argument("--timeout", type=float, default=5.0)
     parser.add_argument("--interval", type=float, default=1.0)
     parser.add_argument("--max-wait", type=int, default=180)
+    parser.add_argument("--min-delay-seconds", type=int, default=420, help="AS-06 minimum controlled delay window; default 420 seconds")
     args = parser.parse_args()
+    if args.incident == "AS-06" and args.min_delay_seconds < 360:
+        parser.error("AS-06 requires --min-delay-seconds >= 360 so the 5-minute for duration can elapse")
     return run_as05(args) if args.incident == "AS-05" else run_as06(args)
 
 
