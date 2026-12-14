@@ -3,7 +3,7 @@ groups:
     rules:
       - alert: ScrapeTargetFailure
         expr: |
-          up{job=~"node|mysql|prometheus|alertmanager"} == 0
+          up{job=~"node|mysql|prometheus|alertmanager|blackbox"} == 0
         for: 2m
         labels:
           severity: warning
@@ -40,7 +40,8 @@ groups:
         annotations:
           summary: "Prometheus watchdog"
           description: "Prometheus is running and evaluating alert rules."
-# ==========================================
+
+  # ==========================================
   # AS-01: CPU Usage High
   # Warning >80%, Critical >95%
   # ==========================================
@@ -48,13 +49,9 @@ groups:
     rules:
       - alert: CPUUsageHighWarning
         expr: |
-          (
-            100 * (
-              1 - avg by (instance, job, host, environment) (
-                rate(node_cpu_seconds_total{job="node", mode="idle"}[1m])
-              )
-            )
-          ) > 80
+          100 * (1 - avg without (cpu, mode) (
+            rate(node_cpu_seconds_total{job="node", mode="idle"}[1m])
+          )) > 80
         for: 5m
         labels:
           severity: warning
@@ -67,8 +64,11 @@ groups:
         expr: |
           (
             100 * (
-              1 - avg by (instance, job, host, environment) (
-                rate(node_cpu_seconds_total{job="node", mode="idle"}[1m])
+              1 - avg without (cpu, mode) (
+                rate(node_cpu_seconds_total{
+                  job="node",
+                  mode="idle"
+                }[1m])
               )
             )
           ) > 95
@@ -80,6 +80,7 @@ groups:
           summary: "Critical CPU usage on {{ $labels.host }}"
           description: "CPU usage on {{ $labels.host }} is {{ $value }}%, above 95%."
 
+
   # ==========================================
   # AS-02: RAM Usage High
   # Warning >85%, Critical >95%
@@ -88,13 +89,9 @@ groups:
     rules:
       - alert: RAMUsageHighWarning
         expr: |
-          (
-            100 * (
-              1 -
-              node_memory_MemAvailable_bytes{job="node"}
-              /
-              node_memory_MemTotal_bytes{job="node"}
-            )
+          100 * (
+            1 - node_memory_MemAvailable_bytes{job="node"}
+            / node_memory_MemTotal_bytes{job="node"}
           ) > 85
         for: 5m
         labels:
@@ -123,7 +120,8 @@ groups:
           description: "RAM usage on {{ $labels.host }} is {{ $value }}%, above 95%."
 
   # ==========================================
-  # AS-03: Disk Usage High (root filesystem)
+  # AS-03: Disk Usage High
+  # Monitor root filesystem and test filesystem
   # Warning >85%, Critical >95%
   # ==========================================
   - name: as03-disk-alerts
@@ -136,14 +134,14 @@ groups:
               (
                 node_filesystem_avail_bytes{
                   job="node",
-                  mountpoint="/",
-                  fstype!="rootfs"
+                  mountpoint=~"/|/mnt/testfs",
+                  fstype!~"tmpfs|overlay|squashfs|rootfs"
                 }
                 /
                 node_filesystem_size_bytes{
                   job="node",
-                  mountpoint="/",
-                  fstype!="rootfs"
+                  mountpoint=~"/|/mnt/testfs",
+                  fstype!~"tmpfs|overlay|squashfs|rootfs"
                 }
               )
             )
@@ -153,8 +151,8 @@ groups:
           severity: warning
           scenario: AS-03
         annotations:
-          summary: "Disk usage high on {{ $labels.host }}"
-          description: "Root filesystem usage on {{ $labels.host }} is {{ $value }}%, above 85%."
+          summary: "Disk usage high on {{ $labels.host }} ({{ $labels.mountpoint }})"
+          description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.host }} is {{ $value }}% used, above 85%."
 
       - alert: DiskUsageHighCritical
         expr: |
@@ -164,14 +162,14 @@ groups:
               (
                 node_filesystem_avail_bytes{
                   job="node",
-                  mountpoint="/",
-                  fstype!="rootfs"
+                  mountpoint=~"/|/mnt/testfs",
+                  fstype!~"tmpfs|overlay|squashfs|rootfs"
                 }
                 /
                 node_filesystem_size_bytes{
                   job="node",
-                  mountpoint="/",
-                  fstype!="rootfs"
+                  mountpoint=~"/|/mnt/testfs",
+                  fstype!~"tmpfs|overlay|squashfs|rootfs"
                 }
               )
             )
@@ -181,26 +179,32 @@ groups:
           severity: critical
           scenario: AS-03
         annotations:
-          summary: "Critical disk usage on {{ $labels.host }}"
-          description: "Root filesystem usage on {{ $labels.host }} is {{ $value }}%, above 95%."
+          summary: "Critical disk usage on {{ $labels.host }} ({{ $labels.mountpoint }})"
+          description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.host }} is {{ $value }}% used, above 95%."
 
-  # ==========================================
+
   # AS-07: Database Unreachable (MySQL)
-  # mysql_up = 0 means exporter cannot connect to MySQL
-  # ==========================================
   - name: as07-database-alerts
     rules:
-      # Temporary rule for Week 5.
-      # Week 6: Replace mysql_up check with Blackbox TCP probe.
       - alert: MySQLUnavailable
-        expr: mysql_up{job="mysql", host="vm-db"} == 0
+        expr: probe_success{job="blackbox-tcp"} == 0
         for: 1m
         labels:
           severity: critical
           scenario: AS-07
         annotations:
           summary: "MySQL unavailable on {{ $labels.host }}"
-          description: "MySQL Exporter cannot connect to the MySQL database on {{ $labels.host }}."
+          description: "TCP probe to MySQL port 3306 failed on {{ $labels.host }}."
+
+      - alert: MySQLExporterCannotConnect
+        expr: mysql_up{job="mysql"} == 0 and on(host) probe_success{job="blackbox-tcp"} == 1
+        for: 2m
+        labels:
+          severity: warning
+          scenario: AS-07
+        annotations:
+          summary: "MySQL Exporter cannot connect on {{ $labels.host }}"
+          description: "TCP port 3306 is reachable, but MySQL Exporter cannot connect to MySQL on {{ $labels.host }}."
 
   # ==========================================
   # AS-08: MySQL Connections High
@@ -209,14 +213,7 @@ groups:
   - name: as08-database-connections-alerts
     rules:
       - alert: MySQLConnectionsHighWarning
-        expr: |
-          (
-            100 *
-            mysql_global_status_threads_connected{job="mysql", host="vm-db"}
-            /
-            on(instance, job)
-            mysql_global_variables_max_connections{job="mysql", host="vm-db"}
-          ) > 80
+        expr: 100 * mysql_global_status_threads_connected{job="mysql"} / mysql_global_variables_max_connections{job="mysql"} > 80
         for: 5m
         labels:
           severity: warning
@@ -226,14 +223,7 @@ groups:
           description: "MySQL connection usage is {{ $value }}%, above 80%."
 
       - alert: MySQLConnectionsHighCritical
-        expr: |
-          (
-            100 *
-            mysql_global_status_threads_connected{job="mysql", host="vm-db"}
-            /
-            on(instance, job)
-            mysql_global_variables_max_connections{job="mysql", host="vm-db"}
-          ) > 90
+        expr: 100 * mysql_global_status_threads_connected{job="mysql"} / mysql_global_variables_max_connections{job="mysql"} > 90
         for: 5m
         labels:
           severity: critical
@@ -241,3 +231,50 @@ groups:
         annotations:
           summary: "Critical MySQL connections on {{ $labels.host }}"
           description: "MySQL connection usage is {{ $value }}%, above 90%."
+
+  # ==========================================
+  # AS-04: Host Down
+  # Critical when ICMP probe fails
+  # ==========================================
+  - name: as04-host-down-alerts
+    rules:
+      - alert: HostDown
+        expr: |
+          probe_success{job="blackbox-icmp"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          scenario: AS-04
+        annotations:
+          summary: "Host {{ $labels.host }} is down"
+          description: "ICMP probe to {{ $labels.instance }} has failed for more than 1 minute."
+  - name: as05-web-alerts
+    rules:
+      - alert: WebServiceDown
+        expr: probe_success{job="blackbox-http"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          scenario: AS-05
+        annotations:
+          summary: "Web service unavailable on {{ $labels.host }}"
+          description: "HTTP probe to {{ $labels.instance }} has failed for more than 1 minute."
+
+  # ==========================================
+  # AS-06: Website Slow
+  # Warning when response time >1 second
+  # ==========================================
+  - name: as06-web-latency-alerts
+    rules:
+      - alert: WebResponseTimeHigh
+        expr: |
+          probe_duration_seconds{job="blackbox-http"} > 1
+          and
+          probe_success{job="blackbox-http"} == 1
+        for: 5m
+        labels:
+          severity: warning
+          scenario: AS-06
+        annotations:
+          summary: "Web response time high on {{ $labels.host }}"
+          description: "HTTP probe to {{ $labels.instance }} exceeded 1 second for 5 minutes."
