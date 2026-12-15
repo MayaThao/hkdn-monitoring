@@ -1,0 +1,14 @@
+site: site-01
+racks:
+  rack-01: [vm-monitoring]
+  rack-02: [vm-web, vm-db]
+services:
+  web:
+    host: vm-web
+    depends_on: [database]
+  db:
+    host: vm-dbb
+scenario_layer:
+  AS-04: host
+  AS-05: service:website
+  AS-07: services:db

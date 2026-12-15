@@ -1,0 +1,8 @@
+site: site-01
+racks:
+  rack-01: [vm-monitoring, vm-db]
+  rack-02: [vm-web, vm-db]
+services:
+  db: {host: vm-db}
+scenario_layer:
+  AS-04: host

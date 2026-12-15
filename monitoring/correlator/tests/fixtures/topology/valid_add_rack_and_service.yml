@@ -1,0 +1,21 @@
+# Thêm rack-03, máy vm-cache và dịch vụ cache chỉ bằng YAML (không sửa mã).
+site: site-01
+racks:
+  rack-01: [vm-monitoring]
+  rack-02: [vm-web, vm-db]
+  rack-03: [vm-cache]
+services:
+  web:
+    host: vm-web
+    depends_on: [db, cache]
+  db:
+    host: vm-db
+  cache:
+    host: vm-cache
+    depends_on: [db]
+scenario_layer:
+  AS-04: host
+  AS-09: exporter
+  AS-05: service:web
+  AS-07: service:db
+  AS-11: service:cache
