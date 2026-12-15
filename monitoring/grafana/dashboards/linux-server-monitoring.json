@@ -35,17 +35,16 @@
       }
     },
     {
-      "type": "stat",
+      "type": "canvas",
       "id": 10,
       "title": "Số VM đang UP",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "pluginVersion": "13.3.1",
-      "description": "Số máy chủ có Node Exporter đang trả lời Prometheus (job node). Tổng số VM theo BL-16.1 là 3.",
+      "description": "Số máy (job node) đang UP trên tổng số máy thuộc bộ lọc Môi trường / Site / Rack. Một máy thuộc bộ lọc khi có ít nhất một target khớp bộ lọc. Vòng cung đỏ khi có máy OFFLINE.",
       "gridPos": {
-        "h": 7,
+        "h": 9,
         "w": 5,
         "x": 0,
         "y": 1
@@ -55,77 +54,653 @@
           "color": {
             "mode": "thresholds"
           },
+          "unit": "none",
           "decimals": 0,
-          "unit": "suffix: / 3",
-          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
-                "value": 0
+                "color": "#96D98D",
+                "value": null
               },
               {
-                "color": "orange",
+                "color": "#FF7383",
                 "value": 1
-              },
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Số máy tắt"
+            },
+            "properties": [
               {
-                "color": "green",
-                "value": 3
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "✔ Tất cả máy chủ hoạt động",
+                        "color": "#96D98D",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 1,
+                      "to": 1000,
+                      "result": {
+                        "text": "✖ Có máy chủ đang tắt",
+                        "color": "#FF7383",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Đang UP"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "– / 0",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "0 / 1",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "0 / 2",
+                        "index": 3
+                      },
+                      "3": {
+                        "text": "0 / 3",
+                        "index": 6
+                      },
+                      "4": {
+                        "text": "0 / 4",
+                        "index": 10
+                      },
+                      "5": {
+                        "text": "0 / 5",
+                        "index": 15
+                      },
+                      "6": {
+                        "text": "0 / 6",
+                        "index": 21
+                      },
+                      "7": {
+                        "text": "0 / 7",
+                        "index": 28
+                      },
+                      "8": {
+                        "text": "0 / 8",
+                        "index": 36
+                      },
+                      "9": {
+                        "text": "0 / 9",
+                        "index": 45
+                      },
+                      "10": {
+                        "text": "0 / 10",
+                        "index": 55
+                      },
+                      "11": {
+                        "text": "0 / 11",
+                        "index": 66
+                      },
+                      "12": {
+                        "text": "0 / 12",
+                        "index": 78
+                      },
+                      "101": {
+                        "text": "1 / 1",
+                        "index": 2
+                      },
+                      "102": {
+                        "text": "1 / 2",
+                        "index": 4
+                      },
+                      "103": {
+                        "text": "1 / 3",
+                        "index": 7
+                      },
+                      "104": {
+                        "text": "1 / 4",
+                        "index": 11
+                      },
+                      "105": {
+                        "text": "1 / 5",
+                        "index": 16
+                      },
+                      "106": {
+                        "text": "1 / 6",
+                        "index": 22
+                      },
+                      "107": {
+                        "text": "1 / 7",
+                        "index": 29
+                      },
+                      "108": {
+                        "text": "1 / 8",
+                        "index": 37
+                      },
+                      "109": {
+                        "text": "1 / 9",
+                        "index": 46
+                      },
+                      "110": {
+                        "text": "1 / 10",
+                        "index": 56
+                      },
+                      "111": {
+                        "text": "1 / 11",
+                        "index": 67
+                      },
+                      "112": {
+                        "text": "1 / 12",
+                        "index": 79
+                      },
+                      "202": {
+                        "text": "2 / 2",
+                        "index": 5
+                      },
+                      "203": {
+                        "text": "2 / 3",
+                        "index": 8
+                      },
+                      "204": {
+                        "text": "2 / 4",
+                        "index": 12
+                      },
+                      "205": {
+                        "text": "2 / 5",
+                        "index": 17
+                      },
+                      "206": {
+                        "text": "2 / 6",
+                        "index": 23
+                      },
+                      "207": {
+                        "text": "2 / 7",
+                        "index": 30
+                      },
+                      "208": {
+                        "text": "2 / 8",
+                        "index": 38
+                      },
+                      "209": {
+                        "text": "2 / 9",
+                        "index": 47
+                      },
+                      "210": {
+                        "text": "2 / 10",
+                        "index": 57
+                      },
+                      "211": {
+                        "text": "2 / 11",
+                        "index": 68
+                      },
+                      "212": {
+                        "text": "2 / 12",
+                        "index": 80
+                      },
+                      "303": {
+                        "text": "3 / 3",
+                        "index": 9
+                      },
+                      "304": {
+                        "text": "3 / 4",
+                        "index": 13
+                      },
+                      "305": {
+                        "text": "3 / 5",
+                        "index": 18
+                      },
+                      "306": {
+                        "text": "3 / 6",
+                        "index": 24
+                      },
+                      "307": {
+                        "text": "3 / 7",
+                        "index": 31
+                      },
+                      "308": {
+                        "text": "3 / 8",
+                        "index": 39
+                      },
+                      "309": {
+                        "text": "3 / 9",
+                        "index": 48
+                      },
+                      "310": {
+                        "text": "3 / 10",
+                        "index": 58
+                      },
+                      "311": {
+                        "text": "3 / 11",
+                        "index": 69
+                      },
+                      "312": {
+                        "text": "3 / 12",
+                        "index": 81
+                      },
+                      "404": {
+                        "text": "4 / 4",
+                        "index": 14
+                      },
+                      "405": {
+                        "text": "4 / 5",
+                        "index": 19
+                      },
+                      "406": {
+                        "text": "4 / 6",
+                        "index": 25
+                      },
+                      "407": {
+                        "text": "4 / 7",
+                        "index": 32
+                      },
+                      "408": {
+                        "text": "4 / 8",
+                        "index": 40
+                      },
+                      "409": {
+                        "text": "4 / 9",
+                        "index": 49
+                      },
+                      "410": {
+                        "text": "4 / 10",
+                        "index": 59
+                      },
+                      "411": {
+                        "text": "4 / 11",
+                        "index": 70
+                      },
+                      "412": {
+                        "text": "4 / 12",
+                        "index": 82
+                      },
+                      "505": {
+                        "text": "5 / 5",
+                        "index": 20
+                      },
+                      "506": {
+                        "text": "5 / 6",
+                        "index": 26
+                      },
+                      "507": {
+                        "text": "5 / 7",
+                        "index": 33
+                      },
+                      "508": {
+                        "text": "5 / 8",
+                        "index": 41
+                      },
+                      "509": {
+                        "text": "5 / 9",
+                        "index": 50
+                      },
+                      "510": {
+                        "text": "5 / 10",
+                        "index": 60
+                      },
+                      "511": {
+                        "text": "5 / 11",
+                        "index": 71
+                      },
+                      "512": {
+                        "text": "5 / 12",
+                        "index": 83
+                      },
+                      "606": {
+                        "text": "6 / 6",
+                        "index": 27
+                      },
+                      "607": {
+                        "text": "6 / 7",
+                        "index": 34
+                      },
+                      "608": {
+                        "text": "6 / 8",
+                        "index": 42
+                      },
+                      "609": {
+                        "text": "6 / 9",
+                        "index": 51
+                      },
+                      "610": {
+                        "text": "6 / 10",
+                        "index": 61
+                      },
+                      "611": {
+                        "text": "6 / 11",
+                        "index": 72
+                      },
+                      "612": {
+                        "text": "6 / 12",
+                        "index": 84
+                      },
+                      "707": {
+                        "text": "7 / 7",
+                        "index": 35
+                      },
+                      "708": {
+                        "text": "7 / 8",
+                        "index": 43
+                      },
+                      "709": {
+                        "text": "7 / 9",
+                        "index": 52
+                      },
+                      "710": {
+                        "text": "7 / 10",
+                        "index": 62
+                      },
+                      "711": {
+                        "text": "7 / 11",
+                        "index": 73
+                      },
+                      "712": {
+                        "text": "7 / 12",
+                        "index": 85
+                      },
+                      "808": {
+                        "text": "8 / 8",
+                        "index": 44
+                      },
+                      "809": {
+                        "text": "8 / 9",
+                        "index": 53
+                      },
+                      "810": {
+                        "text": "8 / 10",
+                        "index": 63
+                      },
+                      "811": {
+                        "text": "8 / 11",
+                        "index": 74
+                      },
+                      "812": {
+                        "text": "8 / 12",
+                        "index": 86
+                      },
+                      "909": {
+                        "text": "9 / 9",
+                        "index": 54
+                      },
+                      "910": {
+                        "text": "9 / 10",
+                        "index": 64
+                      },
+                      "911": {
+                        "text": "9 / 11",
+                        "index": 75
+                      },
+                      "912": {
+                        "text": "9 / 12",
+                        "index": 87
+                      },
+                      "1010": {
+                        "text": "10 / 10",
+                        "index": 65
+                      },
+                      "1011": {
+                        "text": "10 / 11",
+                        "index": 76
+                      },
+                      "1012": {
+                        "text": "10 / 12",
+                        "index": 88
+                      },
+                      "1111": {
+                        "text": "11 / 11",
+                        "index": 77
+                      },
+                      "1112": {
+                        "text": "11 / 12",
+                        "index": 89
+                      },
+                      "1212": {
+                        "text": "12 / 12",
+                        "index": 90
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
-        },
-        "overrides": []
+        ]
       },
       "options": {
-        "colorMode": "background_solid",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Element root",
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "Vòng cung",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Số máy tắt",
+                  "fixed": "#96D98D"
+                },
+                "width": 12,
+                "radius": 90
+              },
+              "constraint": {
+                "horizontal": "center",
+                "vertical": "top"
+              },
+              "placement": {
+                "left": 0,
+                "top": 40,
+                "width": 180,
+                "height": 180
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khe dưới vòng cung",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#181b1f"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "constraint": {
+                "horizontal": "center",
+                "vertical": "top"
+              },
+              "placement": {
+                "left": 0,
+                "top": 186,
+                "width": 84,
+                "height": 36
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon máy chủ",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/server.svg"
+                },
+                "fill": {
+                  "field": "Số máy tắt",
+                  "fixed": "#96D98D"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "center",
+                "vertical": "top"
+              },
+              "placement": {
+                "left": 0,
+                "top": 72,
+                "width": 44,
+                "height": 44
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Số VM",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Đang UP",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 46,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "center",
+                "vertical": "top"
+              },
+              "placement": {
+                "left": 0,
+                "top": 122,
+                "width": 150,
+                "height": 56
+              }
+            }
           ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "textMode": "value",
-        "wideLayout": true,
-        "text": {
-          "valueSize": 48
+          "background": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {}
         }
       },
       "targets": [
         {
+          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "count(max by (host) (up{job=\"node\"}) == 1) or vector(0)",
+          "expr": "100 * (count((max by (host) (up{job=\"node\"}) == 1) and on (host) max by (host) (up{environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or vector(0)) + (count(max by (host) (up{job=\"node\"}) and on (host) max by (host) (up{environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or vector(0))",
+          "legendFormat": "Đang UP",
           "instant": true,
-          "range": false,
-          "legendFormat": "VM đang UP",
-          "refId": "A"
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count((max by (host) (up{job=\"node\"}) == 0) and on (host) max by (host) (up{environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or vector(0)",
+          "legendFormat": "Số máy tắt",
+          "instant": true,
+          "range": false
         }
       ]
     },
     {
-      "type": "stat",
+      "type": "canvas",
       "id": 11,
       "title": "Trạng thái máy chủ",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "pluginVersion": "13.3.1",
-      "description": "Trạng thái 3 máy chủ theo up{job=\"node\"}: 1 = ONLINE, 0 = OFFLINE. Không phụ thuộc ô Máy chủ.",
+      "description": "Trạng thái 3 máy theo up{job=\"node\"}: ● ONLINE / ● OFFLINE. Máy không thuộc bộ lọc Môi trường / Site / Rack hiện \"Ngoài bộ lọc\" (xám).",
       "gridPos": {
-        "h": 7,
+        "h": 9,
         "w": 7,
         "x": 5,
         "y": 1
@@ -135,96 +710,645 @@
           "color": {
             "mode": "thresholds"
           },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#FF7383",
+                "value": null
+              },
+              {
+                "color": "#96D98D",
+                "value": 1
+              }
+            ]
+          },
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "color": "red",
-                  "index": 1,
-                  "text": "OFFLINE"
+                  "text": "● OFFLINE",
+                  "color": "#FF7383",
+                  "index": 0
                 },
                 "1": {
-                  "color": "green",
-                  "index": 0,
-                  "text": "ONLINE"
-                }
-              }
-            },
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "color": "text",
-                  "index": 2,
-                  "text": "NO DATA"
+                  "text": "● ONLINE",
+                  "color": "#96D98D",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Ngoài bộ lọc",
+                  "color": "#8e8e8e",
+                  "index": 2
                 }
               }
             }
-          ],
-          "noValue": "N/A",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": 0
-              }
-            ]
-          }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "colorMode": "background_solid",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Element root",
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "Khung 1",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 8
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1,
+                "right": 67,
+                "top": 2,
+                "bottom": 3
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 2",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 2
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1.8,
+                "right": 67.8,
+                "top": 94,
+                "bottom": 4.4
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 3",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/laptop.svg"
+                },
+                "fill": {
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 10,
+                "right": 76,
+                "top": 13,
+                "bottom": 57
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 4",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "vm-monitoring"
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 2,
+                "right": 68,
+                "top": 46,
+                "bottom": 41
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Giá trị 5",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "vm-monitoring",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "vm-monitoring",
+                  "fixed": "#ffffff"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1.3,
+                "right": 67.3,
+                "top": 64,
+                "bottom": 18
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 6",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 8
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 34,
+                "right": 34,
+                "top": 2,
+                "bottom": 3
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 7",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#CA95E5"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 2
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 34.8,
+                "right": 34.8,
+                "top": 94,
+                "bottom": 4.4
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 8",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/web.svg"
+                },
+                "fill": {
+                  "fixed": "#CA95E5"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 43,
+                "right": 43,
+                "top": 13,
+                "bottom": 57
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 9",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "vm-web"
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 35,
+                "right": 35,
+                "top": 46,
+                "bottom": 41
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Giá trị 10",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "vm-web",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "vm-web",
+                  "fixed": "#ffffff"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 34.3,
+                "right": 34.3,
+                "top": 64,
+                "bottom": 18
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 11",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 8
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 67,
+                "right": 1,
+                "top": 2,
+                "bottom": 3
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 12",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#FFB357"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 2
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 67.8,
+                "right": 1.8,
+                "top": 94,
+                "bottom": 4.4
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 13",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/database.svg"
+                },
+                "fill": {
+                  "fixed": "#FFB357"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 76,
+                "right": 10,
+                "top": 13,
+                "bottom": 57
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 14",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "vm-db"
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 68,
+                "right": 2,
+                "top": 46,
+                "bottom": 41
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Giá trị 15",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "vm-db",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "vm-db",
+                  "fixed": "#ffffff"
+                },
+                "size": 16,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 67.3,
+                "right": 1.3,
+                "top": 64,
+                "bottom": 18
+              }
+            }
           ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "textMode": "value_and_name",
-        "wideLayout": true,
-        "text": {
-          "titleSize": 14,
-          "valueSize": 24
+          "background": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {}
         }
       },
       "targets": [
         {
+          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "max by (host) (up{job=\"node\"})",
-          "instant": true,
-          "range": false,
+          "expr": "(max by (host) (up{job=\"node\"}) and on (host) max by (host) (up{environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"node\"}) * 0 + 2)",
           "legendFormat": "{{host}}",
-          "refId": "A"
+          "instant": true,
+          "range": false
         }
       ]
     },
     {
-      "type": "stat",
+      "type": "canvas",
       "id": 12,
       "title": "Trạng thái dịch vụ",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "pluginVersion": "13.3.1",
-      "description": "Prometheus, Alertmanager (up), MySQL (mysql_up) và kiểm tra Blackbox HTTP/TCP/ICMP (probe_success). Gộp theo host. 1 = UP, 0 = DOWN.",
+      "description": "Prometheus, Alertmanager (up); MySQL (mysql_up); Nginx = Blackbox HTTP; TCP 3306 = Blackbox TCP; Ping = Blackbox ICMP. 1 = UP, 0 = DOWN. Dịch vụ không thuộc bộ lọc hiện \"Ngoài bộ lọc\" (xám); prometheus, alertmanager không gắn environment (baseline mục 2.5) nên chỉ hiện khi Môi trường = All.",
       "gridPos": {
-        "h": 7,
+        "h": 9,
         "w": 12,
         "x": 12,
         "y": 1
@@ -234,146 +1358,2287 @@
           "color": {
             "mode": "thresholds"
           },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#FF7383",
+                "value": null
+              },
+              {
+                "color": "#96D98D",
+                "value": 1
+              }
+            ]
+          },
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "color": "red",
-                  "index": 1,
-                  "text": "DOWN"
+                  "text": "DOWN",
+                  "color": "#FF7383",
+                  "index": 0
                 },
                 "1": {
-                  "color": "green",
-                  "index": 0,
-                  "text": "UP"
-                }
-              }
-            },
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "color": "text",
-                  "index": 2,
-                  "text": "NO DATA"
+                  "text": "UP",
+                  "color": "#96D98D",
+                  "index": 1
+                },
+                "2": {
+                  "text": " ",
+                  "color": "transparent",
+                  "index": 2
                 }
               }
             }
-          ],
-          "noValue": "N/A",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* · bar$"
+            },
+            "properties": [
               {
-                "color": "green",
-                "value": 0
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "color": "#FF7383",
+                        "index": 0
+                      },
+                      "1": {
+                        "color": "transparent",
+                        "index": 1
+                      },
+                      "2": {
+                        "color": "transparent",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* · dot$"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "color": "transparent",
+                        "index": 0
+                      },
+                      "1": {
+                        "color": "#96D98D",
+                        "index": 1
+                      },
+                      "2": {
+                        "color": "transparent",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* · out$"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": " ",
+                        "color": "transparent",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": " ",
+                        "color": "transparent",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "Ngoài bộ lọc",
+                        "color": "#8e8e8e",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
-        },
-        "overrides": []
+        ]
       },
       "options": {
-        "colorMode": "background_solid",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Element root",
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "Khung 16",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 0
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 0,
+                "right": 99.4,
+                "top": 0,
+                "bottom": 0
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 17",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 6
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1.2,
+                "right": 74.7,
+                "top": 1,
+                "bottom": 51
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 18",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/simple-icons@13/icons/prometheus.svg"
+                },
+                "fill": {
+                  "fixed": "#E6522C"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 10.249999999999998,
+                "right": 83.75,
+                "top": 6,
+                "bottom": 80
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 19",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Prometheus (VM1)"
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1.7,
+                "right": 75.2,
+                "top": 20,
+                "bottom": 67
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chấm Prometheus",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "●"
+                },
+                "color": {
+                  "field": "Prometheus · dot",
+                  "fixed": "transparent"
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 6.849999999999998,
+                "right": 88.75,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Gạch Prometheus",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Prometheus · bar",
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Prometheus · bar",
+                  "fixed": "transparent"
+                },
+                "width": 1,
+                "radius": 3
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 7.749999999999998,
+                "right": 89.65,
+                "top": 39.5,
+                "bottom": 58.4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Trạng thái Prometheus",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Prometheus",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Prometheus",
+                  "fixed": "#ffffff"
+                },
+                "size": 18,
+                "align": "left",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 10.649999999999999,
+                "right": 75.3,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 20",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 6
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 26.099999999999998,
+                "right": 49.8,
+                "top": 1,
+                "bottom": 51
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 21",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/unicons/bell.svg"
+                },
+                "fill": {
+                  "fixed": "#FADE2A"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 35.15,
+                "right": 58.85,
+                "top": 6,
+                "bottom": 80
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 22",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Alertmanager (VM1)"
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 26.599999999999998,
+                "right": 50.3,
+                "top": 20,
+                "bottom": 67
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chấm Alertmanager",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "●"
+                },
+                "color": {
+                  "field": "Alertmanager · dot",
+                  "fixed": "transparent"
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 31.75,
+                "right": 63.85,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Gạch Alertmanager",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Alertmanager · bar",
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Alertmanager · bar",
+                  "fixed": "transparent"
+                },
+                "width": 1,
+                "radius": 3
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 32.65,
+                "right": 64.75,
+                "top": 39.5,
+                "bottom": 58.4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Trạng thái Alertmanager",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Alertmanager",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Alertmanager",
+                  "fixed": "#ffffff"
+                },
+                "size": 18,
+                "align": "left",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 35.55,
+                "right": 50.4,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 23",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 6
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 51,
+                "right": 24.9,
+                "top": 1,
+                "bottom": 51
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 24",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/simple-icons@13/icons/mysql.svg"
+                },
+                "fill": {
+                  "fixed": "#4479A1"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 60.05,
+                "right": 33.95,
+                "top": 6,
+                "bottom": 80
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 25",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "MySQL (VM3)"
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 51.5,
+                "right": 25.4,
+                "top": 20,
+                "bottom": 67
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chấm MySQL",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "●"
+                },
+                "color": {
+                  "field": "MySQL · dot",
+                  "fixed": "transparent"
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 56.65,
+                "right": 38.95,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Gạch MySQL",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "MySQL · bar",
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "MySQL · bar",
+                  "fixed": "transparent"
+                },
+                "width": 1,
+                "radius": 3
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 57.55,
+                "right": 39.85,
+                "top": 39.5,
+                "bottom": 58.4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Trạng thái MySQL",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "MySQL",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "MySQL",
+                  "fixed": "#ffffff"
+                },
+                "size": 18,
+                "align": "left",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 60.449999999999996,
+                "right": 25.5,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 26",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 6
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 75.89999999999999,
+                "right": 0,
+                "top": 1,
+                "bottom": 51
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 27",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/simple-icons@13/icons/nginx.svg"
+                },
+                "fill": {
+                  "fixed": "#009639"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 84.94999999999999,
+                "right": 9.05,
+                "top": 6,
+                "bottom": 80
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 28",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Nginx (VM2)"
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 76.39999999999999,
+                "right": 0.5,
+                "top": 20,
+                "bottom": 67
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chấm Nginx",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "●"
+                },
+                "color": {
+                  "field": "Nginx · dot",
+                  "fixed": "transparent"
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 81.54999999999998,
+                "right": 14.05,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Gạch Nginx",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Nginx · bar",
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Nginx · bar",
+                  "fixed": "transparent"
+                },
+                "width": 1,
+                "radius": 3
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 82.44999999999999,
+                "right": 14.95,
+                "top": 39.5,
+                "bottom": 58.4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Trạng thái Nginx",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Nginx",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Nginx",
+                  "fixed": "#ffffff"
+                },
+                "size": 18,
+                "align": "left",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 85.35,
+                "right": 0.6,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 29",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 6
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1.2,
+                "right": 66.4,
+                "top": 51,
+                "bottom": 1
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 30",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/lan-connect.svg"
+                },
+                "fill": {
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 14.399999999999999,
+                "right": 79.6,
+                "top": 56,
+                "bottom": 30
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 31",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "MySQL TCP 3306 (VM3)"
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1.7,
+                "right": 66.9,
+                "top": 70,
+                "bottom": 17
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chấm TCP 3306",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "●"
+                },
+                "color": {
+                  "field": "TCP 3306 · dot",
+                  "fixed": "transparent"
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 10.999999999999998,
+                "right": 84.6,
+                "top": 85,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Gạch TCP 3306",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "TCP 3306 · bar",
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "TCP 3306 · bar",
+                  "fixed": "transparent"
+                },
+                "width": 1,
+                "radius": 3
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 11.899999999999999,
+                "right": 85.5,
+                "top": 89.5,
+                "bottom": 8.4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Trạng thái TCP 3306",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "TCP 3306",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "TCP 3306",
+                  "fixed": "#ffffff"
+                },
+                "size": 18,
+                "align": "left",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 14.799999999999999,
+                "right": 67,
+                "top": 85,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 32",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 6
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 34.4,
+                "right": 33.2,
+                "top": 51,
+                "bottom": 1
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 33",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/pulse.svg"
+                },
+                "fill": {
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 47.599999999999994,
+                "right": 46.4,
+                "top": 56,
+                "bottom": 30
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 34",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Ping vm-db (ICMP)"
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 34.9,
+                "right": 33.7,
+                "top": 70,
+                "bottom": 17
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chấm Ping vm-db",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "●"
+                },
+                "color": {
+                  "field": "Ping vm-db · dot",
+                  "fixed": "transparent"
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 44.199999999999996,
+                "right": 51.4,
+                "top": 85,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Gạch Ping vm-db",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Ping vm-db · bar",
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Ping vm-db · bar",
+                  "fixed": "transparent"
+                },
+                "width": 1,
+                "radius": 3
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 45.099999999999994,
+                "right": 52.3,
+                "top": 89.5,
+                "bottom": 8.4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Trạng thái Ping vm-db",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Ping vm-db",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Ping vm-db",
+                  "fixed": "#ffffff"
+                },
+                "size": 18,
+                "align": "left",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 47.99999999999999,
+                "right": 33.8,
+                "top": 85,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Khung 35",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#1f2228"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#2c2f36"
+                },
+                "width": 1,
+                "radius": 6
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 67.6,
+                "right": 0,
+                "top": 51,
+                "bottom": 1
+              }
+            },
+            {
+              "type": "icon",
+              "name": "Icon 36",
+              "config": {
+                "path": {
+                  "mode": "fixed",
+                  "fixed": "https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/pulse.svg"
+                },
+                "fill": {
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 80.8,
+                "right": 13.2,
+                "top": 56,
+                "bottom": 30
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chữ 37",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "Ping vm-web (ICMP)"
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 68.1,
+                "right": 0.5,
+                "top": 70,
+                "bottom": 17
+              }
+            },
+            {
+              "type": "text",
+              "name": "Chấm Ping vm-web",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "●"
+                },
+                "color": {
+                  "field": "Ping vm-web · dot",
+                  "fixed": "transparent"
+                },
+                "size": 18,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 77.39999999999999,
+                "right": 18.2,
+                "top": 85,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Gạch Ping vm-web",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Ping vm-web · bar",
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Ping vm-web · bar",
+                  "fixed": "transparent"
+                },
+                "width": 1,
+                "radius": 3
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 78.3,
+                "right": 19.1,
+                "top": 89.5,
+                "bottom": 8.4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Trạng thái Ping vm-web",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Ping vm-web",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Ping vm-web",
+                  "fixed": "#ffffff"
+                },
+                "size": 18,
+                "align": "left",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 81.2,
+                "right": 0.6,
+                "top": 85,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Ngoài lọc Prometheus",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Prometheus · out",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Prometheus · out",
+                  "fixed": "#8e8e8e"
+                },
+                "size": 15,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1.7,
+                "right": 75.2,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Ngoài lọc Alertmanager",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Alertmanager · out",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Alertmanager · out",
+                  "fixed": "#8e8e8e"
+                },
+                "size": 15,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 26.6,
+                "right": 50.3,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Ngoài lọc MySQL",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "MySQL · out",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "MySQL · out",
+                  "fixed": "#8e8e8e"
+                },
+                "size": 15,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 51.5,
+                "right": 25.4,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Ngoài lọc Nginx",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Nginx · out",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Nginx · out",
+                  "fixed": "#8e8e8e"
+                },
+                "size": 15,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 76.4,
+                "right": 0.5,
+                "top": 35,
+                "bottom": 54
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Ngoài lọc TCP 3306",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "TCP 3306 · out",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "TCP 3306 · out",
+                  "fixed": "#8e8e8e"
+                },
+                "size": 15,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1.7,
+                "right": 66.9,
+                "top": 85,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Ngoài lọc Ping vm-db",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Ping vm-db · out",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Ping vm-db · out",
+                  "fixed": "#8e8e8e"
+                },
+                "size": 15,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 34.9,
+                "right": 33.7,
+                "top": 85,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Ngoài lọc Ping vm-web",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Ping vm-web · out",
+                  "fixed": ""
+                },
+                "color": {
+                  "field": "Ping vm-web · out",
+                  "fixed": "#8e8e8e"
+                },
+                "size": 15,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 68.1,
+                "right": 0.5,
+                "top": 85,
+                "bottom": 4
+              }
+            }
           ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "textMode": "value_and_name",
-        "wideLayout": true,
-        "text": {
-          "titleSize": 13,
-          "valueSize": 22
+          "background": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {}
         }
       },
       "targets": [
         {
+          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "max by (host) (up{job=\"prometheus\"})",
+          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Prometheus",
           "instant": true,
-          "range": false,
-          "legendFormat": "Prometheus (VM1)",
-          "refId": "A"
+          "range": false
         },
         {
+          "refId": "A_bar",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "max by (host) (up{job=\"alertmanager\"})",
+          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Prometheus · bar",
           "instant": true,
-          "range": false,
-          "legendFormat": "Alertmanager (VM1)",
-          "refId": "B"
+          "range": false
         },
         {
+          "refId": "A_dot",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "max by (host) (mysql_up{job=\"mysql\"}) or max by (host) (up{job=\"mysql\"}) * 0",
+          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Prometheus · dot",
           "instant": true,
-          "range": false,
-          "legendFormat": "MySQL (VM3) · mysql_up",
-          "refId": "C"
+          "range": false
         },
         {
+          "refId": "B",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "max by (host) (probe_success{job=\"blackbox-http\"}) or max by (host) (up{job=\"blackbox-http\"}) * 0",
+          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Alertmanager",
           "instant": true,
-          "range": false,
-          "legendFormat": "Web Nginx (VM2) · HTTP",
-          "refId": "D"
+          "range": false
         },
         {
+          "refId": "B_bar",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "max by (host) (probe_success{job=\"blackbox-tcp\"}) or max by (host) (up{job=\"blackbox-tcp\"}) * 0",
+          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Alertmanager · bar",
           "instant": true,
-          "range": false,
-          "legendFormat": "MySQL (VM3) · TCP 3306",
-          "refId": "E"
+          "range": false
         },
         {
+          "refId": "B_dot",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "max by (host) (probe_success{job=\"blackbox-icmp\"}) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Alertmanager · dot",
           "instant": true,
-          "range": false,
-          "legendFormat": "Ping {{host}} · ICMP",
-          "refId": "F"
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (mysql_up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (mysql_up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "MySQL",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C_bar",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (mysql_up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (mysql_up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "MySQL · bar",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C_dot",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (mysql_up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (mysql_up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "MySQL · dot",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (probe_success{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "TCP 3306",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "F_bar",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (probe_success{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "TCP 3306 · bar",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "F_dot",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (probe_success{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "TCP 3306 · dot",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (probe_success{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Nginx",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "D_bar",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (probe_success{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Nginx · bar",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "D_dot",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (probe_success{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Nginx · dot",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (host) (probe_success{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max by (host) (probe_success{job=\"blackbox-icmp\"}) * 0 + 2)) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "legendFormat": "Ping {{host}}",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "E_bar",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (host) (probe_success{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max by (host) (probe_success{job=\"blackbox-icmp\"}) * 0 + 2)) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "legendFormat": "Ping {{host}} · bar",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "E_dot",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (host) (probe_success{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max by (host) (probe_success{job=\"blackbox-icmp\"}) * 0 + 2)) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "legendFormat": "Ping {{host}} · dot",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "A_out",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Prometheus · out",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B_out",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Alertmanager · out",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C_out",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (mysql_up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (mysql_up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "MySQL · out",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "F_out",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (probe_success{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "TCP 3306 · out",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "D_out",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (probe_success{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "legendFormat": "Nginx · out",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "E_out",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (host) (probe_success{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max by (host) (probe_success{job=\"blackbox-icmp\"}) * 0 + 2)) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "legendFormat": "Ping {{host}} · out",
+          "instant": true,
+          "range": false
         }
       ]
     },
@@ -386,12 +3651,12 @@
         "uid": "prometheus"
       },
       "pluginVersion": "13.3.1",
-      "description": "Lấy từ ALERTS{alertstate=\"firing\"}, ẩn Watchdog. Cột Tình huống đổi mã AS-xx sang tên tiếng Việt, kèm tên gốc trong alert-scenarios.md.",
+      "description": "ALERTS{alertstate=\"firing\"} theo bộ lọc Môi trường / Site / Rack, ẩn Watchdog. Mức độ: critical chữ đỏ, warning chữ cam.",
       "gridPos": {
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 8
+        "y": 10
       },
       "fieldConfig": {
         "defaults": {
@@ -444,71 +3709,12 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-background",
-                  "mode": "basic"
+                  "type": "color-text"
                 }
               },
               {
                 "id": "custom.width",
-                "value": 140
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Tình huống"
-            },
-            "properties": [
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "AS-01": {
-                        "index": 0,
-                        "text": "AS-01 · CPU sử dụng cao (CPU Usage High)"
-                      },
-                      "AS-02": {
-                        "index": 1,
-                        "text": "AS-02 · RAM khả dụng thấp (Memory Available Low)"
-                      },
-                      "AS-03": {
-                        "index": 2,
-                        "text": "AS-03 · Ổ đĩa sử dụng cao (Disk Usage High)"
-                      },
-                      "AS-04": {
-                        "index": 3,
-                        "text": "AS-04 · Máy chủ mất kết nối (Host Down)"
-                      },
-                      "AS-05": {
-                        "index": 4,
-                        "text": "AS-05 · Website ngừng hoạt động (Web Service Down)"
-                      },
-                      "AS-06": {
-                        "index": 5,
-                        "text": "AS-06 · Website phản hồi chậm (Web Response Time High)"
-                      },
-                      "AS-07": {
-                        "index": 6,
-                        "text": "AS-07 · Không kết nối được CSDL (Database Unreachable)"
-                      },
-                      "AS-08": {
-                        "index": 7,
-                        "text": "AS-08 · Quá nhiều kết nối CSDL (Database Connections High)"
-                      },
-                      "AS-09": {
-                        "index": 8,
-                        "text": "AS-09 · Không thu thập được số liệu (Prometheus Scrape Target Failure)"
-                      },
-                      "AS-10": {
-                        "index": 9,
-                        "text": "AS-10 · Gửi thông báo thất bại (Alertmanager Notification Failure)"
-                      }
-                    }
-                  }
-                ]
+                "value": 200
               }
             ]
           },
@@ -520,7 +3726,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 160
+                "value": 260
               }
             ]
           }
@@ -552,7 +3758,7 @@
           },
           "editorMode": "code",
           "exemplar": false,
-          "expr": "ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\"}",
+          "expr": "ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}",
           "instant": true,
           "range": false,
           "legendFormat": "__auto",
@@ -568,8 +3774,7 @@
               "names": [
                 "alertname",
                 "host",
-                "severity",
-                "scenario"
+                "severity"
               ]
             }
           }
@@ -580,18 +3785,171 @@
             "indexByName": {
               "alertname": 0,
               "host": 1,
-              "severity": 2,
-              "scenario": 3
+              "severity": 2
             },
             "renameByName": {
               "alertname": "Cảnh báo",
               "host": "Máy",
-              "severity": "Mức độ",
-              "scenario": "Tình huống"
+              "severity": "Mức độ"
             }
           }
         }
       ]
+    },
+    {
+      "id": 15,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "type": "table",
+      "title": "Máy chủ và dịch vụ theo bộ lọc",
+      "description": "Mọi target Prometheus (up) khớp bộ lọc Môi trường / Site / Rack, kèm nhãn baseline mục 2.5. Dùng để kiểm tra bộ lọc: đổi bộ lọc thì danh sách đổi theo.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "up{environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": "__auto"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "host",
+                "job",
+                "environment",
+                "site",
+                "rack",
+                "Value"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "host": 0,
+              "job": 1,
+              "environment": 2,
+              "site": 3,
+              "rack": 4,
+              "Value": 5
+            },
+            "renameByName": {
+              "host": "Máy",
+              "job": "Dịch vụ (job)",
+              "environment": "Môi trường",
+              "site": "Site",
+              "rack": "Rack",
+              "Value": "Trạng thái"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Máy"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "noValue": "Không có target nào khớp bộ lọc",
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trạng thái"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "▼ DOWN",
+                        "color": "#FF7383",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "● UP",
+                        "color": "#96D98D",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Môi trường"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "(không gắn – hệ thống giám sát)"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      }
     },
     {
       "type": "row",
@@ -603,7 +3961,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 15
+        "y": 25
       }
     },
     {
@@ -644,7 +4002,7 @@
         "h": 3,
         "w": 6,
         "x": 0,
-        "y": 16
+        "y": 26
       },
       "id": 1,
       "options": {
@@ -723,7 +4081,7 @@
         "h": 3,
         "w": 6,
         "x": 6,
-        "y": 16
+        "y": 26
       },
       "id": 2,
       "options": {
@@ -802,7 +4160,7 @@
         "h": 3,
         "w": 6,
         "x": 12,
-        "y": 16
+        "y": 26
       },
       "id": 3,
       "options": {
@@ -880,7 +4238,7 @@
         "h": 3,
         "w": 6,
         "x": 18,
-        "y": 16
+        "y": 26
       },
       "id": 4,
       "options": {
@@ -995,7 +4353,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 19
+        "y": 29
       },
       "id": 5,
       "options": {
@@ -1098,7 +4456,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 19
+        "y": 29
       },
       "id": 6,
       "options": {
@@ -1277,7 +4635,7 @@
         "h": 7,
         "w": 14,
         "x": 0,
-        "y": 25
+        "y": 35
       },
       "id": 7,
       "options": {
@@ -1406,7 +4764,7 @@
         "h": 7,
         "w": 10,
         "x": 14,
-        "y": 25
+        "y": 35
       },
       "id": 8,
       "options": {
@@ -1468,33 +4826,128 @@
   "templating": {
     "list": [
       {
-        "allowCustomValue": true,
-        "current": {
-          "text": "vm-db",
-          "value": "vm-db"
-        },
+        "name": "environment",
+        "label": "Môi trường",
+        "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(up{job=\"node\"}, host)",
-        "hide": 0,
-        "includeAll": false,
-        "label": "Máy chủ",
-        "multi": false,
-        "name": "server",
-        "options": [],
+        "definition": "label_values(up{environment!=\"\"}, environment)",
         "query": {
-          "qryType": 5,
-          "query": "label_values(up{job=\"node\"}, host)",
+          "qryType": 1,
+          "query": "label_values(up{environment!=\"\"}, environment)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 2,
-        "regex": "",
-        "regexApplyTo": "value",
-        "skipUrlSync": false,
         "sort": 1,
-        "type": "query"
+        "hide": 0,
+        "regex": "",
+        "skipUrlSync": false,
+        "options": [],
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "site",
+        "label": "Site",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(up{environment=~\"$environment\"}, site)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(up{environment=~\"$environment\"}, site)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "hide": 0,
+        "regex": "",
+        "skipUrlSync": false,
+        "options": [],
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "rack",
+        "label": "Rack",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(up{environment=~\"$environment\", site=~\"$site\"}, rack)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(up{environment=~\"$environment\", site=~\"$site\"}, rack)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "hide": 0,
+        "regex": "",
+        "skipUrlSync": false,
+        "options": [],
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "server",
+        "label": "Máy chủ",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(up{environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}, host)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(up{environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}, host)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "hide": 0,
+        "regex": "",
+        "skipUrlSync": false,
+        "options": [],
+        "includeAll": false,
+        "multi": false,
+        "allowCustomValue": true,
+        "current": {
+          "text": "vm-db",
+          "value": "vm-db"
+        }
       }
     ]
   },
