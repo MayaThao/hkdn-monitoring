@@ -1,49 +1,44 @@
-#!/usr/bin/env bash
 
-# ============================================================
-# N4.7 - Prometheus Configuration Deployment
-# Scope:
-#   - Prometheus configuration
-#   - File SD targets
-#   - RAM simulation rules
-# Protected:
-#   - /etc/prometheus/alert_rules.yml
-# ============================================================
+#!/usr/bin/env bash
 set -Eeuo pipefail
 
+# ============================================================
+# N4.7 - PROMETHEUS MONITORING DEPLOYMENT
+# Deploy Prometheus config, File SD targets and alert rules.
+# ============================================================
+
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 SOURCE_CONFIG="$PROJECT_DIR/monitoring/prometheus/prometheus.yml"
 SOURCE_TARGETS="$PROJECT_DIR/monitoring/prometheus/file_sd/targets.yml"
-SOURCE_RAM_RULES="$PROJECT_DIR/monitoring/prometheus/rules/ram_simulation_rules.yml"
+SOURCE_RULES="$PROJECT_DIR/monitoring/prometheus/alert_rules.yml"
 
 PROM_DIR="/etc/prometheus"
+FILE_SD_DIR="$PROM_DIR/file_sd"
+
 LIVE_CONFIG="$PROM_DIR/prometheus.yml"
-LIVE_TARGETS="$PROM_DIR/file_sd/targets.yml"
+LIVE_TARGETS="$FILE_SD_DIR/targets.yml"
 LIVE_RULES="$PROM_DIR/alert_rules.yml"
-LIVE_RAM_RULES="$PROM_DIR/ram_simulation_rules.yml"
 
 SERVICE="prometheus"
-BACKUP_DIR="$PROM_DIR/backups"
+BACKUP_DIR=""
 
-TEMP_DIR=""
+CANDIDATE_DIR=""
 STAGED_CONFIG=""
 STAGED_TARGETS=""
-STAGED_RAM_RULES=""
-
-BACKUP_CONFIG=""
-BACKUP_TARGETS=""
-BACKUP_RAM_RULES=""
+STAGED_RULES=""
 
 DEPLOY_STARTED=0
-DEPLOY_CHANGED=0
+HAD_CONFIG=0
+HAD_TARGETS=0
+HAD_RULES=0
 
-CONFIG_EXISTED=0
-TARGETS_EXISTED=0
-RAM_RULES_EXISTED=0
+# ------------------------------------------------------------
+# Logging
+# ------------------------------------------------------------
 
-log() {
+info() {
     echo "[INFO] $*"
 }
 
@@ -53,431 +48,384 @@ warn() {
 
 error() {
     echo "[ERROR] $*" >&2
-    return 1
 }
 
-usage() {
-    cat <<'EOF'
-N4.7 - Prometheus Configuration Manager
-
-Usage:
-  sudo bash scripts/setup-monitoring.sh --check
-  sudo bash scripts/setup-monitoring.sh --deploy
-  bash scripts/setup-monitoring.sh --help
-
-Options:
-  --check    Validate source files and current Prometheus service.
-  --deploy   Backup, validate, install and reload Prometheus.
-  --help     Show this help.
-
-Protected:
-  /etc/prometheus/alert_rules.yml
-EOF
-}
+# ------------------------------------------------------------
+# Cleanup
+# ------------------------------------------------------------
 
 cleanup() {
-    if [[ -n "$TEMP_DIR" && -d "$TEMP_DIR" ]]; then
-        rm -rf -- "$TEMP_DIR"
-    fi
+    [[ -n "$CANDIDATE_DIR" && -d "$CANDIDATE_DIR" ]] &&
+        rm -rf "$CANDIDATE_DIR"
 
-    [[ -z "$STAGED_CONFIG" ]] || rm -f -- "$STAGED_CONFIG"
-    [[ -z "$STAGED_TARGETS" ]] || rm -f -- "$STAGED_TARGETS"
-    [[ -z "$STAGED_RAM_RULES" ]] || rm -f -- "$STAGED_RAM_RULES"
+    [[ -n "$STAGED_CONFIG" && -f "$STAGED_CONFIG" ]] &&
+        rm -f "$STAGED_CONFIG"
+
+    [[ -n "$STAGED_TARGETS" && -f "$STAGED_TARGETS" ]] &&
+        rm -f "$STAGED_TARGETS"
+
+    [[ -n "$STAGED_RULES" && -f "$STAGED_RULES" ]] &&
+        rm -f "$STAGED_RULES"
 }
+
+# ------------------------------------------------------------
+# Basic checks
+# ------------------------------------------------------------
 
 require_root() {
     if [[ "$EUID" -ne 0 ]]; then
-        error "Please run with sudo."
-        exit 1
+        error "Please run this script with sudo."
+        return 1
     fi
 }
-
 
 check_dependencies() {
-    local cmd
+    local commands=(
+        promtool systemctl install cp cmp diff
+        date mktemp python3 grep sed mkdir mv rm
+    )
 
-    log "Checking required commands..."
-
-    for cmd in \
-        promtool \
-        systemctl \
-        install \
-        cp \
-        cmp \
-        date \
-        mktemp \
-        python3 \
-        grep \
-        sed \
-        mkdir \
-        mv \
-        rm
-    do
-        if ! command -v "$cmd" >/dev/null 2>&1; then
-            error "Missing command: $cmd"
+    for command_name in "${commands[@]}"; do
+        if ! command -v "$command_name" >/dev/null 2>&1; then
+            error "Missing required command: $command_name"
             return 1
         fi
-
-        log "Found command: $cmd"
     done
 
-    log "Checking Python YAML module..."
+    python3 -c "import yaml" >/dev/null 2>&1 || {
+        error "Python PyYAML is required."
+        return 1
+    }
 
-    if ! python3 -c "import yaml" >/dev/null 2>&1; then
-        error "Python package PyYAML is required."
+    info "Required commands and PyYAML are available."
+}
+
+check_sources() {
+    local source
+
+    for source in "$SOURCE_CONFIG" "$SOURCE_TARGETS" "$SOURCE_RULES"; do
+        if [[ ! -f "$source" ]]; then
+            error "Repository source file not found: $source"
+            return 1
+        fi
+    done
+
+    if [[ ! -f "$LIVE_CONFIG" ]]; then
+        error "Live Prometheus config not found: $LIVE_CONFIG"
         return 1
     fi
 
-    log "PyYAML is available."
-}
-
-
-check_sources() {
-    log "Checking source files..."
-
-    [[ -f "$SOURCE_CONFIG" ]] || {
-        error "Missing source config: $SOURCE_CONFIG"
-        return 1
-    }
-
-    [[ -f "$SOURCE_TARGETS" ]] || {
-        error "Missing File SD source: $SOURCE_TARGETS"
-        return 1
-    }
-
-    [[ -f "$SOURCE_RAM_RULES" ]] || {
-        error "Missing RAM simulation rules: $SOURCE_RAM_RULES"
-        return 1
-    }
-
-    [[ -f "$LIVE_RULES" ]] || {
+    if [[ ! -f "$LIVE_RULES" ]]; then
         error "Live alert rules not found: $LIVE_RULES"
         return 1
-    }
+    fi
 
-    log "Prometheus config source found."
-    log "File SD source found."
-    log "RAM simulation rules source found."
-    log "Existing alert rules found and protected."
+    info "Repository source files and required live files exist."
 }
 
 check_service() {
-    log "Checking Prometheus service..."
-
-    systemctl cat "$SERVICE" >/dev/null 2>&1 || {
-        error "Prometheus service not found."
-        return 1
-    }
-
-    systemctl is-active --quiet "$SERVICE" || {
+    if ! systemctl is-active --quiet "$SERVICE"; then
         error "Prometheus service is not active."
-        return 1
-    }
-
-    log "Prometheus service is active."
-}
-
-prepare_candidates() {
-    TEMP_DIR="$(mktemp -d)"
-
-    local candidate_config="$TEMP_DIR/prometheus.yml"
-    local candidate_targets="$TEMP_DIR/targets.yml"
-
-    cp -- "$SOURCE_CONFIG" "$candidate_config"
-    cp -- "$SOURCE_TARGETS" "$candidate_targets"
-
-    # Validate File SD YAML as a Prometheus-compatible target list.
-    python3 - "$candidate_targets" <<'PY'
-import sys
-try:
-    import yaml
-except ImportError:
-    print("[ERROR] Python package PyYAML is required.")
-    sys.exit(1)
-
-path = sys.argv[1]
-try:
-    with open(path, encoding="utf-8") as f:
-        data = yaml.safe_load(f)
-    if data is None:
-        data = []
-    if not isinstance(data, list):
-        raise ValueError("File SD root must be a YAML list.")
-    for index, item in enumerate(data):
-        if not isinstance(item, dict):
-            raise ValueError(f"Entry {index} must be a mapping.")
-        if not isinstance(item.get("targets"), list):
-            raise ValueError(f"Entry {index} must contain a targets list.")
-        if not isinstance(item.get("labels", {}), dict):
-            raise ValueError(f"Entry {index} labels must be a mapping.")
-    print("[INFO] File SD YAML structure is valid.")
-except Exception as exc:
-    print(f"[ERROR] Invalid File SD YAML: {exc}")
-    sys.exit(1)
-PY
-
-    # Check required PR #47 label conventions in the source config.
-    if grep -n 'scenario:' "$candidate_config"; then
-        error "Do not attach scenario labels to scrape targets."
         return 1
     fi
 
-    # Validate candidate config against candidate File SD.
-    # Keep alert rules pointing to the existing live rules file.
-    sed \
-    -e "s|$LIVE_TARGETS|$candidate_targets|g" \
-    -e "s|$LIVE_RAM_RULES|$SOURCE_RAM_RULES|g" \
-    "$candidate_config" > "$TEMP_DIR/prometheus-check.yml"
-
-    log "Validating candidate Prometheus configuration..."
-    promtool check config "$TEMP_DIR/prometheus-check.yml"
-
-    log "Validating existing live alert rules..."
-    promtool check rules "$LIVE_RULES"
-
-    log "Validating RAM simulation rules source..."
-    promtool check rules "$SOURCE_RAM_RULES"
-
-    log "All candidate checks passed."
+    info "Prometheus service is active."
 }
+
+# ------------------------------------------------------------
+# Alert rules consistency check
+# ------------------------------------------------------------
+
+check_rule_sync() {
+    info "Comparing repository alert_rules.yml with VM1..."
+
+    if ! cmp -s "$SOURCE_RULES" "$LIVE_RULES"; then
+        warn "Repository and VM1 alert_rules.yml are different."
+        echo
+        echo "===== ALERT RULES DIFF ====="
+        diff -u "$LIVE_RULES" "$SOURCE_RULES" || true
+        echo
+        error "Deployment stopped. Resolve the difference before continuing."
+        return 1
+    fi
+
+    info "Repository and VM1 alert_rules.yml are identical."
+}
+
+# ------------------------------------------------------------
+# Source validation
+# ------------------------------------------------------------
+
+validate_file_sd() {
+    python3 - "$SOURCE_TARGETS" <<'PY'
+import sys
+import yaml
+
+path = sys.argv[1]
+
+with open(path, "r", encoding="utf-8") as file:
+    data = yaml.safe_load(file)
+
+if data is None:
+    data = []
+
+if not isinstance(data, list):
+    raise SystemExit("File SD root must be a YAML list.")
+
+for index, item in enumerate(data):
+    if not isinstance(item, dict):
+        raise SystemExit(f"Target entry {index} must be a mapping.")
+
+    if not isinstance(item.get("targets"), list):
+        raise SystemExit(f"Target entry {index} must contain a targets list.")
+
+    labels = item.get("labels", {})
+    if not isinstance(labels, dict):
+        raise SystemExit(f"Target entry {index} labels must be a mapping.")
+
+print(f"File SD YAML is valid. Entries: {len(data)}")
+PY
+}
+
+validate_source_labels() {
+    if grep -nE '^[[:space:]]*scenario:' "$SOURCE_CONFIG"; then
+        error "scenario labels must not appear in scrape target configuration."
+        return 1
+    fi
+
+    info "No scenario labels found in Prometheus scrape configuration."
+}
+
+# ------------------------------------------------------------
+# Candidate configuration validation
+# ------------------------------------------------------------
+
+prepare_candidates() {
+    CANDIDATE_DIR="$(mktemp -d)"
+
+    cp "$SOURCE_CONFIG" "$CANDIDATE_DIR/prometheus.yml"
+    cp "$SOURCE_TARGETS" "$CANDIDATE_DIR/targets.yml"
+    cp "$SOURCE_RULES" "$CANDIDATE_DIR/alert_rules.yml"
+
+    sed -i \
+        "s|/etc/prometheus/file_sd/targets.yml|$CANDIDATE_DIR/targets.yml|g" \
+        "$CANDIDATE_DIR/prometheus.yml"
+
+    sed -i \
+        "s|/etc/prometheus/alert_rules.yml|$CANDIDATE_DIR/alert_rules.yml|g" \
+        "$CANDIDATE_DIR/prometheus.yml"
+
+    info "Validating repository alert rules..."
+    promtool check rules "$SOURCE_RULES"
+
+    info "Validating candidate Prometheus configuration..."
+    promtool check config "$CANDIDATE_DIR/prometheus.yml"
+
+    info "Candidate configuration validation passed."
+}
+
+# ------------------------------------------------------------
+# Backup
+# ------------------------------------------------------------
+
+create_backup() {
+    local timestamp
+    timestamp="$(date +%Y%m%d_%H%M%S)"
+
+    BACKUP_DIR="$PROM_DIR/backups/$timestamp"
+    mkdir -p "$BACKUP_DIR"
+
+    if [[ -f "$LIVE_CONFIG" ]]; then
+        cp -a "$LIVE_CONFIG" "$BACKUP_DIR/prometheus.yml"
+        HAD_CONFIG=1
+    fi
+
+    if [[ -f "$LIVE_TARGETS" ]]; then
+        cp -a "$LIVE_TARGETS" "$BACKUP_DIR/targets.yml"
+        HAD_TARGETS=1
+    fi
+
+    if [[ -f "$LIVE_RULES" ]]; then
+        cp -a "$LIVE_RULES" "$BACKUP_DIR/alert_rules.yml"
+        HAD_RULES=1
+    fi
+
+    info "Backup created: $BACKUP_DIR"
+}
+
+# ------------------------------------------------------------
+# Rollback
+# ------------------------------------------------------------
+
+rollback() {
+    warn "Deployment failed. Starting rollback..."
+
+    set +e
+
+    if [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]]; then
+        if [[ "$HAD_CONFIG" -eq 1 ]]; then
+            cp -a "$BACKUP_DIR/prometheus.yml" "$LIVE_CONFIG"
+        else
+            rm -f "$LIVE_CONFIG"
+        fi
+
+        if [[ "$HAD_TARGETS" -eq 1 ]]; then
+            mkdir -p "$FILE_SD_DIR"
+            cp -a "$BACKUP_DIR/targets.yml" "$LIVE_TARGETS"
+        else
+            rm -f "$LIVE_TARGETS"
+        fi
+
+        if [[ "$HAD_RULES" -eq 1 ]]; then
+            cp -a "$BACKUP_DIR/alert_rules.yml" "$LIVE_RULES"
+        else
+            rm -f "$LIVE_RULES"
+        fi
+    fi
+
+    if [[ -f "$LIVE_CONFIG" && -f "$LIVE_RULES" ]]; then
+        promtool check config "$LIVE_CONFIG"
+        promtool check rules "$LIVE_RULES"
+        systemctl restart "$SERVICE"
+    fi
+
+    systemctl is-active --quiet "$SERVICE"
+    set -e
+
+    warn "Rollback procedure completed. Verify service and targets."
+}
+
+on_error() {
+    local exit_code=$?
+    local line_number="${1:-unknown}"
+
+    trap - ERR
+    error "Command failed at line $line_number (exit code $exit_code)."
+
+    if [[ "$DEPLOY_STARTED" -eq 1 ]]; then
+        rollback
+    fi
+
+    cleanup
+    exit "$exit_code"
+}
+
+trap 'on_error $LINENO' ERR
+trap cleanup EXIT
+
+# ------------------------------------------------------------
+# Check-only mode
+# ------------------------------------------------------------
 
 check_only() {
     require_root
     check_dependencies
     check_sources
     check_service
+    check_rule_sync
+
+    validate_file_sd
+    validate_source_labels
     prepare_candidates
 
-    log "CHECK PASSED. No live configuration was changed."
+    info "CHECK PASSED. No live configuration was changed."
 }
 
-create_backup() {
-    local stamp
-    stamp="$(date '+%Y%m%d-%H%M%S-%N')"
-    install -d -o root -g root -m 0700 "$BACKUP_DIR"
-    BACKUP_CONFIG="$BACKUP_DIR/prometheus.yml.$stamp.bak"
-    BACKUP_TARGETS="$BACKUP_DIR/targets.yml.$stamp.bak"
-    BACKUP_RAM_RULES="$BACKUP_DIR/ram_simulation_rules.yml.$stamp.bak"
-
-    if [[ -f "$LIVE_CONFIG" ]]; then
-        cp -a -- "$LIVE_CONFIG" "$BACKUP_CONFIG"
-        CONFIG_EXISTED=1
-    fi
-
-    if [[ -f "$LIVE_TARGETS" ]]; then
-        cp -a -- "$LIVE_TARGETS" "$BACKUP_TARGETS"
-        TARGETS_EXISTED=1
-    fi
-
-    if [[ -f "$LIVE_RAM_RULES" ]]; then
-        cp -a -- "$LIVE_RAM_RULES" "$BACKUP_RAM_RULES"
-        RAM_RULES_EXISTED=1
-    fi
-
-    log "Backup directory: $BACKUP_DIR"
-}
-
-
-rollback() {
-    warn "Deployment failed. Attempting rollback..."
-
-    install -d -o root -g prometheus -m 0755 "$PROM_DIR/file_sd" || {
-        error "Cannot prepare File SD directory for rollback."
-        return 1
-    }
-
-    if [[ "$CONFIG_EXISTED" -eq 1 ]]; then
-        [[ -f "$BACKUP_CONFIG" ]] || {
-            error "Prometheus config backup is missing."
-            return 1
-        }
-        cp -a -- "$BACKUP_CONFIG" "$LIVE_CONFIG" || {
-            error "Cannot restore Prometheus config."
-            return 1
-        }
-    else
-        rm -f -- "$LIVE_CONFIG" || {
-            error "Cannot remove newly created Prometheus config."
-            return 1
-        }
-    fi
-
-    if [[ "$TARGETS_EXISTED" -eq 1 ]]; then
-        [[ -f "$BACKUP_TARGETS" ]] || {
-            error "File SD backup is missing."
-            return 1
-        }
-        cp -a -- "$BACKUP_TARGETS" "$LIVE_TARGETS" || {
-            error "Cannot restore File SD targets."
-            return 1
-        }
-    else
-        rm -f -- "$LIVE_TARGETS" || {
-            error "Cannot remove newly created File SD targets."
-            return 1
-        }
-    fi
-
-    if [[ "$RAM_RULES_EXISTED" -eq 1 ]]; then
-        [[ -f "$BACKUP_RAM_RULES" ]] || {
-            error "RAM simulation rules backup is missing."
-            return 1
-        }
-        cp -a -- "$BACKUP_RAM_RULES" "$LIVE_RAM_RULES" || {
-            error "Cannot restore RAM simulation rules."
-            return 1
-        }
-    else
-        rm -f -- "$LIVE_RAM_RULES" || {
-            error "Cannot remove newly created RAM simulation rules."
-            return 1
-        }
-    fi
-
-    if [[ -f "$LIVE_RAM_RULES" ]]; then
-        promtool check rules "$LIVE_RAM_RULES" || {
-            error "Restored RAM simulation rules are invalid."
-            return 1
-        }
-    fi
-
-    [[ -f "$LIVE_CONFIG" ]] || {
-        error "Previous Prometheus config is unavailable."
-        return 1
-    }
-
-    promtool check config "$LIVE_CONFIG" || {
-        error "Restored Prometheus config is invalid."
-        return 1
-    }
-
-    systemctl reload "$SERVICE" || {
-        error "Could not reload restored configuration."
-        return 1
-    }
-
-    systemctl is-active --quiet "$SERVICE" || {
-        error "Prometheus service is not active after rollback."
-        return 1
-    }
-
-    log "Rollback completed successfully."
-}
-
-on_error() {
-    local status=$?
-    trap - ERR
-
-    if [[ "$DEPLOY_STARTED" -eq 1 && "$DEPLOY_CHANGED" -eq 1 ]]; then
-        rollback || warn "Rollback encountered an error."
-    fi
-
-    exit "$status"
-}
-
+# ------------------------------------------------------------
+# Deployment mode
+# ------------------------------------------------------------
 
 deploy() {
     require_root
     check_dependencies
     check_sources
     check_service
+
+    # Stop before changing anything if alert rules differ.
+    check_rule_sync
+
+    validate_file_sd
+    validate_source_labels
     prepare_candidates
 
-    # Ensure File SD directory exists.
-    install -d -o root -g prometheus -m 0755 "$PROM_DIR/file_sd"
+    local config_changed=0
+    local targets_changed=0
 
-    # Detect changes before creating backups.
-    local config_changed=1
-    local targets_changed=1
-    local ram_rules_changed=1
-
-    if [[ -f "$LIVE_CONFIG" ]] && cmp -s "$SOURCE_CONFIG" "$LIVE_CONFIG"; then
-        config_changed=0
+    if ! cmp -s "$SOURCE_CONFIG" "$LIVE_CONFIG"; then
+        config_changed=1
     fi
 
-    if [[ -f "$LIVE_TARGETS" ]] && cmp -s "$SOURCE_TARGETS" "$LIVE_TARGETS"; then
-        targets_changed=0
+    if [[ ! -f "$LIVE_TARGETS" ]] ||
+       ! cmp -s "$SOURCE_TARGETS" "$LIVE_TARGETS"; then
+        targets_changed=1
     fi
 
-    if [[ -f "$LIVE_RAM_RULES" ]] && cmp -s "$SOURCE_RAM_RULES" "$LIVE_RAM_RULES"; then
-        ram_rules_changed=0
-    fi
-
-    if [[ "$config_changed" -eq 0 && \
-          "$targets_changed" -eq 0 && \
-          "$ram_rules_changed" -eq 0 ]]; then
-        log "No changes detected. No backup or reload needed."
+    if [[ "$config_changed" -eq 0 && "$targets_changed" -eq 0 ]]; then
+        info "No configuration changes detected."
+        info "Repository alert rules are already identical to VM1."
         return 0
     fi
 
-    # Backup all files that may be replaced.
     create_backup
 
-    # Stage all files before replacing any live file.
+    mkdir -p "$FILE_SD_DIR"
+
+    # Stage files in their destination directories.
     STAGED_CONFIG="$(mktemp "$PROM_DIR/.prometheus.yml.XXXXXX")"
-    STAGED_TARGETS="$(mktemp "$PROM_DIR/file_sd/.targets.yml.XXXXXX")"
-    STAGED_RAM_RULES="$(mktemp "$PROM_DIR/.ram_simulation_rules.yml.XXXXXX")"
+    STAGED_TARGETS="$(mktemp "$FILE_SD_DIR/.targets.yml.XXXXXX")"
+    STAGED_RULES="$(mktemp "$PROM_DIR/.alert_rules.yml.XXXXXX")"
 
-    install -o root -g root -m 0644 \
-        "$SOURCE_CONFIG" "$STAGED_CONFIG"
+    install -o root -g root -m 0644 "$SOURCE_CONFIG" "$STAGED_CONFIG"
+    install -o root -g prometheus -m 0644 "$SOURCE_TARGETS" "$STAGED_TARGETS"
+    install -o root -g root -m 0644 "$SOURCE_RULES" "$STAGED_RULES"
 
-    install -o root -g prometheus -m 0644 \
-        "$SOURCE_TARGETS" "$STAGED_TARGETS"
-
-    install -o root -g root -m 0644 \
-        "$SOURCE_RAM_RULES" "$STAGED_RAM_RULES"
-
-    # Enable rollback before the first live file replacement.
+    # Begin deployment. Any subsequent failure triggers rollback.
     DEPLOY_STARTED=1
-    DEPLOY_CHANGED=1
 
-    mv -f -- "$STAGED_TARGETS" "$LIVE_TARGETS"
+    mv -f "$STAGED_RULES" "$LIVE_RULES"
+    STAGED_RULES=""
+
+    mv -f "$STAGED_TARGETS" "$LIVE_TARGETS"
     STAGED_TARGETS=""
 
-    mv -f -- "$STAGED_RAM_RULES" "$LIVE_RAM_RULES"
-    STAGED_RAM_RULES=""
-
-    mv -f -- "$STAGED_CONFIG" "$LIVE_CONFIG"
+    mv -f "$STAGED_CONFIG" "$LIVE_CONFIG"
     STAGED_CONFIG=""
 
-    log "Validating installed Prometheus configuration..."
+    info "Validating installed Prometheus configuration..."
     promtool check config "$LIVE_CONFIG"
 
-    log "Validating installed RAM simulation rules..."
-    promtool check rules "$LIVE_RAM_RULES"
+    info "Validating installed alert rules..."
+    promtool check rules "$LIVE_RULES"
 
-    log "Reloading Prometheus..."
-    systemctl reload "$SERVICE"
+    info "Restarting Prometheus..."
+    systemctl restart "$SERVICE"
     systemctl is-active --quiet "$SERVICE"
 
     DEPLOY_STARTED=0
 
-    log "DEPLOYMENT COMPLETED."
-    log "Prometheus config, File SD and RAM simulation rules updated."
-    log "Existing live alert_rules.yml was not modified."
-    log "Backup saved in: $BACKUP_DIR"
+    info "Deployment completed successfully."
+    info "Backup location: $BACKUP_DIR"
 }
 
-main() {
-    trap cleanup EXIT
-    trap on_error ERR
+# ------------------------------------------------------------
+# Main
+# ------------------------------------------------------------
 
-    case "${1:---help}" in
-        --check)
-            check_only
-            ;;
-        --deploy)
-            deploy
-            ;;
-        --help|-h)
-            usage
-            ;;
-        *)
-            error "Unknown option: $1"
-            usage
-            exit 1
-            ;;
-    esac
-}
-
-main "$@"
+case "${1:---help}" in
+    --check)
+        check_only
+        ;;
+    --deploy)
+        deploy
+        ;;
+    --help|-h)
+        echo "Usage: sudo bash setup-monitoring.sh [--check|--deploy]"
+        echo "  --check   Validate repository and live configuration."
+        echo "  --deploy  Validate, back up and deploy configuration."
+        ;;
+    *)
+        error "Unknown option: $1"
+        echo "Usage: sudo bash setup-monitoring.sh [--check|--deploy]"
+        exit 1
+        ;;
+esac
