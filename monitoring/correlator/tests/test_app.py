@@ -139,3 +139,21 @@ def test_metrics_count_invalid_alert():
 
     assert b"alerts_invalid_total 1.0" in response.data
     assert b"alerts_received_total 1.0" in response.data
+
+def test_webhook_preserves_raw_alert_on_host_mismatch():
+    payload = sample_payload()
+    raw_alert = payload["alerts"][0]
+    raw_alert["labels"].update(scenario="AS-05", host="vm-db")
+
+    client = create_app(
+        locate=lambda alert: None,
+        skip_reason=lambda alert: "host_mismatch",
+    ).test_client()
+
+    response = client.post("/webhook", json=payload)
+
+    assert response.status_code == 200
+    item = response.json["results"][0]
+    assert item["status"] == "skipped"
+    assert item["skip_reason"] == "host_mismatch"
+    assert item["raw"] == raw_alert
