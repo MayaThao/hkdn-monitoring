@@ -26,7 +26,7 @@ Kết quả kiểm chứng gồm mã nguồn, test tự động, cách chạy l�
 | Gắn topology khi tạo app | Khi cả hai callback chưa được truyền vào `create_app()`, load `topology.yml` theo đường dẫn cạnh `app.py`, sau đó gắn `topology.locate` và `topology.skip_reason` vào cấu hình Flask. | App chạy bình thường dùng topology thật. Test có thể truyền callback riêng để kiểm tra các nhánh xử lý. |
 | Xử lý từng alert | Kiểm tra envelope JSON và `alerts[]`, duyệt từng phần tử rồi chuẩn hóa trước khi gọi topology. Kết quả trả về theo từng phần tử của batch. | Alert hợp lệ được phân loại; phần tử sai kiểu được đánh dấu `invalid` và các phần tử còn lại vẫn được xử lý. |
 | Bổ sung metric | Giữ các bộ đếm sẵn có. Thêm `correlator_alerts_received_total` với nhãn `status` lấy từ alert. | Có số liệu riêng cho `firing` và `resolved`, kiểm tra được qua `/metrics`. |
-| Kiểm thử và chạy thử | Chạy pytest trên Windows và VM1. Chép bản làm việc sang thư mục thử riêng trên VM1, cài dependency bằng `.venv` và gửi payload mẫu qua loopback. | Hai môi trường đều đạt 98 test; cả ba endpoint đã được thử trên VM1. |
+| Kiểm thử và chạy thử | Chạy pytest trên Windows và VM1. Chép bản làm việc sang thư mục thử riêng trên VM1, cài dependency bằng `.venv` và gửi payload mẫu qua loopback. | Lượt kiểm chứng ban đầu đạt 98 test trên Windows và 98 test trên VM1. Sau khi thêm ca host_mismatch, lượt chạy bổ sung trên Windows đạt 99 test.
 
 ### 2.1. Các file chính
 
@@ -52,7 +52,7 @@ Kết quả kiểm chứng gồm mã nguồn, test tự động, cách chạy l�
 1. Webhook kiểm tra Content-Type và giải mã JSON. Content-Type sai trả HTTP 415; JSON hỏng hoặc envelope thiếu mảng `alerts` trả HTTP 400.
 2. Mỗi phần tử trong `alerts[]` được kiểm tra độc lập. Receiver đọc `status` và dữ liệu riêng của từng alert, giữ cả các phần tử `firing` và `resolved`.
 3. Alert hợp lệ được chuẩn hóa rồi chuyển cho `topology.locate()`. Có kết quả thì trả `located` và trường `location`.
-4. Nếu `locate()` trả `None`, receiver gọi `skip_reason()`, ghi lý do và trả lại object `raw` trong kết quả `skipped`. Bốn lý do do topology cung cấp là `missing_host`, `missing_scenario`, `out_of_scope` và `unknown_host`.
+4. Nếu `locate()` trả `None`, receiver gọi `skip_reason()`, ghi lý do và trả lại object `raw` trong kết quả `skipped`. Bốn lý do do topology cung cấp là `missing_host`, `missing_scenario`, `out_of_scope` và `unknown_host`. Bốn lý do trên thuộc topology của PR #60. PR #65 bổ sung host_mismatch; SCRUM-91 đã kiểm thử cách receiver xử lý giá trị này bằng callback giả lập.
 5. Receiver tăng bộ đếm theo trạng thái `firing` hoặc `resolved` của alert hợp lệ. Các giá trị `located` và `skipped` thuộc trường kết quả xử lý.
 
 ### 3.1. Hợp đồng 13 trường
@@ -138,8 +138,9 @@ Mẫu `09` và `10` do N3-3C thu từ Alertmanager trong SCRUM-68. Lượt kiể
 
 | Ca kiểm tra | Kết quả quan sát |
 | --- | --- |
-| Pytest trên Windows, Python 3.14.2 | **98 passed in 1.41* |
-| Pytest trên VM1, Python 3.14.4 | **98 passed in 0.48* |
+| Pytest ban đầu trên Windows, Python 3.14.2 (ảnh 01) | **98 passed**. |
+| Pytest ban đầu trên VM1, Python 3.14.4 (ảnh 05) | **98 passed**. |
+| Pytest bổ sung trên Windows, Python 3.14.2 | **99 passed in 1.20s**, sau khi thêm ca `host_mismatch` ở commit `ae03fcc`. |
 | AS-09 `firing` | HTTP 200; `located`; `firing`; `vm-web`; `rack-02`. |
 | AS-09 `resolved` | HTTP 200; `located`; `resolved`; `vm-web`; `rack-02`. |
 | AS-01 ngoài phạm vi qua test HTTP | Trả `skipped`, lý do `out_of_scope` và `raw` bằng object gốc. |
@@ -149,6 +150,20 @@ Mẫu `09` và `10` do N3-3C thu từ Alertmanager trong SCRUM-68. Lượt kiể
 | Metric VM1 sau một request mỗi trạng thái | `correlator_alerts_received_total{status="firing"} 1.0` và `correlator_alerts_received_total{status="resolved"} 1.0`. |
 
 Các test trọng tâm gồm luồng HTTP định vị AS-09 qua topology thật, luồng AS-01 giữ nguyên `raw`, đếm cả hai trạng thái và ca JSON lỗi. Bộ test topology của N3-3B chạy cùng bộ test receiver.
+
+### 5.1. Kiểm thử bổ sung `host_mismatch`
+
+Theo góp ý review PR #60, bổ sung test HTTP
+`test_webhook_preserves_raw_alert_on_host_mismatch` cho alert AS-05 có
+`host=vm-db`. Test dùng callback giả lập để `locate()` trả `None` và
+`skip_reason()` trả `host_mismatch`.
+
+Receiver trả HTTP 200 với kết quả `skipped`, ghi nhận lý do `host_mismatch`
+và giữ nguyên object `raw`. Sau khi bổ sung ca này, toàn bộ bộ test
+correlator trên Windows đạt **99 passed in 1.20s**.
+
+Phần kiểm tra host trong topology do N3-3B triển khai ở PR #65. Ca kiểm thử
+trên xác nhận cách receiver xử lý kết quả mà topology trả về.
 
 ## 6. Minh chứng
 
