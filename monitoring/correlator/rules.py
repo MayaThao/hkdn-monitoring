@@ -33,7 +33,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
-from topology import LAYER_EXPORTER, LAYER_HOST, LAYER_SERVICE, AlertLocation, Topology
+try:  # import theo package (N3-3A: from monitoring.correlator.rules import find_root_cause)
+    from .topology import LAYER_EXPORTER, LAYER_HOST, LAYER_SERVICE, AlertLocation, Topology, load_topology
+except ImportError:  # chạy trực tiếp: python rules.py, hoặc test thêm thư mục correlator vào sys.path
+    from topology import LAYER_EXPORTER, LAYER_HOST, LAYER_SERVICE, AlertLocation, Topology, load_topology
 
 __all__ = ["find_root_cause", "alerts_from_payloads", "RULES"]
 
@@ -288,8 +291,6 @@ if __name__ == "__main__":  # python rules.py payload1.json [payload2.json ...]
     import json
     import sys
     from pathlib import Path
-
-    from topology import load_topology
 
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):

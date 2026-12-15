@@ -108,6 +108,22 @@ def test_normalized_endsat_zero_value_becomes_none():
     assert a["endsAt"] is None and a["raw"]["endsAt"].startswith("0001-")
 
 
+def test_rules_importable_as_package():
+    """N3-3A import theo kiểu package từ thư mục gốc repo (cách app.py của SCRUM-91 import topology)."""
+    import importlib
+    import sys
+
+    sys.path.insert(0, str(REPO))
+    try:
+        mod = importlib.import_module("monitoring.correlator.rules")
+        topo_mod = importlib.import_module("monitoring.correlator.topology")
+        topo = topo_mod.load_topology(REPO / "monitoring" / "correlator" / "topology.yml")
+        r = mod.find_root_cause([{"scenario": "AS-04", "host": "vm-db", "status": "firing"}], topo)
+        assert r["rule"] == "R2" and r["root_cause"] == "vm-db"
+    finally:
+        sys.path.remove(str(REPO))
+
+
 def test_wrong_label_alert_is_passed_through(topo):
     """host_mismatch: AS-05 (Web) gắn nhầm host=vm-db -> chuyển tiếp nguyên dạng, không tương quan."""
     raw = json.loads(json.dumps(payload(FIRING)["alerts"][0]))

@@ -18,7 +18,7 @@
 | `monitoring/correlator/rules.py` | Quy tắc R1 – R5, hàm `find_root_cause`, chạy thử từ dòng lệnh |
 | `monitoring/correlator/README-rules.md` | Cách gọi, thứ tự quy tắc, ý nghĩa từng khóa kết quả |
 | `monitoring/correlator/tests/test_rules.py` | 35 test cho R1 – R5 và CR-1 – CR-4 |
-| `monitoring/correlator/tests/test_integration_3a_payload.py` | 8 integration test với payload thật của N3-3A |
+| `monitoring/correlator/tests/test_integration_3a_payload.py` | 9 integration test: payload thật của N3-3A, import theo package |
 | `monitoring/correlator/topology.py` | Bổ sung lý do bỏ qua `host_mismatch` (góp ý review PR #60) |
 | `monitoring/correlator/tests/fixtures/alerts/` | 9 file payload Alertmanager webhook v4 mô phỏng |
 | `monitoring/evidence/2026-12-15/scrum-95-root-cause-rules/` | Ảnh và log kết quả |
@@ -71,7 +71,9 @@ N3-3A (Tuyền) cung cấp payload thật thu từ webhook ở `monitoring/evide
 
 ## 6. Kết quả kiểm thử
 
-Lệnh: `python -m pytest monitoring/correlator/tests -v` (Python 3.12.8, PyYAML 6.0.4, pytest 9.2.0). Kết quả: **104/104 đạt**: 61 test topology (56 của SCRUM-93 và 5 test `host_mismatch`), 35 test quy tắc, 8 integration test.
+Lệnh: `python -m pytest monitoring/correlator/tests -v` (Python 3.12.8, PyYAML 6.0.4, pytest 9.2.0). Kết quả: **104/104 đạt** khi chụp ảnh `01` (61 test topology gồm 56 của SCRUM-93 và 5 test `host_mismatch`, 35 test quy tắc, 8 integration test). Sau review PR #64 (16/12) bổ sung 1 test import theo package: **105/105 đạt**.
+
+**Tương thích với SCRUM-91 (PR #64):** receiver của N3-3A import theo package (`from monitoring.correlator.topology import ...`). `rules.py` ban đầu chỉ dùng `from topology import ...` nên lỗi `ModuleNotFoundError` khi N3-3A import `monitoring.correlator.rules`; đã sửa để import được cả hai cách. Gộp thử PR #64 với nhánh này: 148/148 test đạt.
 
 | Nhóm test (`test_rules.py`) | Số test | Kết quả |
 |---|---|---|
