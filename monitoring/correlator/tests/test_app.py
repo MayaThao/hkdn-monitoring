@@ -1,3 +1,4 @@
+import pytest
 
 from monitoring.correlator.app import create_app
 
@@ -35,11 +36,13 @@ def test_webhook_endpoint_accepts_valid_payload():
     assert response.json["status"] == "success"
     assert response.json["received"] == 1
     assert response.json["processed"] == 1
+
     item = response.json["results"][0]
     assert item["status"] == "located"
     assert item["location"]["host"] == "vm-web"
     assert item["location"]["rack"] == "rack-02"
     assert item["location"]["layer"] == "exporter"
+
 
 def test_webhook_preserves_raw_alert_outside_topology_scope():
     payload = sample_payload()
@@ -49,10 +52,12 @@ def test_webhook_preserves_raw_alert_outside_topology_scope():
     response = create_app().test_client().post("/webhook", json=payload)
 
     assert response.status_code == 200
+
     item = response.json["results"][0]
     assert item["status"] == "skipped"
     assert item["skip_reason"] == "out_of_scope"
     assert item["raw"] == raw_alert
+
 
 def test_webhook_rejects_non_json_request():
     client = create_app().test_client()
@@ -83,7 +88,7 @@ def test_webhook_rejects_payload_without_alerts():
 
     response = client.post(
         "/webhook",
-        json={"status": "firing"},
+        json={"version": "4", "status": "firing"},
     )
 
     assert response.status_code == 400
@@ -92,7 +97,7 @@ def test_webhook_rejects_payload_without_alerts():
 def test_webhook_accepts_empty_alert_list():
     client = create_app().test_client()
 
-    response = client.post("/webhook", json={"alerts": []})
+    response = client.post("/webhook", json={"version": "4", "alerts": []})
 
     assert response.status_code == 200
     assert response.json["received"] == 0
@@ -106,8 +111,10 @@ def test_metrics_endpoint_uses_prometheus_format():
 
     assert response.status_code == 200
     assert "text/plain" in response.content_type
-    assert b"webhook_requests_total 0.0" in response.data
-    assert b"alerts_received_total 0.0" in response.data
+    assert b"correlator_webhook_requests_total 0.0" in response.data
+    assert b"correlator_webhook_alerts_received_total 0.0" in response.data
+    assert b"correlator_alerts_skipped_total 0.0" in response.data
+    assert b"correlator_alerts_located_total 0.0" in response.data
 
 
 def test_metrics_increment_after_webhook():
@@ -124,9 +131,9 @@ def test_metrics_increment_after_webhook():
     response = client.get("/metrics")
 
     assert response.status_code == 200
-    assert b"webhook_requests_total 2.0" in response.data
-    assert b"alerts_received_total 2.0" in response.data
-    assert b"alerts_processed_total 2.0" in response.data
+    assert b"correlator_webhook_requests_total 2.0" in response.data
+    assert b"correlator_webhook_alerts_received_total 2.0" in response.data
+    assert b"correlator_alerts_processed_total 2.0" in response.data
     assert b'correlator_alerts_received_total{status="firing"} 1.0' in response.data
     assert b'correlator_alerts_received_total{status="resolved"} 1.0' in response.data
 
@@ -134,11 +141,13 @@ def test_metrics_increment_after_webhook():
 def test_metrics_count_invalid_alert():
     client = create_app().test_client()
 
-    client.post("/webhook", json={"alerts": [None]})
+    assert client.post("/webhook", json={"version": "4", "alerts": [None]}).status_code == 200
+
     response = client.get("/metrics")
 
-    assert b"alerts_invalid_total 1.0" in response.data
-    assert b"alerts_received_total 1.0" in response.data
+    assert b"correlator_alerts_invalid_total 1.0" in response.data
+    assert b"correlator_webhook_alerts_received_total 1.0" in response.data
+
 
 def test_webhook_preserves_raw_alert_on_host_mismatch():
     payload = sample_payload()
@@ -153,7 +162,23 @@ def test_webhook_preserves_raw_alert_on_host_mismatch():
     response = client.post("/webhook", json=payload)
 
     assert response.status_code == 200
+
     item = response.json["results"][0]
     assert item["status"] == "skipped"
     assert item["skip_reason"] == "host_mismatch"
     assert item["raw"] == raw_alert
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"alerts": []},
+        {"version": "3", "alerts": []},
+        {"version": 4, "alerts": []},
+    ],
+)
+def test_webhook_rejects_missing_or_unsupported_version(payload):
+    response = create_app().test_client().post("/webhook", json=payload)
+
+    assert response.status_code == 400
+    assert response.json["message"] == 'Webhook payload version must be "4"'

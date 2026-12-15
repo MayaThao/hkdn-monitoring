@@ -40,38 +40,38 @@ def create_app(
 
     metrics = {
         "webhook_requests": Counter(
-            "webhook_requests",
+            "correlator_webhook_requests",
             "Total webhook requests received.",
             registry=registry,
         ),
         "alerts_received": Counter(
-            "alerts_received",
-            "Total alerts received in valid webhook payloads.",
+            "correlator_webhook_alerts_received",
+            "Total alert entries in valid webhook payloads.",
             registry=registry,
         ),
-                "correlator_alerts_received": Counter(
+        "correlator_alerts_received": Counter(
             "correlator_alerts_received",
-            "Total Alertmanager alerts received by status.",
+            "Total valid alerts received, grouped by alert status.",
             labelnames=("status",),
             registry=registry,
         ),
         "alerts_processed": Counter(
-            "alerts_processed",
+            "correlator_alerts_processed",
             "Total alerts normalized or located successfully.",
             registry=registry,
         ),
         "alerts_invalid": Counter(
-            "alerts_invalid",
+            "correlator_alerts_invalid",
             "Total invalid alert objects.",
             registry=registry,
         ),
         "alerts_skipped": Counter(
-            "alerts_skipped",
+            "correlator_alerts_skipped",
             "Total alerts skipped by topology validation.",
             registry=registry,
         ),
         "alerts_located": Counter(
-            "alerts_located",
+            "correlator_alerts_located",
             "Total alerts successfully located in topology.",
             registry=registry,
         ),
