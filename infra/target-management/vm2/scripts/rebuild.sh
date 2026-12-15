@@ -3,8 +3,9 @@
 set -euo pipefail
 
 BASE_DIR="$(dirname "$(dirname "$(realpath "$0")")")"
-FILE="$BASE_DIR/file_sd/targets.yml"
-BASELINE="$BASE_DIR/file_sd/targets.yml.baseline"
+REPO_ROOT="$(cd "$BASE_DIR/../../.." && pwd)"
+FILE="$REPO_ROOT/monitoring/prometheus/file_sd/targets.yml"
+BASELINE="${1:-}"
 LOG_DIR="$BASE_DIR/logs"
 LOG_FILE="$LOG_DIR/rebuild.log"
 
@@ -16,8 +17,8 @@ log() {
 
 log "===== Rebuild started ====="
 
-if [[ ! -f "$BASELINE" ]]; then
-    log "ERROR: Baseline not found: $BASELINE"
+if [[ $# -ne 1 || ! -f "$BASELINE" ]]; then
+    log "ERROR: Provide a valid backup file."
     exit 1
 fi
 
@@ -35,8 +36,11 @@ import yaml
 
 baseline, target_file = sys.argv[1:]
 
+if not os.path.isfile(target_file):
+    raise SystemExit(f"Target file not found: {target_file}")
+
 required_labels = {
-    "instance", "host", "site",
+    "host", "site",
     "rack", "environment", "role"
 }
 
@@ -57,8 +61,8 @@ def validate_target(address):
 with open(baseline, encoding="utf-8") as f:
     data = yaml.safe_load(f)
 
-if not isinstance(data, list) or not data:
-    raise SystemExit("Invalid baseline: expected a non-empty YAML list")
+if not isinstance(data, list):
+    raise SystemExit("Invalid backup: expected a YAML list")
 
 seen = set()
 total = 0
@@ -73,9 +77,9 @@ for index, group in enumerate(data, start=1):
     if not isinstance(targets, list) or not targets:
         raise SystemExit(f"Invalid or empty targets in group #{index}")
 
-    if not isinstance(labels, dict) or set(labels) != required_labels:
+     if labels["environment"] != "Cloud Simulation":
         raise SystemExit(
-            f"Group #{index}: labels must contain exactly six required labels"
+            f"Group #{index}: environment must be Cloud Simulation"
         )
 
     for key, value in labels.items():
@@ -97,12 +101,12 @@ for index, group in enumerate(data, start=1):
             raise SystemExit(str(e))
 
         if address in seen:
-            raise SystemExit(f"Duplicate target in baseline: {address}")
+            raise SystemExit(f"Duplicate target in backup: {address}")
 
         seen.add(address)
         total += 1
 
-print("Baseline validation: PASS")
+print("Backup validation: PASS")
 print(f"Validated target count: {total}")
 
 # Validate completely before changing the current configuration.
@@ -133,7 +137,7 @@ try:
         restored = yaml.safe_load(f)
 
     if restored != data:
-        raise ValueError("Restored YAML does not match baseline")
+        raise ValueError("Restored YAML does not match backup")
 
     os.chmod(temp_path, mode)
     os.replace(temp_path, target_file)
@@ -146,7 +150,7 @@ except Exception:
 print("Rebuild completed successfully.")
 PY
 then
-    log "Baseline validated successfully."
+    log "Backup validated successfully."
     log "Configuration restored from: $BASELINE"
     log "===== Rebuild completed successfully ====="
 else

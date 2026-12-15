@@ -3,7 +3,8 @@
 set -euo pipefail
 
 BASE_DIR="$(dirname "$(dirname "$(realpath "$0")")")"
-FILE="$BASE_DIR/file_sd/targets.yml"
+REPO_ROOT="$(cd "$BASE_DIR/../../.." && pwd)"
+FILE="$REPO_ROOT/monitoring/prometheus/file_sd/targets.yml"
 LOG_DIR="$BASE_DIR/logs"
 LOG_FILE="$LOG_DIR/remove-target.log"
 
@@ -58,7 +59,7 @@ if not isinstance(data, list):
     raise SystemExit("Invalid YAML: expected a list")
 
 required_labels = {
-    "instance", "host", "site",
+    "host", "site",
     "rack", "environment", "role"
 }
 
@@ -75,8 +76,10 @@ for index, group in enumerate(data, start=1):
     if not isinstance(targets, list) or not targets:
         raise SystemExit(f"Invalid or empty targets in group #{index}")
 
-    if not isinstance(labels, dict) or set(labels) != required_labels:
-        raise SystemExit(f"Invalid labels in group #{index}")
+    if labels["environment"] != "Cloud Simulation":
+        raise SystemExit(
+            f"Group #{index}: environment must be Cloud Simulation"
+        )
 
     for key, value in labels.items():
         if not isinstance(value, str) or not value.strip():

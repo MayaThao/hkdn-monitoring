@@ -3,7 +3,8 @@
 set -euo pipefail
 
 BASE_DIR="$(dirname "$(dirname "$(realpath "$0")")")"
-FILE="$BASE_DIR/file_sd/targets.yml"
+REPO_ROOT="$(cd "$BASE_DIR/../../.." && pwd)"
+FILE="$REPO_ROOT/monitoring/prometheus/file_sd/targets.yml"
 LOG_DIR="$BASE_DIR/logs"
 LOG_FILE="$LOG_DIR/add-target.log"
 
@@ -13,9 +14,9 @@ log() {
     echo "[$(date '+%F %T')] $*" | tee -a "$LOG_FILE"
 }
 
-if [[ $# -ne 8 ]]; then
+if [[ $# -ne 7 ]]; then
     log "ERROR: Invalid arguments."
-    echo "Usage: $0 IP PORT INSTANCE HOST SITE RACK ENVIRONMENT ROLE"
+    echo "Usage: $0 IP PORT HOST SITE RACK ENVIRONMENT ROLE"
     exit 1
 fi
 
@@ -33,7 +34,7 @@ from datetime import datetime
 import yaml
 
 target_file = sys.argv[1]
-ip, port, instance, host, site, rack, environment, role = sys.argv[2:]
+ip, port, host, site, rack, environment, role = sys.argv[2:]
 
 try:
     parsed_ip = ipaddress.ip_address(ip)
@@ -50,7 +51,6 @@ else:
     address = f"{parsed_ip}:{port}"
 
 labels = {
-    "instance": instance,
     "host": host,
     "site": site,
     "rack": rack,
@@ -62,11 +62,14 @@ for key, value in labels.items():
     if not value.strip() or not re.fullmatch(r"[A-Za-z0-9_ -]+", value):
         raise SystemExit(f"Invalid label value: {key}={value}")
 
-if os.path.exists(target_file):
-    with open(target_file, encoding="utf-8") as f:
-        data = yaml.safe_load(f)
-else:
-    data = []
+if environment != "Cloud Simulation":
+    raise SystemExit("Environment must be Cloud Simulation")
+
+if not os.path.isfile(target_file):
+    raise SystemExit(f"Target file not found: {target_file}")
+
+with open(target_file, encoding="utf-8") as f:
+    data = yaml.safe_load(f)
 
 if not isinstance(data, list):
     raise SystemExit("Invalid YAML: expected a list")
@@ -82,12 +85,14 @@ for index, group in enumerate(data, start=1):
         raise SystemExit(f"Invalid target group #{index}")
 
     required_labels = {
-        "instance", "host", "site",
+        "host", "site",
         "rack", "environment", "role"
     }
 
-    if set(group_labels) != required_labels:
-        raise SystemExit(f"Invalid labels in group #{index}")
+    if group_labels["environment"] != "Cloud Simulation":
+        raise SystemExit(
+            f"Group #{index}: environment must be Cloud Simulation"
+        )
 
     for existing in targets:
         if not isinstance(existing, str):
