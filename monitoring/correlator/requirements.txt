@@ -1,3 +1,7 @@
 # Thư viện cho dịch vụ tương quan cảnh báo (monitoring/correlator).
-# N3-3B: topology.py. N3-3A thêm framework HTTP (Flask/FastAPI) vào đây.
+# N3-3B: topology.py
 PyYAML>=6.0
+
+#N3-3A: framework HTTP (Flask)
+Flask>=3.0,<4.0
+prometheus-client>=0.20,<1.0
