@@ -12,42 +12,75 @@ rule_files:
   - "/etc/prometheus/alert_rules.yml"
 
 scrape_configs:
+
+  # Prometheus Server - VM1
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']
         labels:
           role: monitoring
           host: vm-monitoring
+          site: site-01
+          rack: rack-01
 
+  # Alertmanager - VM1
   - job_name: 'alertmanager'
     static_configs:
       - targets: ['localhost:9093']
         labels:
           role: monitoring
           host: vm-monitoring
+          site: site-01
+          rack: rack-01
 
+  # Node Exporter - Core Servers
   - job_name: 'node'
     static_configs:
+      # VM1 - Monitoring Server
       - targets: ['localhost:9100']
         labels:
           host: vm-monitoring
+          site: site-01
+          rack: rack-01
           environment: Server
+          role: monitoring
+
+      # VM2 - Web Server
       - targets: ['100.96.202.53:9100']
         labels:
           host: vm-web
+          site: site-01
+          rack: rack-02
           environment: Server
+          role: webserver
+
+      # VM3 - Database Server
       - targets: ['100.75.248.109:9100']
         labels:
           host: vm-db
+          site: site-01
+          rack: rack-02
           environment: Server
+          role: database
 
+    # File SD - Dynamic Cloud Simulation Targets
+    file_sd_configs:
+      - files:
+          - '/etc/prometheus/file_sd/targets.yml'
+        refresh_interval: 30s
+
+  # MySQL Exporter - VM3
   - job_name: 'mysql'
     static_configs:
       - targets: ['100.75.248.109:9104']
         labels:
           host: vm-db
+          site: site-01
+          rack: rack-02
           environment: Data Center Simulation
+          role: database
 
+  # Blackbox ICMP - VM2 and VM3
   - job_name: 'blackbox-icmp'
     metrics_path: /probe
     params:
@@ -60,6 +93,7 @@ scrape_configs:
           rack: rack-02
           environment: Server
           role: webserver
+
       - targets: ['100.75.248.109']
         labels:
           host: vm-db
@@ -67,14 +101,18 @@ scrape_configs:
           rack: rack-02
           environment: Server
           role: database
+
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
+
       - source_labels: [__param_target]
         target_label: instance
+
       - target_label: __address__
         replacement: localhost:9115
 
+  # Blackbox HTTP - VM2
   - job_name: 'blackbox-http'
     metrics_path: /probe
     params:
@@ -87,14 +125,18 @@ scrape_configs:
           rack: rack-02
           environment: Data Center Simulation
           role: webserver
+
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
+
       - source_labels: [__param_target]
         target_label: instance
+
       - target_label: __address__
         replacement: localhost:9115
 
+  # Blackbox TCP - MySQL VM3
   - job_name: 'blackbox-tcp'
     metrics_path: /probe
     params:
@@ -107,10 +149,24 @@ scrape_configs:
           rack: rack-02
           environment: Data Center Simulation
           role: database
+
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
+
       - source_labels: [__param_target]
         target_label: instance
+
       - target_label: __address__
         replacement: localhost:9115
+
+  # Blackbox Exporter - VM1
+  - job_name: 'blackbox'
+    static_configs:
+      - targets: ['localhost:9115']
+        labels:
+          host: vm-monitoring
+          site: site-01
+          rack: rack-01
+          environment: Server
+          role: monitoring
