@@ -1,0 +1,16 @@
+
+{
+    "alertmanager_url": "http://100.88.182.70:9093",
+    "check_interval_seconds": 30,
+    "api_timeout_seconds": 5,
+    "failure_threshold": 3,
+    "stale_threshold_seconds": 150,
+    "reminder_interval_seconds": 1800,
+    "schedule": {
+        "timezone": "Asia/Ho_Chi_Minh",
+        "start_time": "16:00",
+        "end_time": "23:00",
+        "start_grace_minutes": 15,
+        "end_grace_minutes": 10
+    }
+}
