@@ -1,0 +1,147 @@
+# python monitoring/correlator/rules.py monitoring/correlator/tests/fixtures/alerts/cr1-tat-vm3.json
+{
+  "rule": "R2",
+  "root_cause": "vm-db",
+  "root_causes": [
+    "vm-db"
+  ],
+  "root_cause_type": "host",
+  "host": "vm-db",
+  "rack": "rack-02",
+  "site": "site-01",
+  "title": "Sự cố vm-db (rack-02, site-01)",
+  "description": "vm-db không phản hồi (AS-04)",
+  "affected": [
+    "web",
+    "db"
+  ],
+  "affected_hosts": [
+    "vm-db"
+  ],
+  "indirectly_affected": [],
+  "severity": "critical",
+  "started_at": "2026-12-14T09:01:05.120Z",
+  "merged_alerts": [
+    {
+      "fingerprint": "00000000005a1000",
+      "alertname": "HostDown",
+      "scenario": "AS-04",
+      "host": "vm-db",
+      "status": "firing",
+      "startsAt": "2026-12-14T09:01:05.120Z"
+    }
+  ],
+  "passthrough": []
+}
+
+# python monitoring/correlator/rules.py monitoring/correlator/tests/fixtures/alerts/cr2-dung-mysql.json
+{
+  "rule": "R3",
+  "root_cause": "db",
+  "root_causes": [
+    "db"
+  ],
+  "root_cause_type": "service",
+  "host": "vm-db",
+  "rack": "rack-02",
+  "site": "site-01",
+  "title": "Sự cố dịch vụ db (vm-db, site-01)",
+  "description": "dịch vụ db trên vm-db lỗi (AS-07). web chưa báo lỗi (Web có thể vẫn trả HTTP 200) nhưng phụ thuộc db nên bị ảnh hưởng",
+  "affected": [
+    "web"
+  ],
+  "affected_hosts": [],
+  "indirectly_affected": [
+    "web"
+  ],
+  "severity": "critical",
+  "started_at": "2026-12-14T09:01:15.000Z",
+  "merged_alerts": [
+    {
+      "fingerprint": "00000000005a1004",
+      "alertname": "MySQLUnavailable",
+      "scenario": "AS-07",
+      "host": "vm-db",
+      "status": "firing",
+      "startsAt": "2026-12-14T09:01:15.000Z"
+    }
+  ],
+  "passthrough": []
+}
+
+# python monitoring/correlator/rules.py monitoring/correlator/tests/fixtures/alerts/cr3-tat-vm2-vm3.json
+{
+  "rule": "R1",
+  "root_cause": "rack-02",
+  "root_causes": [
+    "rack-02"
+  ],
+  "root_cause_type": "rack",
+  "host": null,
+  "rack": "rack-02",
+  "site": "site-01",
+  "title": "Sự cố rack-02 (site-01)",
+  "description": "rack-02 – cả vm-web và vm-db không phản hồi (AS-04), hoặc mất kết nối mạng tới rack-02",
+  "affected": [
+    "web",
+    "db"
+  ],
+  "affected_hosts": [
+    "vm-web",
+    "vm-db"
+  ],
+  "indirectly_affected": [],
+  "severity": "critical",
+  "started_at": "2026-12-14T09:01:05.000Z",
+  "merged_alerts": [
+    {
+      "fingerprint": "00000000005a1007",
+      "alertname": "HostDown",
+      "scenario": "AS-04",
+      "host": "vm-web",
+      "status": "firing",
+      "startsAt": "2026-12-14T09:01:05.000Z"
+    },
+    {
+      "fingerprint": "00000000005a1008",
+      "alertname": "HostDown",
+      "scenario": "AS-04",
+      "host": "vm-db",
+      "status": "firing",
+      "startsAt": "2026-12-14T09:01:20.000Z"
+    }
+  ],
+  "passthrough": []
+}
+
+# python monitoring/correlator/rules.py monitoring/correlator/tests/fixtures/alerts/cr4-dung-node-exporter-vm2.json
+{
+  "rule": "R5",
+  "root_cause": "vm-web",
+  "root_causes": [
+    "vm-web"
+  ],
+  "root_cause_type": "exporter",
+  "host": "vm-web",
+  "rack": "rack-02",
+  "site": "site-01",
+  "title": "Exporter lỗi trên vm-web (site-01)",
+  "description": "exporter trên vm-web không trả số liệu (AS-09); máy vẫn chạy",
+  "affected": [],
+  "affected_hosts": [],
+  "indirectly_affected": [],
+  "severity": "warning",
+  "started_at": "2026-12-14T09:02:11.676Z",
+  "merged_alerts": [
+    {
+      "fingerprint": "00000000005a1009",
+      "alertname": "ScrapeTargetFailure",
+      "scenario": "AS-09",
+      "host": "vm-web",
+      "status": "firing",
+      "startsAt": "2026-12-14T09:02:11.676Z"
+    }
+  ],
+  "passthrough": []
+}
+

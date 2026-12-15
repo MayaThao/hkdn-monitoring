@@ -95,6 +95,7 @@ topo = load_topology("monitoring/correlator/topology.yml")
 | `missing_scenario` | Thiếu `scenario` |
 | `out_of_scope` | `scenario` không có trong `scenario_layer` (ví dụ AS-01, AS-10) |
 | `unknown_host` | `host` không có trong topology (ví dụ tên Tailscale `vm3-database`) |
+| `host_mismatch` | Tình huống thuộc tầng `service:<tên>` nhưng `host` không phải máy chạy dịch vụ đó (ví dụ AS-05 Web với `host=vm-db`): nhãn cảnh báo sai. Thêm theo góp ý review PR #60 |
 
 Cảnh báo được tương quan thì `skip_reason()` trả `None`.
 
@@ -111,3 +112,4 @@ python -m pytest monitoring/correlator/tests -v
 - `host` trùng tên máy trong `racks` (`vm-monitoring`, `vm-web`, `vm-db`), không dùng tên Tailscale. `scenario` dạng `AS-04`, `AS-05`, `AS-07`, `AS-09`.
 - N3-3A gọi `locate()`; `None` thì chuyển tiếp nguyên dạng, ghi log lý do từ `skip_reason()`.
 - Dùng chung `requirements.txt`; N3-3A bổ sung framework HTTP.
+- 15/12/2026: thêm lý do `host_mismatch` (góp ý review PR #60); N3-3A ghi log như 4 lý do còn lại.

@@ -1,0 +1,51 @@
+[
+  {
+    "receiver": "correlator",
+    "status": "resolved",
+    "alerts": [
+      {
+        "status": "resolved",
+        "labels": {
+          "alertname": "HostDown",
+          "environment": "Server",
+          "host": "vm-db",
+          "instance": "100.75.10.21:9100",
+          "job": "node",
+          "scenario": "AS-04",
+          "severity": "critical",
+          "site": "site-01",
+          "rack": "rack-02"
+        },
+        "annotations": {
+          "description": "Node Exporter on vm-db has not responded for more than 1 minute.",
+          "summary": "Host vm-db is down"
+        },
+        "startsAt": "2026-12-14T09:01:05.120Z",
+        "endsAt": "2026-12-14T09:07:25.000Z",
+        "generatorURL": "http://vm1-monitoring:9090/graph",
+        "fingerprint": "00000000005a1010"
+      }
+    ],
+    "groupLabels": {
+      "alertname": "HostDown",
+      "host": "vm-db",
+      "severity": "critical"
+    },
+    "commonLabels": {
+      "alertname": "HostDown",
+      "environment": "Server",
+      "host": "vm-db",
+      "instance": "100.75.10.21:9100",
+      "job": "node",
+      "scenario": "AS-04",
+      "severity": "critical",
+      "site": "site-01",
+      "rack": "rack-02"
+    },
+    "commonAnnotations": {},
+    "externalURL": "http://vm1-monitoring:9093",
+    "version": "4",
+    "groupKey": "{}:{alertname=\"HostDown\", host=\"vm-db\"}",
+    "truncatedAlerts": 0
+  }
+]
