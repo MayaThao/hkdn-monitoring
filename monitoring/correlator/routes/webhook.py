@@ -154,4 +154,8 @@ def receive_webhook():
         if status == "located":
             metrics["alerts_located"].inc()
 
+    runtime = current_app.extensions.get("correlation_runtime")
+    if runtime is not None:
+        runtime.ingest_webhook(result["results"])
+
     return jsonify(result), 200
