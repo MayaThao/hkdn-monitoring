@@ -1,10 +1,8 @@
-
 #!/bin/bash
 set -euo pipefail
 
 BASE_DIR="$(dirname "$(dirname "$(realpath "$0")")")"
-REPO_ROOT="$(cd "$BASE_DIR/../../.." && pwd)"
-FILE="$REPO_ROOT/monitoring/prometheus/file_sd/targets.yml"
+FILE="${TARGET_FILE:-/etc/prometheus/file_sd/targets.yml}"
 BASELINE="${1:-}"
 LOG_DIR="$BASE_DIR/logs"
 LOG_FILE="$LOG_DIR/rebuild.log"
@@ -77,7 +75,21 @@ for index, group in enumerate(data, start=1):
     if not isinstance(targets, list) or not targets:
         raise SystemExit(f"Invalid or empty targets in group #{index}")
 
-     if labels["environment"] != "Cloud Simulation":
+    if not isinstance(labels, dict):
+        raise SystemExit(f"Invalid labels in group #{index}")
+
+    missing = required_labels - labels.keys()
+    if missing:
+        raise SystemExit(
+            f"Group #{index}: missing required labels: {sorted(missing)}"
+        )
+
+    if "instance" in labels:
+        raise SystemExit(
+            f"Group #{index}: instance label must not be overridden"
+        )
+
+    if labels["environment"] != "Cloud Simulation":
         raise SystemExit(
             f"Group #{index}: environment must be Cloud Simulation"
         )
@@ -138,6 +150,20 @@ try:
 
     if restored != data:
         raise ValueError("Restored YAML does not match backup")
+
+    # Preserve existing file ownership before atomic replacement.
+    if os.path.exists(target_file):
+        original_stat = os.stat(target_file)
+        temp_stat = os.stat(temp_path)
+
+        if (temp_stat.st_uid, temp_stat.st_gid) != (
+            original_stat.st_uid, original_stat.st_gid
+        ):
+            os.chown(
+                temp_path,
+                original_stat.st_uid,
+                original_stat.st_gid
+            )
 
     os.chmod(temp_path, mode)
     os.replace(temp_path, target_file)
