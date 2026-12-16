@@ -120,3 +120,17 @@ or vector(0)                                                        # không có
 | `02-mat-scrape-loc-all-down.png` | `environment=~".*"` (All) | 0 (DOWN) | 0 |
 
 Ca AS-10 bị ẩn khi lọc `rack-01` do rule thiếu `site`, `rack` thuộc SCRUM-89 (Đức), không sửa ở dashboard.
+
+## 10. Góp ý review PR #66: CPU và Disk khớp rule cảnh báo (16/12/2026)
+
+Theo góp ý "cho lần sau" của My trên PR #66, để giá trị trên dashboard đối chiếu được với cảnh báo:
+
+| Panel | Trước | Sau | Rule đối chiếu |
+|---|---|---|---|
+| CPU Usage, CPU Performance | `rate(node_cpu_seconds_total{mode="idle"}[5m])` | `[1m]` | AS-01 (`rate[1m]`) |
+| Disk Usage | Chỉ `mountpoint="/"` | `mountpoint=~"/\|/mnt/testfs"`, `fstype!~"tmpfs\|overlay\|squashfs\|rootfs"`, mỗi mountpoint một giá trị, tên hiển thị là mountpoint | AS-03 (PR #61) |
+
+- Máy không có `/mnt/testfs` chỉ hiện `/`; khi chạy thử AS-03 trên VM2 thấy được ổ `/mnt/testfs` đầy.
+- CPU với `[1m]` dao động nhiều hơn `[5m]` nhưng khớp giá trị lúc AS-01 bắn.
+- Panel Network vẫn dùng `[5m]` vì không có rule cảnh báo tương ứng.
+- Minh chứng `monitoring/evidence/2026-12-16/scrum-96-fix-mysql-out-of-filter/03-disk-mountpoint-cpu-rate-1m.png` (Máy chủ = vm-web, 17/12): Disk hiện tên mountpoint `/` (57.0 %; VM2 lúc chụp chưa gắn `/mnt/testfs`), CPU Usage và CPU Performance dùng `rate[1m]`.

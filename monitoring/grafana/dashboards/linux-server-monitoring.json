@@ -3969,7 +3969,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Real-time CPU utilization monitoring",
+      "description": "CPU đang dùng (%), cùng biểu thức rule AS-01: rate(node_cpu_seconds_total{mode=\"idle\"}[1m]).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -4034,7 +4034,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node\", host=\"$server\", mode=\"idle\"}[5m])))",
+          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node\", host=\"$server\", mode=\"idle\"}[1m])))",
           "instant": false,
           "legendFormat": "__auto",
           "range": true,
@@ -4128,14 +4128,14 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Real-time disk storage utilization monitoring",
+      "description": "Dung lượng đã dùng (%) theo từng mountpoint trong phạm vi rule AS-03 (/ và /mnt/testfs). Máy không có /mnt/testfs chỉ hiện /.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "fixedColor": "semi-dark-orange",
             "mode": "fixed"
           },
-          "displayName": "Storage",
+          "displayName": "${__field.labels.mountpoint}",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -4178,8 +4178,8 @@
         },
         "showPercentChange": false,
         "text": {
-          "titleSize": 16,
-          "valueSize": 40
+          "titleSize": 13,
+          "valueSize": 30
         },
         "textMode": "value_and_name",
         "wideLayout": true
@@ -4192,8 +4192,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "100 * (1 - avg by (host) (node_filesystem_avail_bytes{job=\"node\", host=\"$server\", mountpoint=\"/\", fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes{job=\"node\", host=\"$server\", mountpoint=\"/\", fstype!~\"tmpfs|overlay\"}))",
-          "legendFormat": "__auto",
+          "expr": "100 * (1 - max by (host, mountpoint) (node_filesystem_avail_bytes{job=\"node\", host=\"$server\", mountpoint=~\"/|/mnt/testfs\", fstype!~\"tmpfs|overlay|squashfs|rootfs\"}) / max by (host, mountpoint) (node_filesystem_size_bytes{job=\"node\", host=\"$server\", mountpoint=~\"/|/mnt/testfs\", fstype!~\"tmpfs|overlay|squashfs|rootfs\"}))",
+          "legendFormat": "{{mountpoint}}",
           "range": true,
           "refId": "A"
         }
@@ -4284,7 +4284,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "CPU utilization over time",
+      "description": "CPU theo thời gian (%), rate[1m] như rule AS-01 để giá trị khớp lúc cảnh báo bắn.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -4377,7 +4377,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{job=\"node\", host=\"$server\", mode=\"idle\"}[5m])))",
+          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{job=\"node\", host=\"$server\", mode=\"idle\"}[1m])))",
           "legendFormat": "{{host}}",
           "range": true,
           "refId": "A"
