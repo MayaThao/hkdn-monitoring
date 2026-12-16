@@ -78,3 +78,22 @@ def test_non_dictionary_labels_are_not_used_for_extraction():
     assert result["scenario"] is None
     assert result["labels"] == "invalid"
     assert result["annotations"] == []
+
+def test_firing_sentinel_ends_at_becomes_none_without_changing_raw():
+    alert = sample_alert()
+
+    result = normalize_alert(alert)
+
+    assert result["endsAt"] is None
+    assert result["raw"] is alert
+    assert result["raw"]["endsAt"] == "0001-01-01T00:00:00Z"
+
+
+def test_resolved_ends_at_keeps_actual_timestamp():
+    alert = sample_alert()
+    alert["status"] = "resolved"
+    alert["endsAt"] = "2026-12-07T07:59:41.676Z"
+
+    result = normalize_alert(alert)
+
+    assert result["endsAt"] == "2026-12-07T07:59:41.676Z"

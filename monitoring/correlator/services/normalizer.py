@@ -21,6 +21,10 @@ def normalize_alert(alert: dict[str, Any]) -> NormalizedAlert:
     if not isinstance(annotations, dict):
         annotations = {}
 
+    ends_at = alert.get("endsAt")
+    if isinstance(ends_at, str) and ends_at.startswith("0001-"):
+        ends_at = None
+
     return {
         "fingerprint": alert.get("fingerprint"),
         "status": alert.get("status"),
@@ -31,7 +35,7 @@ def normalize_alert(alert: dict[str, Any]) -> NormalizedAlert:
         "site": labels.get("site"),
         "rack": labels.get("rack"),
         "startsAt": alert.get("startsAt"),
-        "endsAt": alert.get("endsAt"),
+        "endsAt": ends_at,
         "labels": alert.get("labels"),
         "annotations": alert.get("annotations"),
         "raw": alert,

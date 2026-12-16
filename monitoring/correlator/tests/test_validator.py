@@ -1,4 +1,3 @@
-
 import pytest
 
 from monitoring.correlator.services.validator import (
@@ -8,7 +7,7 @@ from monitoring.correlator.services.validator import (
 
 
 def test_valid_webhook_payload():
-    payload = {"alerts": [{"status": "firing"}]}
+    payload = {"version": "4", "alerts": [{"status": "firing"}]}
 
     alerts = validate_webhook_payload(payload)
 
@@ -32,10 +31,10 @@ def test_reject_non_object_payload(payload):
 @pytest.mark.parametrize(
     "payload",
     [
-        {},
-        {"alerts": None},
-        {"alerts": {}},
-        {"alerts": "invalid"},
+        {"version": "4"},
+        {"version": "4", "alerts": None},
+        {"version": "4", "alerts": {}},
+        {"version": "4", "alerts": "invalid"},
     ],
 )
 def test_reject_payload_without_alert_list(payload):
@@ -53,4 +52,4 @@ def test_reject_non_object_alert(alert):
 
 
 def test_empty_alert_list_is_valid():
-    assert validate_webhook_payload({"alerts": []}) == []
+    assert validate_webhook_payload({"version": "4", "alerts": []}) == []

@@ -15,7 +15,7 @@
 
 Xây dựng Python Webhook Receiver trên VM1 để tiếp nhận payload webhook v4 của Alertmanager, kiểm tra cấu trúc, chuẩn hóa từng alert, xác định alert thuộc phạm vi tương quan và bảo toàn dữ liệu gốc. Receiver cung cấp ba endpoint `POST /webhook`, `GET /health` và `GET /metrics`.
 
-Kết quả kiểm chứng gồm mã nguồn, test tự động, cách chạy lại trên Windows và VM1, kết quả thử HTTP với hai payload Alertmanager thật và chín ảnh minh chứng. Phần tra topology sử dụng module của Nguyệt theo hợp đồng dữ liệu thống nhất ngày 14/12/2026. [Hợp đồng tích hợp](../../monitoring/correlator/README-topology.md)
+Kết quả kiểm chứng gồm mã nguồn, test tự động, cách chạy lại trên Windows và VM1, kết quả thử HTTP với hai payload Alertmanager thật và mười ảnh minh chứng. Phần tra topology sử dụng module của Nguyệt theo hợp đồng dữ liệu thống nhất ngày 14/12/2026. [Hợp đồng tích hợp](../../monitoring/correlator/README-topology.md)
 
 ## 2. Cách thực hiện
 
@@ -25,8 +25,8 @@ Kết quả kiểm chứng gồm mã nguồn, test tự động, cách chạy l�
 | Gộp dependency | Giữ `PyYAML>=6.0` của 3B; thêm Flask và `prometheus-client` của receiver vào cùng `requirements.txt`. Bộ test dùng `requirements-dev.txt`. | Có một danh sách dependency dùng chung cho receiver và topology. |
 | Gắn topology khi tạo app | Khi cả hai callback chưa được truyền vào `create_app()`, load `topology.yml` theo đường dẫn cạnh `app.py`, sau đó gắn `topology.locate` và `topology.skip_reason` vào cấu hình Flask. | App chạy bình thường dùng topology thật. Test có thể truyền callback riêng để kiểm tra các nhánh xử lý. |
 | Xử lý từng alert | Kiểm tra envelope JSON và `alerts[]`, duyệt từng phần tử rồi chuẩn hóa trước khi gọi topology. Kết quả trả về theo từng phần tử của batch. | Alert hợp lệ được phân loại; phần tử sai kiểu được đánh dấu `invalid` và các phần tử còn lại vẫn được xử lý. |
-| Bổ sung metric | Giữ các bộ đếm sẵn có. Thêm `correlator_alerts_received_total` với nhãn `status` lấy từ alert. | Có số liệu riêng cho `firing` và `resolved`, kiểm tra được qua `/metrics`. |
-| Kiểm thử và chạy thử | Chạy pytest trên Windows và VM1. Chép bản làm việc sang thư mục thử riêng trên VM1, cài dependency bằng `.venv` và gửi payload mẫu qua loopback. | Lượt kiểm chứng ban đầu đạt 98 test trên Windows và 98 test trên VM1. Sau khi thêm ca host_mismatch, lượt chạy bổ sung trên Windows đạt 99 test.
+| Bổ sung metric | Chuẩn hóa metric của receiver với tiền tố `correlator_`. | `correlator_webhook_alerts_received_total` đếm mọi phần tử trong `alerts[]` của payload hợp lệ. `correlator_alerts_received_total{status=...}` đếm alert hợp lệ theo trạng thái `firing` hoặc `resolved`. |
+| Kiểm thử và chạy thử | Chạy pytest trên Windows và VM1. Chạy thử receiver trên VM1 qua loopback với hai payload mẫu. | Lượt kiểm chứng ban đầu đạt 98 test trên mỗi môi trường. Windows đạt 99 test sau ca `host_mismatch` và 104 test sau khi xử lý các góp ý còn lại trên PR #64. |
 
 ### 2.1. Các file chính
 
@@ -34,7 +34,7 @@ Kết quả kiểm chứng gồm mã nguồn, test tự động, cách chạy l�
 | --- | --- |
 | `monitoring/correlator/app.py` | Tạo app, load topology khi khởi động, đăng ký các route và metric registry. |
 | `monitoring/correlator/routes/webhook.py` | Nhận HTTP POST, xử lý từng alert, phân loại, ghi lý do bỏ qua và cập nhật bộ đếm. |
-| `monitoring/correlator/services/validator.py` | Kiểm tra envelope là JSON object, `alerts` là danh sách và từng alert là JSON object. |
+| `monitoring/correlator/services/validator.py` | Kiểm tra payload là JSON object, `version` là chuỗi `"4"` và `alerts` là danh sách. Từng phần tử trong danh sách được kiểm tra là JSON object. |
 | `monitoring/correlator/services/payload_parser.py`, `normalizer.py` | Kiểm tra và chuẩn hóa từng alert trước khi tra topology. |
 | `monitoring/correlator/models/alert.py` | Mô tả hợp đồng dữ liệu nội bộ của alert. |
 | `monitoring/correlator/topology.py`, `topology.yml` | Module và dữ liệu topology của N3-3B. |
@@ -49,7 +49,7 @@ Kết quả kiểm chứng gồm mã nguồn, test tự động, cách chạy l�
 | `GET /health` | Trả HTTP 200 và JSON có `status: healthy` khi receiver đang chạy. |
 | `GET /metrics` | Trả số liệu dạng văn bản Prometheus, gồm bộ đếm `correlator_alerts_received_total` theo trạng thái alert. |
 
-1. Webhook kiểm tra Content-Type và giải mã JSON. Content-Type sai trả HTTP 415; JSON hỏng hoặc envelope thiếu mảng `alerts` trả HTTP 400.
+1. Webhook kiểm tra Content-Type, giải mã JSON và yêu cầu `version` là chuỗi `"4"`. Content-Type sai trả HTTP 415. JSON hỏng, thiếu mảng `alerts`, thiếu version hoặc sai version trả HTTP 400.
 2. Mỗi phần tử trong `alerts[]` được kiểm tra độc lập. Receiver đọc `status` và dữ liệu riêng của từng alert, giữ cả các phần tử `firing` và `resolved`.
 3. Alert hợp lệ được chuẩn hóa rồi chuyển cho `topology.locate()`. Có kết quả thì trả `located` và trường `location`.
 4. Nếu `locate()` trả `None`, receiver gọi `skip_reason()`, ghi lý do và trả lại object `raw` trong kết quả `skipped`. Bốn lý do do topology cung cấp là `missing_host`, `missing_scenario`, `out_of_scope` và `unknown_host`. Bốn lý do trên thuộc topology của PR #60. PR #65 bổ sung host_mismatch; SCRUM-91 đã kiểm thử cách receiver xử lý giá trị này bằng callback giả lập.
@@ -64,6 +64,7 @@ Kết quả kiểm chứng gồm mã nguồn, test tự động, cách chạy l�
 | Object gốc | `raw` giữ nguyên toàn bộ alert đầu vào |
 
 Trường thiếu được biểu diễn bằng `None` trong Python và `null` trong JSON. Cảnh báo dùng tên host chuẩn `vm-monitoring`, `vm-web`, `vm-db`. Topology ánh xạ AS-04 tới host, AS-05 tới Web, AS-07 tới Database và AS-09 tới exporter.
+Nếu `endsAt` bắt đầu bằng `0001-`, receiver chuẩn hóa giá trị thành `None` trong Python (`null` trong JSON). Timestamp kết thúc thực tế của alert `resolved` vẫn được giữ. Trường `raw` bảo toàn object alert gốc, gồm cả giá trị `endsAt` ban đầu.
 
 Hai payload AS-09 đã thử không có nhãn `site` và `rack` ở alert gốc, nên hai trường đó trong `alert` trả `null`. Receiver tra riêng từ topology và trả `location.site: site-01` cùng `location.rack: rack-02` mà vẫn bảo toàn dữ liệu đầu vào.
 
@@ -134,13 +135,14 @@ curl -fsS http://127.0.0.1:5001/metrics |
 
 Mẫu `09` và `10` do N3-3C thu từ Alertmanager trong SCRUM-68. Lượt kiểm chứng gửi chúng trực tiếp tới receiver bằng `curl`. Kết quả VM1 ghi nhận chế độ Flask foreground tại loopback. [Nguồn fixture](../../docs/contributions/n3-3c-alertmanager-webhook-payload-analysis.md)
 
-## 5. Kết quả thực tế ngày 15/12/2026
+## 5. Kết quả kiểm chứng ngày 15–16/12/2026
 
 | Ca kiểm tra | Kết quả quan sát |
 | --- | --- |
 | Pytest ban đầu trên Windows, Python 3.14.2 (ảnh 01) | **98 passed**. |
 | Pytest ban đầu trên VM1, Python 3.14.4 (ảnh 05) | **98 passed**. |
 | Pytest bổ sung trên Windows, Python 3.14.2 | **99 passed in 1.20s**, sau khi thêm ca `host_mismatch` ở commit `ae03fcc`. |
+| Pytest sau khi xử lý góp ý PR #64 trên Windows, 16/12/2026 | **104 passed in 2.67s**. Bộ test kiểm tra chuẩn hóa `endsAt`, từ chối version sai và xác nhận tên metric mới. |
 | AS-09 `firing` | HTTP 200; `located`; `firing`; `vm-web`; `rack-02`. |
 | AS-09 `resolved` | HTTP 200; `located`; `resolved`; `vm-web`; `rack-02`. |
 | AS-01 ngoài phạm vi qua test HTTP | Trả `skipped`, lý do `out_of_scope` và `raw` bằng object gốc. |
@@ -178,6 +180,7 @@ trên xác nhận cách receiver xử lý kết quả mà topology trả về.
 | 07 | VM1 | [Webhook firing và resolved](../../monitoring/evidence/2026-12-15/scrum-91-webhook-receiver/07-vm1-webhook-firing-resolved.png) |
 | 08 | VM1 | [Metrics theo trạng thái](../../monitoring/evidence/2026-12-15/scrum-91-webhook-receiver/08-vm1-metrics-by-status.png) |
 | 09 | VM1 | [JSON lỗi và health sau lỗi](../../monitoring/evidence/2026-12-15/scrum-91-webhook-receiver/09-vm1-invalid-json-and-health.png) |
+| 10 | Windows | [Test sau review PR #64: `endsAt`, version và metrics — 7 ca chọn lọc đạt ngày 16/12/2026](../../monitoring/evidence/2026-12-15/scrum-91-webhook-receiver/10-local-pr64-review-tests.png) |
 
 ## 7. Phạm vi xác nhận khi review
 
@@ -186,4 +189,4 @@ trên xác nhận cách receiver xử lý kết quả mà topology trả về.
 - [x] Đã kiểm chứng chạy foreground trên VM1 và lưu minh chứng.
 - [ ] Người review xác nhận hợp đồng dữ liệu, kiểm thử và tài liệu trên PR SCRUM-91.
 
-Kết quả HTTP 400 đã xác nhận cho JSON sai cú pháp. Hai fixture v4 đã được xử lý thành công. Việc kiểm tra trường phiên bản hiện dựa trên cấu trúc payload mẫu; validator đang kiểm tra JSON object và mảng `alerts`.
+Hai fixture Alertmanager v4 của N3-3C đã được xử lý thành công. Endpoint `/webhook` trả HTTP 400 khi JSON sai cú pháp, thiếu `version` hoặc `version` khác chuỗi `"4"`. Các ca thiếu version, chuỗi `"3"` và số `4` đã được kiểm tra bằng test HTTP.
