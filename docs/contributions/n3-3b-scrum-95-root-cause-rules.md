@@ -105,3 +105,16 @@ Minh chứng (`monitoring/evidence/2026-12-15/scrum-95-root-cause-rules/`):
 - Payload thật hiện có của N3-3A chỉ gồm AS-09. CR-1 – CR-4 dùng payload mô phỏng cùng định dạng; chạy lại với payload thật khi N3-3A thu được AS-04, AS-05, AS-07 (cuối tuần, CR-1 tắt VM3).
 - Theo thông tin của Nhóm 1 (review PR #60): AS-07 có hai rule (`MySQLUnavailable` critical, `MySQLExporterCannotConnect` warning, PR #61); route C3 sẽ chỉ đưa AS-07 critical vào dịch vụ tương quan. Module không cần đổi.
 - Đây là kiểm thử phát triển. Nghiệm thu CR-1 – CR-5 chạy 10 lần (AC27, AC28) và RD-4 thuộc Nhóm 4, Tuần 9 – 10.
+
+## 9. Sửa sau review PR #65 (17/12/2026)
+
+Theo comment của Tuyền (N3-3A) trên PR #65:
+
+| # | Vấn đề | Sửa | Test |
+|---|---|---|---|
+| 1 | Chỉ có AS-07 warning `MySQLExporterCannotConnect` (exporter không đăng nhập được, Database vẫn chạy) thì resolver trả R3, báo nhầm Database lỗi | Thêm hàm dùng chung `excluded_reason(alert)` trong `rules.py` (danh sách `EXCLUDED_ALERTNAMES`). `find_root_cause()` gọi trước khi xét R1 – R5: cảnh báo bị loại vào `passthrough` với lý do `excluded_alert`, giữ nguyên `raw`. N3-3A gọi lại hàm này ở SCRUM-92 để cảnh báo không mở sự cố | Chỉ có warning → `rule` = `None`; có cả warning và `MySQLUnavailable` → chỉ critical được dùng, ra R3 |
+| 2 | `_parse_ts()` làm mất múi giờ khi timestamp có phần lẻ giây (`10:00:00.125+07:00` bị đọc thành giờ UTC) | Chỉ lấy các chữ số liền sau dấu chấm làm phần lẻ giây, phần còn lại giữ nguyên là múi giờ | `10:00:00.125+07:00` được chọn sớm hơn `04:00:00.125Z`; thêm một ca ngược lại |
+
+Đặc tả v0.3 (PR #62) mục 4.5: chỉ `MySQLUnavailable` là Database lỗi; route C3 không đưa `MySQLExporterCannotConnect` vào dịch vụ, nếu vẫn nhận được thì chuyển tiếp nguyên dạng. Route C3 do N3-3C cấu hình.
+
+Kết quả: **110/110 test đạt** (thêm 5 test).

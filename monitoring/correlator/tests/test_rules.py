@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from rules import alerts_from_payloads, find_root_cause
+from rules import alerts_from_payloads, excluded_reason, find_root_cause
 from topology import load_topology
 
 HERE = Path(__file__).resolve().parent
@@ -247,8 +247,11 @@ def test_merged_alert_summary_fields(topo):
         (["2026-12-14T09:01:05.123456789Z", "2026-12-14T09:01:05.2Z"], "2026-12-14T09:01:05.123456789Z"),
         (["0001-01-01T00:00:00Z", "2026-12-14T09:00:00Z"], "2026-12-14T09:00:00Z"),
         (["khong-phai-thoi-gian"], None),
+        # cùng phần lẻ giây, khác múi giờ: 10:00:00.125+07:00 = 03:00:00.125Z, sớm hơn 04:00:00.125Z
+        (["2026-12-14T04:00:00.125Z", "2026-12-14T10:00:00.125+07:00"], "2026-12-14T10:00:00.125+07:00"),
+        (["2026-12-14T10:00:00.5+07:00", "2026-12-14T03:00:00.4Z"], "2026-12-14T03:00:00.4Z"),
     ],
-    ids=["le-giay", "nano-giay", "bo-qua-gia-tri-0001", "sai-dinh-dang"],
+    ids=["le-giay", "nano-giay", "bo-qua-gia-tri-0001", "sai-dinh-dang", "le-giay-mui-gio", "le-giay-mui-gio-2"],
 )
 def test_started_at_is_earliest(topo, starts, expected):
     alerts = [a("AS-04", "vm-db", starts=s, fp=str(i)) for i, s in enumerate(starts)]
@@ -271,3 +274,39 @@ def test_extended_topology_cache_service(topo):
     # rack-03 chỉ có 1 máy -> R2
     r = find_root_cause([a("AS-04", "vm-cache")], big)
     assert r["rule"] == "R2" and r["affected"] == ["web", "cache"]
+
+
+# ---------------------------------------------------------------------------
+# AS-07 warning MySQLExporterCannotConnect: không kết luận Database lỗi (đặc tả v0.3 mục 4.5)
+# ---------------------------------------------------------------------------
+
+
+def _exporter_warning(host="vm-db"):
+    alert = a("AS-07", host, severity="warning", fp="exporter-warning")
+    alert["alertname"] = "MySQLExporterCannotConnect"
+    alert["raw"] = {"labels": {"alertname": "MySQLExporterCannotConnect", "scenario": "AS-07", "host": host}}
+    return alert
+
+
+def test_excluded_reason_shared_function():
+    assert excluded_reason(_exporter_warning()) == "excluded_alert"
+    assert excluded_reason({"labels": {"alertname": "MySQLExporterCannotConnect"}}) == "excluded_alert"
+    assert excluded_reason(a("AS-07", "vm-db")) is None  # MySQLUnavailable / alert khác
+
+
+def test_only_exporter_warning_gives_no_rule(topo):
+    warn = _exporter_warning()
+    r = find_root_cause([warn], topo)
+    assert r["rule"] is None and r["root_cause"] is None and r["affected"] == []
+    assert r["merged_alerts"] == []
+    assert r["passthrough"] == [{"reason": "excluded_alert", "alert": warn["raw"]}]
+
+
+def test_exporter_warning_with_mysql_unavailable_uses_only_critical(topo):
+    critical = a("AS-07", "vm-db", fp="mysql-unavailable")
+    critical["alertname"] = "MySQLUnavailable"
+    r = find_root_cause([_exporter_warning(), critical], topo)
+    assert r["rule"] == "R3" and r["root_cause"] == "db" and r["affected"] == ["web"]
+    assert [m["fingerprint"] for m in r["merged_alerts"]] == ["mysql-unavailable"]
+    assert r["severity"] == "critical"
+    assert [p["reason"] for p in r["passthrough"]] == ["excluded_alert"]
