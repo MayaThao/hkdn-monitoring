@@ -13,11 +13,13 @@
 - Kiểm tra cấu hình File SD và các static targets.
 - Xác minh job tự giám sát Blackbox Exporter phục vụ AS-09.
 - Kiểm tra tính hợp lệ của cấu hình và trạng thái hoạt động của các targets trên VM1.
+- Chuẩn hóa nhãn cảnh báo AS-10 theo quy ước của thành phần monitoring và yêu cầu lọc Dashboard.
 
 ## 2. Tài liệu tham chiếu
 
 - Baseline, mục 2.5 – Quy ước nhãn.
-- Alert Scenarios v0.2 – AS-04, AS-05, AS-07 và AS-09.
+- Alert Scenarios v0.2 – AS-04, AS-05, AS-07, AS-09 và AS-10.
+- Yêu cầu bổ sung của Nhóm 1 ngày 16/12/2026 về chuẩn hóa nhãn AS-10.
 - Tài liệu cấu hình Monitoring VM1 của Nhóm 2.
 - PR #56 – Cấu hình File SD.
 - PR #58 – Quản lý dynamic targets trên VM2.
@@ -112,9 +114,11 @@ Dấu — thể hiện target không có nhãn environment.
 - Không bổ sung nhãn scenario ở cấp scrape target.
 
 
-Job `blackbox` tự giám sát Blackbox Exporter hiện có `environment="Server"`, phù hợp với cấu hình đã tích hợp vào repository qua PR #56 của Nhóm 2.
+Job `blackbox` tự giám sát Blackbox Exporter tại thời điểm kiểm tra có `environment="Server"`, theo cấu hình đã tích hợp qua PR #56 của Nhóm 2.
 
-Baseline mục 2.5 chưa quy định riêng environment cho job này. SCRUM-89 giữ nguyên nhãn hiện tại theo cấu hình đã được tích hợp vào main, không thực hiện thay đổi.
+Ngày 16/12/2026, Nhóm 1 xác nhận quy ước thành phần monitoring không gắn nhãn environment khi yêu cầu chuẩn hóa nhãn AS-10.
+
+Nhãn environment của job `blackbox` được ghi nhận theo trạng thái cấu hình thực tế. SCRUM-89 chưa thay đổi job này và cần xác nhận lại phạm vi chuẩn hóa với Nhóm 1.
 
 
 ## 5. Kiểm tra tính hợp lệ và đồng bộ cấu hình
@@ -252,15 +256,104 @@ Ngày 16/12/2026, N3-3A xác nhận cần bổ sung `timeout: 5s` cho các modul
 
 Nội dung này được chuyển cho N3-3A xử lý trong cấu hình Blackbox Exporter. SCRUM-89 ghi nhận sai lệch và không trực tiếp thay đổi cấu hình module.
 
+### 6.5. Chuẩn hóa nhãn cảnh báo AS-10
+
+Ngày 16/12/2026, Nhóm 1 yêu cầu bổ sung các nhãn site, rack và role cho cảnh báo AlertmanagerTelegramNotificationFailure (AS-10), đồng thời loại bỏ nhãn environment theo quy ước dành cho thành phần monitoring.
+
+Theo phản hồi của Nhóm 1, việc thiếu nhãn site và rack khiến cảnh báo AS-10 không xuất hiện khi Dashboard lọc theo rack-01.
+
+File được cập nhật:
+
+- `monitoring/prometheus/alert_rules.yml`.
+
+#### 6.5.1. Nội dung thay đổi
+
+| Label | Trước thay đổi | Sau thay đổi |
+| --- | --- | --- |
+| severity | warning | warning |
+| scenario | AS-10 | AS-10 |
+| host | vm-monitoring | vm-monitoring |
+| environment | Server | Không khai báo |
+| site | Không khai báo | site-01 |
+| rack | Không khai báo | rack-01 |
+| role | Không khai báo | monitoring |
+
+Cấu hình labels sau thay đổi:
+
+```yaml
+labels:
+  severity: warning
+  scenario: AS-10
+  host: vm-monitoring
+  site: site-01
+  rack: rack-01
+  role: monitoring
+```
+
+Chỉ thay đổi labels của AS-10. Expression, severity, scenario và annotations được giữ nguyên. Không thay đổi Watchdog hoặc các alert rules khác.
+
+#### 6.5.2. Kiểm tra tính hợp lệ
+
+File candidate được chuyển lên thư mục home trên VM1 để kiểm tra độc lập.
+
+```bash
+promtool check rules "$HOME/scrum89-alert-rules-candidate.yml"
+```
+
+Kết quả lúc 22:38:55 ngày 16/12/2026 (UTC+7):
+
+- SUCCESS: 16 rules found.
+- AS-10 có đầy đủ các nhãn site, rack và role.
+- Không còn khai báo nhãn environment trong AS-10.
+
+#### 6.5.3. Unit test
+
+Sử dụng `promtool test rules` với dữ liệu metric giả lập để xác minh logic cảnh báo và tập nhãn đầu ra của AS-10.
+
+```bash
+promtool test rules "$HOME/scrum89-as10-test.yml"
+```
+
+| Test case | Điều kiện | Kết quả mong đợi | Kết quả |
+| --- | --- | --- | --- |
+| TC01 | Counter lỗi gửi Telegram tăng | AS-10 firing với đầy đủ labels mới, không có environment | PASS |
+| TC02 | Counter lỗi gửi Telegram không tăng | AS-10 không firing | PASS |
+
+Kết quả lúc 22:40:17 ngày 16/12/2026 (UTC+7): SUCCESS, 2/2 test case PASS.
+
+File unit test được lưu trong repository tại:
+
+- `monitoring/prometheus/tests/as10_labels_test.yml`.
+
+Có thể tái hiện kết quả kiểm thử bằng cách chạy lệnh sau từ thư mục gốc repository trên môi trường có cài đặt promtool:
+
+```bash
+promtool test rules monitoring/prometheus/tests/as10_labels_test.yml
+```
+
+Unit test xác nhận việc chuẩn hóa nhãn không làm thay đổi logic phát hiện lỗi gửi Telegram trong hai trường hợp kiểm thử.
+
+#### 6.5.4. Phạm vi xác minh
+
+Các bước kiểm tra được thực hiện trên file candidate, không thay đổi cấu hình Prometheus đang chạy trên VM1.
+
+Không thay token Telegram, không restart hoặc reload Prometheus.
+
+Kết quả unit test không thay thế kiểm thử nghiệm thu AC22 hoặc kiểm thử bộ lọc Dashboard thực tế.
+
+Việc triển khai chính thức và xác minh cảnh báo AS-10 khi lọc site-01, rack-01 trên Dashboard sẽ được thực hiện sau khi PR được review và merge.
 
 ## 7. Các nội dung đối chiếu và theo dõi
 
 | STT | Nội dung | Kết quả đối chiếu | Hướng xử lý |
 | --- | --- | --- | --- |
-| 1 | Environment của job `blackbox` | Phù hợp cấu hình đã tích hợp qua PR #56; Baseline chưa quy định riêng | Giữ nguyên `Server` |
+| 1 | Environment của job `blackbox` | Cấu hình tại thời điểm kiểm tra có environment="Server" theo PR #56 | Chưa thay đổi; xác nhận lại quy ước với Nhóm 1 |
 | 2 | Timeout của các Blackbox module | Chưa khai báo tường minh timeout 5s theo BL-01.2 | N3-3A xác nhận cần bổ sung; chờ cập nhật |
+| 3 | Labels của AS-10 | Thiếu site, rack, role và có environment="Server" | Đã chỉnh sửa candidate theo yêu cầu Nhóm 1; unit test 2/2 PASS; chờ review và triển khai |
 
-SCRUM-89 không thực hiện thay đổi cấu hình Blackbox Exporter nhằm tránh chồng chéo với phạm vi phụ trách của N3-3A.
+SCRUM-89 không thực hiện thay đổi cấu hình module Blackbox Exporter nhằm tránh chồng chéo với phạm vi phụ trách của N3-3A.
+
+Thay đổi Alert Rules trong SCRUM-89 chỉ giới hạn ở việc chuẩn hóa labels của AS-10 theo yêu cầu bổ sung ngày 16/12/2026.
 
 ## 8. Evidence
 
@@ -289,26 +382,32 @@ Thư mục: monitoring/evidence/16-12-2026/Scrum-89/
 | 04 | [04-prometheus-targets-up.png](../../monitoring/evidence/16-12-2026/Scrum-89/04-prometheus-targets-up.png) | Xác nhận 11/11 targets UP |
 | 05 | [05-prometheus-target-labels.png](../../monitoring/evidence/16-12-2026/Scrum-89/05-prometheus-target-labels.png) | Xác minh target labels |
 | 06 | [06-blackbox-probe-success.png](../../monitoring/evidence/16-12-2026/Scrum-89/06-blackbox-probe-success.png) | Xác nhận 4/4 Blackbox Probe thành công |
+| 07 | [07-as10-labels-rule-validation.png](../../monitoring/evidence/16-12-2026/Scrum-89/07-as10-labels-rule-validation.png) | Xác minh labels AS-10 sau thay đổi và promtool check rules thành công |
+| 08 | [08-as10-labels-unit-test.png](../../monitoring/evidence/16-12-2026/Scrum-89/08-as10-labels-unit-test.png) | Unit test AS-10 với kết quả 2/2 PASS |
 
 ## 9. Kết luận
 
-SCRUM-89 đã thực hiện các nội dung xác minh sau:
+SCRUM-89 đã thực hiện các nội dung sau:
 
 - Cấu hình Prometheus hợp lệ qua promtool.
-- Phần scrape_configs trên VM1 đồng nhất với repository.
+- Phần scrape_configs trên VM1 đồng nhất với repository tại thời điểm đối chiếu.
 - File SD đồng nhất giữa repository và VM1.
 - Giữ nguyên static targets của VM1, VM2 và VM3 theo cấu hình bàn giao của Nhóm 2.
-- Xác minh các target labels theo quy ước hiện có.
+- Xác minh các target labels theo cấu hình hiện có.
 - Xác nhận job tự giám sát Blackbox Exporter phục vụ AS-09.
 - Ghi nhận 11/11 targets UP và 4/4 Blackbox Probe thành công tại các thời điểm kiểm tra tương ứng.
-
+- Chuẩn hóa labels của AS-10 theo yêu cầu bổ sung của Nhóm 1 ngày 16/12/2026.
+- Xác minh file Alert Rules candidate bằng promtool với 16/16 rules hợp lệ.
+- Kiểm thử logic và labels đầu ra của AS-10 với kết quả 2/2 unit test PASS.
 
 Không cần khôi phục cấu hình scrape cũ do các nội dung cần thiết đã có trong origin/main.
 
-Nhãn `environment="Server"` của job `blackbox` được giữ nguyên theo cấu hình đã tích hợp qua PR #56.
+Nhãn environment của job `blackbox` được ghi nhận theo cấu hình thực tế tại thời điểm kiểm tra và chưa được thay đổi. Quy ước nhãn của job này cần được xác nhận lại với Nhóm 1.
 
 Phát hiện các Blackbox module chưa khai báo timeout 5 giây theo BL-01.2. N3-3A đã xác nhận cần bổ sung và nội dung này được theo dõi riêng trong phần cấu hình Blackbox Exporter.
 
-SCRUM-89 đã hoàn thành các bước xác minh cấu hình scrape, File SD, target labels và trạng thái hoạt động của các targets tại thời điểm kiểm tra.
+SCRUM-89 đã hoàn thành xác minh cấu hình scrape, File SD, target labels và kiểm thử candidate chuẩn hóa labels của AS-10.
 
-**Trạng thái:** Hoàn thành xác minh, chuẩn bị PR để review.
+Cấu hình AS-10 mới chưa được triển khai lên Prometheus chính thức. Việc xác minh trên Dashboard thực tế sẽ được thực hiện sau khi PR #71 được review và merge.
+
+**Trạng thái:** Hoàn thành xác minh và kiểm thử candidate, chờ review PR #71 và triển khai chính thức.
