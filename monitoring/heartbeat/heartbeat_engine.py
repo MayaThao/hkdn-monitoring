@@ -113,6 +113,7 @@ class HeartbeatEngine:
                 self.previous_alerting_enabled
                 and self.state.incident_active
                 and reason == "OUTSIDE_SCHEDULE"
+                and status !=OK
             ):
                 event = self.state.build_event(
                     "SCHEDULE_END",

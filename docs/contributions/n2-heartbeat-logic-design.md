@@ -248,7 +248,7 @@ Dữ liệu phản hồi được kiểm tra dựa trên:
 |---|---|
 | OK | API phản hồi thành công và có Watchdog active còn hiệu lực |
 | STALE | Không có Watchdog hợp lệ hoặc Watchdog đã quá hạn |
-| UNREACHABLE | Không thể kết nối API, timeout hoặc lỗi HTTP |
+| UNREACHABLE | Không thể kết nối API, timeout, lỗi HTTP hoặc kết nối bị ngắt khi đang đọc body (IncompleteRead) |
 
 Trong triển khai hiện tại, phản hồi JSON không hợp lệ
 được phân loại là STALE.
@@ -329,9 +329,16 @@ Theo nội dung đề xuất tại PR #62:
 | 22:50 – trước 23:00 | Có | Không |
 | 23:00 – hết ngày | Có | Không |
 
-Tại thời điểm kết thúc khung cảnh báo, nếu Incident
-vẫn tồn tại, hệ thống phát sinh sự kiện SCHEDULE_END
-và reset trạng thái sự cố.
+Tại thời điểm kết thúc khung cảnh báo (22:50),
+Engine sử dụng kết quả kiểm tra của chu kỳ hiện tại
+để quyết định phát sinh sự kiện SCHEDULE_END.
+
+- Nếu Incident đang hoạt động và kết quả là STALE
+  hoặc UNREACHABLE, phát sinh SCHEDULE_END một lần.
+- Nếu kết quả là OK, không phát sinh SCHEDULE_END
+  và cập nhật thời điểm kiểm tra thành công gần nhất.
+- Reset trạng thái Incident và bộ đếm lỗi sau khi
+  kết thúc khung cảnh báo.
 
 Điều này giúp hạn chế cảnh báo không cần thiết khi
 VM1 được tắt theo lịch và tránh phát sinh Recovery
@@ -617,13 +624,13 @@ python -m unittest discover -s .\monitoring\heartbeat -p "test_*.py" -v
 
 | Module | Mã test | Số test | Kết quả |
 |---|---|---:|---|
-| Heartbeat Core | 01–28 | 28 | PASS |
+| Heartbeat Core | 01–28, 101 | 29 | PASS |
 | Heartbeat Schedule | 29–41 | 13 | PASS |
 | Heartbeat Overrides | 42–56 | 15 | PASS |
-| Heartbeat Engine | 57–74 | 18 | PASS |
+| Heartbeat Engine | 57–74, 102–104 | 21 | PASS |
 | Heartbeat Notification | 75–92 | 18 | PASS |
 | Heartbeat Integration | 93–100 | 8 | PASS |
-| **Tổng cộng** | **01–100** | **100** | **PASS** |
+| **Tổng cộng** | **01–104** | **104** | **PASS** |
 
 Kết quả kiểm thử toàn bộ ngày 16/12/2026:
 
@@ -632,8 +639,7 @@ Ran 100 tests in 0.148s
 
 OK
 ```
-
-Tỷ lệ kiểm thử thành công: 100% (100/100).
+Tỷ lệ kiểm thử thành công: 100% (104/104).
 
 Toàn bộ bài kiểm thử đã thực hiện thành công trên
 môi trường phát triển cục bộ, không ghi nhận bài
@@ -668,6 +674,49 @@ cho Engine trong kiểm thử tích hợp.
 Kết quả kiểm thử không đại diện cho kết quả gửi
 Telegram hoặc thu thập metrics thực tế trên VM2.
 
+### 12.7. Xử lý feedback sau review Pull Request
+
+Sau khi trưởng nhóm kiểm tra mã nguồn và chạy lại
+bộ 100 test ban đầu, hai trường hợp biên được
+phát hiện và yêu cầu bổ sung trước khi merge.
+
+#### Feedback 1 – Xử lý IncompleteRead
+
+- Vấn đề: Alertmanager trả HTTP 200 nhưng kết nối
+  bị ngắt trong quá trình đọc body, khiến ngoại lệ
+  IncompleteRead thoát khỏi run_cycle().
+- Giải pháp: Bổ sung xử lý ngoại lệ IncompleteRead
+  trong check_heartbeat() và trả về UNREACHABLE.
+- Kết quả: Chu kỳ Heartbeat tiếp tục xử lý,
+  bộ đếm lỗi tăng 1 và metrics vẫn được tạo.
+
+#### Feedback 2 – Xử lý SCHEDULE_END tại 22:50
+
+- Vấn đề: Incident được mở lúc 22:49:30 nhưng
+  khi kết quả kiểm tra trở về OK lúc 22:50,
+  Engine vẫn phát sinh SCHEDULE_END.
+- Giải pháp: Bổ sung điều kiện status != OK
+  trước khi phát sinh sự kiện SCHEDULE_END.
+- Kết quả: Không phát sinh SCHEDULE_END khi
+  hệ thống đã khôi phục. Nếu vẫn còn lỗi,
+  SCHEDULE_END được phát sinh đúng một lần.
+
+#### Kết quả kiểm thử bổ sung
+
+| Mã test | Nội dung | Kết quả |
+|---|---|---|
+| 101 | Phân loại IncompleteRead thành UNREACHABLE | PASS |
+| 102 | Kiểm tra run_cycle, bộ đếm lỗi và metrics khi gặp IncompleteRead | PASS |
+| 103 | Không phát sinh SCHEDULE_END khi kết quả OK lúc 22:50 | PASS |
+| 104 | Phát sinh SCHEDULE_END một lần khi vẫn còn lỗi lúc 22:50 | PASS |
+
+Bổ sung 4 regression test nhằm kiểm chứng hai
+trường hợp biên được phát hiện trong quá trình review.
+
+Các thay đổi tập trung vào xử lý ngoại lệ API
+và điều kiện kết thúc khung cảnh báo, không thay đổi
+giao diện tích hợp Telegram và metrics.
+
 ## 13. Minh chứng thực hiện
 
 | STT | Tên ảnh | Nội dung |
@@ -682,6 +731,8 @@ Telegram hoặc thu thập metrics thực tế trên VM2.
 | 08 | `08-heartbeat-engine-integration-unit-tests.png` | Kiểm thử Heartbeat Engine |
 | 09 | `09-heartbeat-notification-retry-unit-tests.png` | Kiểm thử Notification và retry |
 | 10 | `10-heartbeat-integration-unit-tests.png` | Kiểm thử tích hợp các module |
+| 11 | `11-heartbeat-review-regression-tests.png` | Kiểm thử 4 regression test sau review |
+| 12 | `12-heartbeat-review-all-unit-tests.png` | Kiểm thử toàn bộ 104 test sau khi sửa lỗi |
 
 Đường dẫn ảnh minh chứng sẽ được bổ sung sau khi
 tập hợp hình ảnh vào thư mục evidence chính thức
@@ -727,6 +778,14 @@ của repository.
 ### 13.10. Kiểm thử tích hợp các module
 
 ![Ảnh 10](../../infra/evidence/16-12-2026/10-heartbeat-integration-unit-tests.png)
+
+### 13.11. Kiểm thử bổ sung sau review
+
+![Ảnh 11](../../infra/evidence/16-12-2026/11-heartbeat-review-regression-tests.png)
+
+### 13.12. Kiểm thử toàn bộ sau khi sửa lỗi
+
+![Ảnh 12](../../infra/evidence/16-12-2026/12-heartbeat-review-all-unit-tests.png)
 
 Các hình ảnh trên minh chứng cho kết quả kiểm thử
 logic Heartbeat trên môi trường phát triển cục bộ.
@@ -787,9 +846,13 @@ Giao diện cung cấp dữ liệu metrics và gửi thông báo
 được thiết kế nhằm hỗ trợ phối hợp triển khai
 Heartbeat trên VM2.
 
-Bộ kiểm thử cục bộ gồm 100 bài Unit Test và
-Integration Test, phục vụ xác minh logic và khả năng
-phối hợp giữa các module.
+Bộ kiểm thử cục bộ gồm 104 bài Unit Test và
+Integration Test, bao gồm 100 test ban đầu và
+4 regression test bổ sung sau review.
+
+Hai trường hợp biên liên quan đến IncompleteRead
+và SCHEDULE_END đã được xử lý và kiểm chứng
+bằng các bài kiểm thử bổ sung.
 
 Kết quả hiện tại là cơ sở để tiếp tục tích hợp
 Heartbeat trên môi trường máy ảo, kiểm thử Telegram,

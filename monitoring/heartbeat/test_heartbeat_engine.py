@@ -10,7 +10,8 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
+from http.client import IncompleteRead
 
 from monitoring.heartbeat.heartbeat_engine import (
     HeartbeatEngine,
@@ -326,6 +327,118 @@ class TestHeartbeatEngine(unittest.TestCase):
                 "2026-12-15T18:00:00+07:00",
             )
 
+    @patch("monitoring.heartbeat.heartbeat_core.urlopen")
+    @patch("monitoring.heartbeat.heartbeat_engine.datetime")
+    def test_102_run_cycle_incomplete_read(
+        self, mock_datetime, mock_urlopen
+    ):
+        now = datetime.fromisoformat(
+            "2026-12-16T18:00:00+07:00"
+        )
 
-if __name__ == "__main__":
-    unittest.main()
+        mock_datetime.now.return_value = now
+
+        response = MagicMock()
+        response.status = 200
+        response.read.side_effect = IncompleteRead(
+            b'[{"labels":', 100
+        )
+
+        mock_urlopen.return_value.__enter__.return_value = (
+            response
+        )
+
+        result = self.engine.run_cycle()
+
+        self.assertEqual(result["status"], "UNREACHABLE")
+        self.assertTrue(result["alerting_enabled"])
+        self.assertEqual(result["failure_count"], 1)
+        self.assertFalse(result["incident_active"])
+        self.assertIsNone(result["event"])
+
+        self.assertEqual(
+            result["metrics"]["heartbeat_status"], 0
+        )
+
+        self.assertEqual(
+            result["metrics"][
+                "heartbeat_last_check_timestamp_seconds"
+            ],
+            now.timestamp(),
+        )
+    def test_103_schedule_end_when_recovered(self):
+        incident = self.create_incident(
+            start="2026-12-16T22:48:30+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        timestamp = "2026-12-16T22:50:00+07:00"
+
+        result = self.process("OK", timestamp)
+
+        self.assertEqual(result["status"], "OK")
+        self.assertIsNone(result["event"])
+        self.assertFalse(result["incident_active"])
+        self.assertFalse(result["alerting_enabled"])
+        self.assertEqual(result["failure_count"], 0)
+
+        self.assertEqual(
+            self.engine.state.last_ok,
+            datetime.fromisoformat(timestamp),
+        )
+
+        self.assertEqual(
+            result["metrics"]["heartbeat_status"], 1
+        )
+
+    def test_104_schedule_end_when_still_failed(self):
+        for status in ("STALE", "UNREACHABLE"):
+            with self.subTest(status=status):
+                self.engine = HeartbeatEngine(
+                    override_dir=self.temp_dir.name
+                )
+
+                incident = self.create_incident(
+                    start="2026-12-16T22:48:30+07:00"
+                )
+
+                self.assertEqual(
+                    incident["event"]["event"], "INCIDENT"
+                )
+
+                result = self.process(
+                    status,
+                    "2026-12-16T22:50:00+07:00",
+                )
+
+                self.assertEqual(
+                    result["event"]["event"],
+                    "SCHEDULE_END",
+                )
+
+                self.assertEqual(
+                    result["event"]["status"], status
+                )
+
+                self.assertFalse(result["incident_active"])
+                self.assertFalse(result["alerting_enabled"])
+                self.assertEqual(result["failure_count"], 0)
+
+                self.assertEqual(
+                    result["metrics"]["heartbeat_status"], 0
+                )
+
+                next_result = self.process(
+                    status,
+                    "2026-12-16T22:50:30+07:00",
+                )
+
+                self.assertIsNone(next_result["event"])
+
+
+
+    if __name__ == "__main__":
+        unittest.main()

@@ -7,6 +7,7 @@ Group 2 - Chung Tieu Phi
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
+from http.client import IncompleteRead
 from unittest.mock import patch, MagicMock
 from urllib.error import URLError, HTTPError
 
@@ -181,9 +182,22 @@ class TestHeartbeatCore(unittest.TestCase):
             STALE,
         )
 
+    @patch("monitoring.heartbeat.heartbeat_core.urlopen")
+    def test_101_api_incomplete_read(self, mock_urlopen):
+        response = MagicMock()
+        response.status = 200
+        response.read.side_effect = IncompleteRead(
+            b'[{"labels":', 100
+        )
 
+        mock_urlopen.return_value.__enter__.return_value = (
+            response
+        )
 
-
+        self.assertEqual(
+            check_heartbeat(),
+            UNREACHABLE,
+        )
 
 class TestHeartbeatState(unittest.TestCase):
 

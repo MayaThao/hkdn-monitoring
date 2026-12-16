@@ -9,6 +9,7 @@ Check Alertmanager API and classify Watchdog status.
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from http.client import IncompleteRead
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -108,7 +109,7 @@ def check_heartbeat(
 
             alerts = json.loads(response.read())
 
-    except (URLError, TimeoutError, OSError):
+    except (URLError, TimeoutError, OSError, IncompleteRead):
         return UNREACHABLE
 
     except (ValueError, TypeError):
