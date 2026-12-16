@@ -278,3 +278,19 @@ groups:
         annotations:
           summary: "Web response time high on {{ $labels.host }}"
           description: "HTTP probe to {{ $labels.instance }} exceeded 1 second for 5 minutes."
+
+  # ==========================================
+  # RD-2: Heartbeat Stale
+  # Timestamp older than 90 seconds for 1 minute
+  # ==========================================
+  - name: heartbeat-alerts
+    rules:
+      - alert: HeartbeatStale
+        expr: time() - heartbeat_last_check_timestamp_seconds > 90
+        for: 1m
+        labels:
+          severity: warning
+          role: monitoring
+        annotations:
+          summary: "Heartbeat stale on {{ $labels.host }}"
+          description: "Heartbeat on {{ $labels.host }} has not updated its timestamp for more than 90 seconds."

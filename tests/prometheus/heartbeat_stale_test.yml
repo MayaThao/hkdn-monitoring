@@ -1,0 +1,103 @@
+rule_files:
+  - ../../monitoring/prometheus/alert_rules.yml
+
+evaluation_interval: 15s
+
+tests:
+  # TC01: Heartbeat updates normally
+  - interval: 15s
+    input_series:
+      - series: 'heartbeat_last_check_timestamp_seconds{host="vm-web"}'
+        values: '0+15x20'
+
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HeartbeatStale
+        exp_alerts: []
+
+  # TC02-TC04: Heartbeat stops updating
+  - interval: 15s
+    input_series:
+      - series: 'heartbeat_last_check_timestamp_seconds{host="vm-web"}'
+        values: '0+0x20'
+
+    alert_rule_test:
+      - eval_time: 90s
+        alertname: HeartbeatStale
+        exp_alerts: []
+
+      - eval_time: 150s
+        alertname: HeartbeatStale
+        exp_alerts: []
+
+      - eval_time: 165s
+        alertname: HeartbeatStale
+        exp_alerts:
+          - exp_labels:
+              host: vm-web
+              severity: warning
+              role: monitoring
+            exp_annotations:
+              summary: "Heartbeat stale on vm-web"
+              description: "Heartbeat on vm-web has not updated its timestamp for more than 90 seconds."
+
+    promql_expr_test:
+      - expr: ALERTS{alertname="HeartbeatStale",alertstate="pending"}
+        eval_time: 105s
+        exp_samples:
+          - labels: 'ALERTS{alertname="HeartbeatStale",alertstate="pending",host="vm-web",severity="warning",role="monitoring"}'
+            value: 1
+
+  # TC05: Heartbeat recovers
+  - interval: 15s
+    input_series:
+      - series: 'heartbeat_last_check_timestamp_seconds{host="vm-web"}'
+        values: '0+0x11 180+15x8'
+
+    alert_rule_test:
+      - eval_time: 165s
+        alertname: HeartbeatStale
+        exp_alerts:
+          - exp_labels:
+              host: vm-web
+              severity: warning
+              role: monitoring
+            exp_annotations:
+              summary: "Heartbeat stale on vm-web"
+              description: "Heartbeat on vm-web has not updated its timestamp for more than 90 seconds."
+
+      - eval_time: 180s
+        alertname: HeartbeatStale
+        exp_alerts: []
+
+  # TC06: Heartbeat metric does not exist
+  - interval: 15s
+    input_series: []
+
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HeartbeatStale
+        exp_alerts: []
+
+  # TC07: Override role and preserve target labels
+  - interval: 15s
+    input_series:
+      - series: 'heartbeat_last_check_timestamp_seconds{job="node",instance="vm2-webserver",host="vm-web",role="webserver",site="site-01",rack="rack-02",environment="Server"}'
+        values: '0+0x20'
+
+    alert_rule_test:
+      - eval_time: 165s
+        alertname: HeartbeatStale
+        exp_alerts:
+          - exp_labels:
+              job: node
+              instance: vm2-webserver
+              host: vm-web
+              role: monitoring
+              site: site-01
+              rack: rack-02
+              environment: Server
+              severity: warning
+            exp_annotations:
+              summary: "Heartbeat stale on vm-web"
+              description: "Heartbeat on vm-web has not updated its timestamp for more than 90 seconds."
