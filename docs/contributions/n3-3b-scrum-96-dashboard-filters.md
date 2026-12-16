@@ -51,7 +51,7 @@ Bố cục làm lại bằng panel **Canvas** (Grafana 13): nền tối, chữ m
 |---|---|---|
 | Số VM đang UP | Vòng cung, "UP / tổng" trong bộ lọc; vòng xanh khi đủ máy, đỏ khi có máy OFFLINE | `100 * count((max by (host) (up{job="node"}) == 1) and on (host) max by (host) (up{F})) + count(max by (host) (up{job="node"}) and on (host) max by (host) (up{F}))`, value mapping thành "u / t" |
 | Trạng thái máy chủ | 3 ô vm-monitoring, vm-web, vm-db: ● ONLINE / ● OFFLINE | `(max by (host) (up{job="node"}) and on (host) max by (host) (up{F})) or (max by (host) (up{job="node"}) * 0 + 2)` |
-| Trạng thái dịch vụ | 7 ô: Prometheus, Alertmanager, MySQL, Nginx, TCP 3306, Ping vm-db, Ping vm-web; ● UP / gạch đỏ DOWN | Mỗi dịch vụ: `(max (<metric>{job="<job>", F}) or (max (<metric>{job="<job>"}) * 0 + 2)) or vector(0)` |
+| Trạng thái dịch vụ | 7 ô: Prometheus, Alertmanager, MySQL, Nginx, TCP 3306, Ping vm-db, Ping vm-web; ● UP / gạch đỏ DOWN | Mỗi dịch vụ: `((max (<metric>{job="<job>"}) and on () max (up{job="<job>", F})) or (max (up{job="<job>", F}) * 0) or (max (up{job="<job>"}) * 0 + 2)) or vector(0)` (xem mục 9) |
 | Cảnh báo đang bật | Cảnh báo, Máy, Mức độ (bỏ cột Tình huống) | `ALERTS{alertstate="firing", alertname!="Watchdog", F}` |
 | **Máy chủ và dịch vụ theo bộ lọc** (mới) | Bảng Máy, Dịch vụ (job), Môi trường, Site, Rack, Trạng thái | `up{F}` |
 
@@ -87,3 +87,36 @@ Kiểm tra trên Grafana VM1 (`http://100.88.182.70:3000`), dữ liệu thật n
 - Logo dịch vụ phụ thuộc Internet phía trình duyệt (mục 5).
 - Mapping "u / t" của Số VM hỗ trợ tối đa 12 máy trong bộ lọc; thêm máy vượt mức này cần mở rộng mapping.
 - Job `blackbox` (Blackbox Exporter trên VM1) đang mang `environment="Server"`, chưa có trong bảng baseline mục 2.5; đề nghị Nhóm 1 bổ sung.
+
+## 9. Sửa sau review PR #66 (16/12/2026)
+
+Theo comment của Tuyền (15/12) và My (16/12) trên PR #66.
+
+**Lỗi:** ô MySQL (và các ô Blackbox) xác định "thuộc bộ lọc" bằng chính metric trạng thái (`mysql_up`, `probe_success`). Khi `mysqld_exporter` hoặc Blackbox Exporter mất scrape, metric này biến mất nên truy vấn rơi xuống `vector(0)` và ô hiện DOWN, kể cả khi bộ lọc không chứa dịch vụ đó (ví dụ Môi trường = Server). Kỳ vọng: "Ngoài bộ lọc".
+
+**Sửa:** xác định thuộc bộ lọc bằng nhãn của `up{job="<job>", F}` trước (series `up` luôn có khi Prometheus còn cấu hình target, kể cả lúc scrape lỗi), rồi mới lấy `mysql_up` hoặc `probe_success` để hiển thị trạng thái:
+
+```promql
+(max (mysql_up{job="mysql"}) and on () max (up{job="mysql", F}))   # thuộc bộ lọc, có số liệu → 1 / 0
+or (max (up{job="mysql", F}) * 0)                                   # thuộc bộ lọc, mất scrape → 0 (DOWN)
+or (max (up{job="mysql"}) * 0 + 2)                                  # không thuộc bộ lọc → 2 ("Ngoài bộ lọc")
+or vector(0)                                                        # không có target nào → DOWN
+```
+
+Áp dụng cùng cách cho `blackbox-tcp`, `blackbox-http` và `blackbox-icmp` (theo `host`), vì các ô này cũng mất `probe_success` khi Blackbox Exporter dừng. Ô Prometheus, Alertmanager dùng chính `up` nên không đổi kết quả.
+
+| Tình huống | Bộ lọc | Trước khi sửa | Sau khi sửa |
+|---|---|---|---|
+| `mysqld_exporter` mất scrape | Môi trường = Server | DOWN (sai) | Ngoài bộ lọc |
+| `mysqld_exporter` mất scrape | All hoặc Data Center Simulation | DOWN | DOWN |
+| Bình thường | Server | Ngoài bộ lọc | Ngoài bộ lọc |
+| Bình thường | All | UP | UP |
+
+**Kiểm chứng trên Prometheus VM1 (16/12/2026):** giả lập `mysql_up` biến mất bằng tên metric không tồn tại (`mysql_up_khong_co`), giữ nguyên phần xét `up{job="mysql"}`. Chỉ đọc, không dừng exporter.
+
+| Ảnh (`monitoring/evidence/2026-12-16/scrum-96-fix-mysql-out-of-filter/`) | Bộ lọc giả lập | Mong đợi | Thực tế |
+|---|---|---|---|
+| `01-mat-scrape-loc-server-ngoai-bo-loc.png` | `environment=~"Server"` | 2 (Ngoài bộ lọc) | 2 |
+| `02-mat-scrape-loc-all-down.png` | `environment=~".*"` (All) | 0 (DOWN) | 0 |
+
+Ca AS-10 bị ẩn khi lọc `rack-01` do rule thiếu `site`, `rack` thuộc SCRUM-89 (Đức), không sửa ở dashboard.

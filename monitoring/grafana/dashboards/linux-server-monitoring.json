@@ -3382,7 +3382,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Prometheus",
           "instant": true,
           "range": false
@@ -3393,7 +3393,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Prometheus · bar",
           "instant": true,
           "range": false
@@ -3404,7 +3404,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Prometheus · dot",
           "instant": true,
           "range": false
@@ -3415,7 +3415,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Alertmanager",
           "instant": true,
           "range": false
@@ -3426,7 +3426,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Alertmanager · bar",
           "instant": true,
           "range": false
@@ -3437,7 +3437,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Alertmanager · dot",
           "instant": true,
           "range": false
@@ -3448,7 +3448,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (mysql_up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (mysql_up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (mysql_up{job=\"mysql\"}) and on () max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "MySQL",
           "instant": true,
           "range": false
@@ -3459,7 +3459,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (mysql_up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (mysql_up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (mysql_up{job=\"mysql\"}) and on () max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "MySQL · bar",
           "instant": true,
           "range": false
@@ -3470,7 +3470,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (mysql_up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (mysql_up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (mysql_up{job=\"mysql\"}) and on () max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "MySQL · dot",
           "instant": true,
           "range": false
@@ -3481,7 +3481,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (probe_success{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (probe_success{job=\"blackbox-tcp\"}) and on () max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "TCP 3306",
           "instant": true,
           "range": false
@@ -3492,7 +3492,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (probe_success{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (probe_success{job=\"blackbox-tcp\"}) and on () max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "TCP 3306 · bar",
           "instant": true,
           "range": false
@@ -3503,7 +3503,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (probe_success{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (probe_success{job=\"blackbox-tcp\"}) and on () max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "TCP 3306 · dot",
           "instant": true,
           "range": false
@@ -3514,7 +3514,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (probe_success{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (probe_success{job=\"blackbox-http\"}) and on () max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Nginx",
           "instant": true,
           "range": false
@@ -3525,7 +3525,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (probe_success{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (probe_success{job=\"blackbox-http\"}) and on () max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Nginx · bar",
           "instant": true,
           "range": false
@@ -3536,7 +3536,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (probe_success{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (probe_success{job=\"blackbox-http\"}) and on () max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Nginx · dot",
           "instant": true,
           "range": false
@@ -3547,7 +3547,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max by (host) (probe_success{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max by (host) (probe_success{job=\"blackbox-icmp\"}) * 0 + 2)) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "expr": "((max by (host) (probe_success{job=\"blackbox-icmp\"}) and on (host) max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max by (host) (up{job=\"blackbox-icmp\"}) * 0 + 2))",
           "legendFormat": "Ping {{host}}",
           "instant": true,
           "range": false
@@ -3558,7 +3558,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max by (host) (probe_success{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max by (host) (probe_success{job=\"blackbox-icmp\"}) * 0 + 2)) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "expr": "((max by (host) (probe_success{job=\"blackbox-icmp\"}) and on (host) max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max by (host) (up{job=\"blackbox-icmp\"}) * 0 + 2))",
           "legendFormat": "Ping {{host}} · bar",
           "instant": true,
           "range": false
@@ -3569,7 +3569,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max by (host) (probe_success{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max by (host) (probe_success{job=\"blackbox-icmp\"}) * 0 + 2)) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "expr": "((max by (host) (probe_success{job=\"blackbox-icmp\"}) and on (host) max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max by (host) (up{job=\"blackbox-icmp\"}) * 0 + 2))",
           "legendFormat": "Ping {{host}} · dot",
           "instant": true,
           "range": false
@@ -3580,7 +3580,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Prometheus · out",
           "instant": true,
           "range": false
@@ -3591,7 +3591,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Alertmanager · out",
           "instant": true,
           "range": false
@@ -3602,7 +3602,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (mysql_up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (mysql_up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (mysql_up{job=\"mysql\"}) and on () max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "MySQL · out",
           "instant": true,
           "range": false
@@ -3613,7 +3613,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (probe_success{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (probe_success{job=\"blackbox-tcp\"}) and on () max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "TCP 3306 · out",
           "instant": true,
           "range": false
@@ -3624,7 +3624,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max (probe_success{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (probe_success{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "expr": "((max (probe_success{job=\"blackbox-http\"}) and on () max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
           "legendFormat": "Nginx · out",
           "instant": true,
           "range": false
@@ -3635,7 +3635,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(max by (host) (probe_success{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max by (host) (probe_success{job=\"blackbox-icmp\"}) * 0 + 2)) or max by (host) (up{job=\"blackbox-icmp\"}) * 0",
+          "expr": "((max by (host) (probe_success{job=\"blackbox-icmp\"}) and on (host) max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max by (host) (up{job=\"blackbox-icmp\"}) * 0 + 2))",
           "legendFormat": "Ping {{host}} · out",
           "instant": true,
           "range": false
