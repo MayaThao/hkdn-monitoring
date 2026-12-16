@@ -4,7 +4,7 @@
 | --- | --- |
 | Hạng mục | [SCRUM-92](https://hkdn-monitoring.atlassian.net/browse/SCRUM-92), Task 2 của N3-3A, tuần 7 |
 | Người thực hiện | Thanh Tuyền |
-| Ngày kiểm chứng | 16/12/2026, giờ Việt Nam |
+| Ngày kiểm chứng | 16/12/2026 |
 | Phiên bản đã kiểm chứng | Commit `e265922` trên nhánh local `verify/scrum-92-startup` |
 | Kết quả | 208 test pass từ worktree sạch. Kiểm thử HTTP trên Windows kết thúc với mã thoát 0. |
 | Phụ thuộc | Receiver Flask và webhook Alertmanager v4 từ [PR #64 / SCRUM-91](https://github.com/MayaThao/hkdn-monitoring/pull/64) tại `d39563e`. Topology và bộ giải nguyên nhân R1–R5 từ [PR #65 / SCRUM-95](https://github.com/MayaThao/hkdn-monitoring/pull/65) tại `88ab8d2`. |
@@ -90,7 +90,7 @@ $smoke = 'D:\Application\SCRUM-92-handoff\verify_correlator_http_windows.py'
 
 ## 5. Danh mục minh chứng
 
-Vị trí bản Markdown trong repo là `docs/contributions/n3-3a-scrum-92-incident-correlation.md`. Lưu ảnh và file log dưới `monitoring/evidence/2026-12-16/scrum-92-incident-correlation/`. Ảnh chụp ngày 16/12/2026. Liên kết tương đối trong bảng trỏ tới các file khi đưa tài liệu và minh chứng vào đúng thư mục trong repo.
+Vị trí bản Markdown trong repo là `docs/contributions/n3-3a-scrum-92-incident-correlation.md`. Lưu ảnh và file log dưới `monitoring/evidence/2026-12-16/scrum-92-incident-correlation/`. Ảnh chụp ngày 16/12/2026
 
 | Minh chứng | Nội dung đã kiểm tra | Cách tái hiện |
 | --- | --- | --- |
@@ -120,7 +120,6 @@ git log -1 --oneline
     monitoring/correlator/tests/test_incident_matching.py `
     monitoring/correlator/tests/test_incident_manager.py
 ```
-
 
 ### Nhóm C — CR1–CR4 và thứ tự quy tắc
 
@@ -154,7 +153,17 @@ $jsonLine | ConvertFrom-Json | ConvertTo-Json -Depth 8
     monitoring/correlator/tests/test_incident_metrics.py
 ```
 
-## 6. Bàn giao trước khi push
+## 6. Đối chiếu PR liên quan trước khi bàn giao
+
+| Phần việc | Kết quả đối chiếu |
+| --- | --- |
+| Nguyệt · topology và resolver | [PR #60](https://github.com/MayaThao/hkdn-monitoring/pull/60) đã merge. [PR #65](https://github.com/MayaThao/hkdn-monitoring/pull/65) còn mở tại `88ab8d2`, đúng phiên bản dùng trong worktree kiểm thử Windows. Kết quả kiểm thử bao phủ `host_mismatch`, R1–R5 và kịch bản CR1–CR4. [PR #66](https://github.com/MayaThao/hkdn-monitoring/pull/66) là dashboard Grafana và minh chứng bộ lọc. |
+| Đức · nguồn alert và rule | [PR #44](https://github.com/MayaThao/hkdn-monitoring/pull/44) đã merge, cung cấp payload Alertmanager v4 firing/resolved dùng trong test tích hợp của 3B. [PR #61](https://github.com/MayaThao/hkdn-monitoring/pull/61) đã merge, định nghĩa cả `MySQLUnavailable` và `MySQLExporterCannotConnect` cùng nhãn `scenario=AS-07`. [PR #63](https://github.com/MayaThao/hkdn-monitoring/pull/63) bổ sung minh chứng. |
+| My · đặc tả đề xuất | [PR #62](https://github.com/MayaThao/hkdn-monitoring/pull/62) còn mở. Bản đề xuất giữ `W_CORR=60s`, dùng khóa `(fingerprint, startsAt)` và yêu cầu loại `MySQLExporterCannotConnect` khỏi route C3. Nếu alert này vẫn đến webhook, đề xuất giữ payload nguyên dạng và bỏ qua tương quan R3. |
+
+**Điểm còn mở với AS-07.** Trong lần đối chiếu trên bản dựng dùng đúng hai commit phụ thuộc, POST trực tiếp hai payload AS-07 riêng biệt, cùng host `vm-db`, đều trả HTTP 200 với trạng thái `located`. Gọi resolver cho từng alert đã chuẩn hóa đều cho R3 với nguyên nhân `db`, kể cả khi alert là `MySQLExporterCannotConnect` mức warning. Kết quả này chưa đáp ứng hành vi phòng vệ đề xuất của PR #62 nếu route cấu hình sai. Cần chốt phần lọc ở route C3 với Đức và phần xử lý khi payload lọt vào Correlator với Nguyệt/My trước khi nghiệm thu C3. Minh chứng CR1 và 208 test Windows ở trên tương ứng với phạm vi kiểm thử đã ghi.
+
+## 7. Bàn giao trước khi push
 
 - Kiểm tra sáu liên kết ảnh và liên kết log trỏ đúng các file trong cùng commit tài liệu.
 - Kiểm tra các file sẽ stage gồm tài liệu và thư mục minh chứng của SCRUM-92. Dùng `git diff --cached --check` và `git diff --cached --stat` để soát trước commit tài liệu.
