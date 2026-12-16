@@ -91,7 +91,7 @@ Tại thời điểm kiểm tra, chưa có dynamic target được khai báo tro
 | --- | --- | --- | --- | --- | --- |
 | prometheus | vm-monitoring | site-01 | rack-01 | — | monitoring |
 | alertmanager | vm-monitoring | site-01 | rack-01 | — | monitoring |
-| blackbox | vm-monitoring | site-01 | rack-01 | Server | monitoring |
+| blackbox | vm-monitoring | site-01 | rack-01 | — | monitoring |
 | node | vm-monitoring | site-01 | rack-01 | Server | monitoring |
 | node | vm-web | site-01 | rack-02 | Server | webserver |
 | node | vm-db | site-01 | rack-02 | Server | database |
@@ -103,22 +103,26 @@ Tại thời điểm kiểm tra, chưa có dynamic target được khai báo tro
 
 Dấu — thể hiện target không có nhãn environment.
 
+Bảng trên thể hiện cấu hình nhãn sau khi chuẩn hóa theo quy ước được Nhóm 1 xác nhận ngày 16/12/2026.
+
+Tại thời điểm kiểm tra thực tế trên VM1, job `blackbox` vẫn có environment="Server". Nhãn này đã được loại bỏ trong cấu hình candidate, chưa triển khai chính thức. Các nhãn của những jobs còn lại không thay đổi.
+
 ### 4.2. Đánh giá
 
 - Tất cả 11 targets đều có nhãn host, site, rack và role.
 - Node Exporter và ICMP Probe sử dụng environment="Server".
 - HTTP Probe, TCP Probe và MySQL Exporter sử dụng environment="Data Center Simulation".
-- Prometheus và Alertmanager không khai báo environment, phù hợp với quy ước dành cho các thành phần monitoring trong Baseline.
+- Prometheus, Alertmanager và Blackbox Exporter tự giám sát không khai báo environment theo quy ước đã được Nhóm 1 xác nhận.
 - Nhãn instance được giữ theo địa chỉ target trong cấu hình hiện tại.
 - Nhãn host được sử dụng để định danh máy và hỗ trợ grouping, inhibition và tương quan cảnh báo.
 - Không bổ sung nhãn scenario ở cấp scrape target.
 
 
-Job `blackbox` tự giám sát Blackbox Exporter tại thời điểm kiểm tra có `environment="Server"`, theo cấu hình đã tích hợp qua PR #56 của Nhóm 2.
+Ngày 16/12/2026, Nhóm 1 xác nhận job `blackbox` tự giám sát Blackbox Exporter là thành phần monitoring, tương tự Prometheus và Alertmanager, không phải đối tượng được giám sát.
 
-Ngày 16/12/2026, Nhóm 1 xác nhận quy ước thành phần monitoring không gắn nhãn environment khi yêu cầu chuẩn hóa nhãn AS-10.
+Nhãn environment="Server" trong cấu hình PR #56 được thiết lập trước khi quy ước này được thống nhất.
 
-Nhãn environment của job `blackbox` được ghi nhận theo trạng thái cấu hình thực tế. SCRUM-89 chưa thay đổi job này và cần xác nhận lại phạm vi chuẩn hóa với Nhóm 1.
+SCRUM-89 cập nhật `monitoring/prometheus/prometheus.yml` để loại bỏ nhãn environment của riêng job `blackbox`. Các job `blackbox-icmp`, `blackbox-http` và `blackbox-tcp` vẫn giữ nguyên environment tương ứng với đối tượng được giám sát.
 
 
 ## 5. Kiểm tra tính hợp lệ và đồng bộ cấu hình
@@ -166,6 +170,10 @@ Ba file trên đang được khai báo thêm trên VM1 để phục vụ kiểm 
 SCRUM-89 không thực hiện gỡ bỏ các rule files này nhằm tránh ảnh hưởng đến hoạt động kiểm thử của Nhóm 4.
 
 Không thực hiện ghi đè, restart hoặc reload Prometheus trong quá trình xác minh ngày 16/12/2026.
+
+Kết quả đối chiếu trên được ghi nhận trước khi thực hiện thay đổi chuẩn hóa nhãn của job `blackbox` theo yêu cầu bổ sung của Nhóm 1.
+
+Sau thay đổi, cấu hình candidate có thêm khác biệt so với VM1 là loại bỏ environment="Server" của job `blackbox`. Thay đổi này chưa được triển khai chính thức.
 
 ## 6. Kết quả kiểm tra thực tế
 
@@ -343,17 +351,83 @@ Kết quả unit test không thay thế kiểm thử nghiệm thu AC22 hoặc ki
 
 Việc triển khai chính thức và xác minh cảnh báo AS-10 khi lọc site-01, rack-01 trên Dashboard sẽ được thực hiện sau khi PR được review và merge.
 
+### 6.6. Chuẩn hóa nhãn job Blackbox tự giám sát
+
+Ngày 16/12/2026, Nhóm 1 thống nhất loại bỏ nhãn environment của job `blackbox` do đây là thành phần monitoring, tương tự Prometheus và Alertmanager.
+
+File được cập nhật:
+
+- `monitoring/prometheus/prometheus.yml`.
+
+#### 6.6.1. Nội dung thay đổi
+
+| Label | Trước thay đổi | Sau thay đổi |
+| --- | --- | --- |
+| host | vm-monitoring | vm-monitoring |
+| site | site-01 | site-01 |
+| rack | rack-01 | rack-01 |
+| role | monitoring | monitoring |
+| environment | Server | Không khai báo |
+
+Cấu hình sau thay đổi:
+
+```yaml
+- job_name: 'blackbox'
+  static_configs:
+    - targets: ['localhost:9115']
+      labels:
+        host: vm-monitoring
+        site: site-01
+        rack: rack-01
+        role: monitoring
+```
+
+Chỉ loại bỏ nhãn environment của job `blackbox`. Không thay đổi target, các tham số scrape hoặc cấu hình của các Blackbox Probe jobs.
+
+#### 6.6.2. Kiểm tra cấu hình candidate
+
+Thực hiện trên VM1 trong thư mục kiểm thử độc lập:
+
+```bash
+promtool check config prometheus.yml
+```
+
+Kết quả lúc 23:01:52 ngày 16/12/2026 (UTC+7):
+
+- SUCCESS: prometheus.yml is valid prometheus config file syntax.
+- SUCCESS: 1 rule files found.
+- SUCCESS: 16 rules found trong rule file `/etc/prometheus/alert_rules.yml` được cấu hình tham chiếu.
+
+Alert Rules candidate của SCRUM-89 đã được kiểm tra riêng tại mục 6.5.
+
+#### 6.6.3. Đối chiếu cấu hình thực tế và candidate
+
+| Nội dung | VM1 hiện tại | Candidate |
+| --- | --- | --- |
+| Target | localhost:9115 | localhost:9115 |
+| host | vm-monitoring | vm-monitoring |
+| site | site-01 | site-01 |
+| rack | rack-01 | rack-01 |
+| role | monitoring | monitoring |
+| environment | Server | Không khai báo |
+
+Kết quả xác nhận candidate đã được chuẩn hóa đúng theo yêu cầu của Nhóm 1.
+
+Không ghi đè cấu hình chính thức, không restart hoặc reload Prometheus trong quá trình kiểm tra.
+
+Việc xác minh target labels qua Prometheus Targets API sẽ được thực hiện sau khi PR #71 được review, merge và triển khai.
+
 ## 7. Các nội dung đối chiếu và theo dõi
 
 | STT | Nội dung | Kết quả đối chiếu | Hướng xử lý |
 | --- | --- | --- | --- |
-| 1 | Environment của job `blackbox` | Cấu hình tại thời điểm kiểm tra có environment="Server" theo PR #56 | Chưa thay đổi; xác nhận lại quy ước với Nhóm 1 |
+| 1 | Environment của job `blackbox` | Nhóm 1 xác nhận thành phần monitoring không gắn environment | Đã loại bỏ environment trong candidate; promtool SUCCESS; chờ triển khai |
 | 2 | Timeout của các Blackbox module | Chưa khai báo tường minh timeout 5s theo BL-01.2 | N3-3A xác nhận cần bổ sung; chờ cập nhật |
 | 3 | Labels của AS-10 | Thiếu site, rack, role và có environment="Server" | Đã chỉnh sửa candidate theo yêu cầu Nhóm 1; unit test 2/2 PASS; chờ review và triển khai |
 
 SCRUM-89 không thực hiện thay đổi cấu hình module Blackbox Exporter nhằm tránh chồng chéo với phạm vi phụ trách của N3-3A.
 
-Thay đổi Alert Rules trong SCRUM-89 chỉ giới hạn ở việc chuẩn hóa labels của AS-10 theo yêu cầu bổ sung ngày 16/12/2026.
+Thay đổi cấu hình trong SCRUM-89 giới hạn ở việc chuẩn hóa labels của AS-10 và loại bỏ environment của job `blackbox` theo yêu cầu bổ sung của Nhóm 1 ngày 16/12/2026.
 
 ## 8. Evidence
 
@@ -384,6 +458,7 @@ Thư mục: monitoring/evidence/16-12-2026/Scrum-89/
 | 06 | [06-blackbox-probe-success.png](../../monitoring/evidence/16-12-2026/Scrum-89/06-blackbox-probe-success.png) | Xác nhận 4/4 Blackbox Probe thành công |
 | 07 | [07-as10-labels-rule-validation.png](../../monitoring/evidence/16-12-2026/Scrum-89/07-as10-labels-rule-validation.png) | Xác minh labels AS-10 sau thay đổi và promtool check rules thành công |
 | 08 | [08-as10-labels-unit-test.png](../../monitoring/evidence/16-12-2026/Scrum-89/08-as10-labels-unit-test.png) | Unit test AS-10 với kết quả 2/2 PASS |
+| 09 | [09-blackbox-environment-label-validation.png](../../monitoring/evidence/16-12-2026/Scrum-89/09-blackbox-environment-label-validation.png) | Kiểm tra cấu hình candidate và đối chiếu nhãn environment của job blackbox trước và sau thay đổi |
 
 ## 9. Kết luận
 
@@ -399,15 +474,17 @@ SCRUM-89 đã thực hiện các nội dung sau:
 - Chuẩn hóa labels của AS-10 theo yêu cầu bổ sung của Nhóm 1 ngày 16/12/2026.
 - Xác minh file Alert Rules candidate bằng promtool với 16/16 rules hợp lệ.
 - Kiểm thử logic và labels đầu ra của AS-10 với kết quả 2/2 unit test PASS.
+- Loại bỏ environment của job `blackbox` theo quy ước đã được Nhóm 1 xác nhận.
+- Kiểm tra cấu hình Prometheus candidate sau thay đổi bằng promtool với kết quả SUCCESS.
 
 Không cần khôi phục cấu hình scrape cũ do các nội dung cần thiết đã có trong origin/main.
 
-Nhãn environment của job `blackbox` được ghi nhận theo cấu hình thực tế tại thời điểm kiểm tra và chưa được thay đổi. Quy ước nhãn của job này cần được xác nhận lại với Nhóm 1.
+Nhãn environment của job `blackbox` đã được loại bỏ trong cấu hình candidate theo quy ước được Nhóm 1 xác nhận ngày 16/12/2026. Các Blackbox Probe jobs giữ nguyên environment tương ứng với đối tượng được giám sát.
 
 Phát hiện các Blackbox module chưa khai báo timeout 5 giây theo BL-01.2. N3-3A đã xác nhận cần bổ sung và nội dung này được theo dõi riêng trong phần cấu hình Blackbox Exporter.
 
-SCRUM-89 đã hoàn thành xác minh cấu hình scrape, File SD, target labels và kiểm thử candidate chuẩn hóa labels của AS-10.
+SCRUM-89 đã hoàn thành xác minh cấu hình scrape, File SD, target labels và kiểm thử candidate chuẩn hóa nhãn AS-10 và job `blackbox`.
 
-Cấu hình AS-10 mới chưa được triển khai lên Prometheus chính thức. Việc xác minh trên Dashboard thực tế sẽ được thực hiện sau khi PR #71 được review và merge.
+Các thay đổi mới chưa được triển khai lên Prometheus chính thức. Việc xác minh target labels qua Prometheus Targets API và cảnh báo AS-10 trên Dashboard sẽ được thực hiện sau khi PR #71 được review và merge.
 
 **Trạng thái:** Hoàn thành xác minh và kiểm thử candidate, chờ review PR #71 và triển khai chính thức.
