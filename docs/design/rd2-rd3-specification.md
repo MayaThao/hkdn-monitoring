@@ -5,9 +5,9 @@
 **Mã Jira:** SCRUM-81  
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 08/12/2026  
-**Ngày cập nhật:** 15/12/2026  
+**Ngày cập nhật:** 16/12/2026  
 **Người review:** Lê Minh Đức (3C)  
-**Trạng thái:** Draft – phiên bản 0.3
+**Trạng thái:** Draft – phiên bản 0.4
 
 ---
 
@@ -28,18 +28,20 @@ Các tham số mới ghi mã BL-22.x và để ở trạng thái Draft. Khi ch�
 
 ## 2. Tham số mới (Draft)
 
-| Mã       | Tham số                                            | Ký hiệu   | Giá trị Draft          | Ghi chú                                                                                                                                                                                                                                     |
-| -------- | -------------------------------------------------- | --------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BL-22.1  | Chu kỳ kiểm tra của heartbeat                      | `P_HB`    | 30 s                   |                                                                                                                                                                                                                                             |
-| BL-22.2  | Số lần thất bại liên tiếp trước khi báo            | `N_HB`    | 3                      | Tránh báo giả khi Tailscale chập chờn một lần                                                                                                                                                                                               |
-| BL-22.3  | Thời gian chờ mỗi lần gọi API                      | –         | 5 s                    | Nhỏ hơn `P_HB`                                                                                                                                                                                                                              |
-| BL-22.4  | Ngưỡng cũ của Watchdog                             | `T_STALE` | 150 s                  | Tính từ `updatedAt`. Prometheus gửi lại alert đang firing mỗi 1 phút (`resend_delay` mặc định), nên `updatedAt` cũ quá 150 s nghĩa là Prometheus đã ngừng gửi. **3A kiểm chứng** khoảng cập nhật thực tế của `updatedAt` trước khi chốt     |
-| BL-22.5  | Cửa sổ gom cảnh báo của dịch vụ tương quan         | `W_CORR`  | 60 s                   | Chỉ cần chứa các cảnh báo có thể đổi kết luận nguyên nhân gốc (AS-04, AS-05, AS-07; cùng `for: 1m`). Cảnh báo đến muộn như AS-09 (`for: 2m`) được gộp vào sự cố đang mở, không cần nằm trong cửa sổ (mục 4.4). Lý do chọn giá trị ở mục 4.4 |
-| BL-22.6  | `group_wait` của route tới dịch vụ tương quan      | –         | 10 s                   | Nhỏ hơn BL-03 (30 s) vì dịch vụ đã tự gom                                                                                                                                                                                                   |
-| BL-22.7  | `repeat_interval` của route tới dịch vụ tương quan | –         | 5 phút                 | Để dịch vụ dựng lại trạng thái sau khi khởi động lại (mục 4.7)                                                                                                                                                                              |
-| BL-22.8  | Khung giờ hoạt động của VM1                        | `H_ON`    | 16:00 – 23:00 mọi ngày | Giờ `Asia/Ho_Chi_Minh`, gồm thứ Bảy, Chủ nhật (chốt sau họp 13/12/2026, GĐ-18). Bộ heartbeat đọc từ file cấu hình, không lấy theo múi giờ hệ thống                                                                                          |
-| BL-22.9  | Thời gian chờ đầu khung                            | `G_START` | 15 phút                | Thời gian cho máy chứa VM1 bật, VM1 khởi động và Watchdog đến Alertmanager. Đo ở HB-8 rồi chốt                                                                                                                                              |
-| BL-22.10 | Thời gian ngừng gửi trước cuối khung               | `G_END`   | 10 phút                | Tránh báo khi tắt VM1 sớm vài phút so với 23:00                                                                                                                                                                                             |
+| Mã       | Tham số                                            | Ký hiệu   | Giá trị Draft               | Ghi chú                                                                                                                                                                                                                                     |
+| -------- | -------------------------------------------------- | --------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BL-22.1  | Chu kỳ kiểm tra của heartbeat                      | `P_HB`    | 30 s                        |                                                                                                                                                                                                                                             |
+| BL-22.2  | Số lần thất bại liên tiếp trước khi báo            | `N_HB`    | 3                           | Tránh báo giả khi Tailscale chập chờn một lần                                                                                                                                                                                               |
+| BL-22.3  | Thời gian chờ mỗi lần gọi API                      | –         | 5 s                         | Nhỏ hơn `P_HB`                                                                                                                                                                                                                              |
+| BL-22.4  | Ngưỡng cũ của Watchdog                             | `T_STALE` | 150 s                       | Tính từ `updatedAt`. Prometheus gửi lại alert đang firing mỗi 1 phút (`resend_delay` mặc định), nên `updatedAt` cũ quá 150 s nghĩa là Prometheus đã ngừng gửi. **3A kiểm chứng** khoảng cập nhật thực tế của `updatedAt` trước khi chốt     |
+| BL-22.5  | Cửa sổ gom cảnh báo của dịch vụ tương quan         | `W_CORR`  | 60 s                        | Chỉ cần chứa các cảnh báo có thể đổi kết luận nguyên nhân gốc (AS-04, AS-05, AS-07; cùng `for: 1m`). Cảnh báo đến muộn như AS-09 (`for: 2m`) được gộp vào sự cố đang mở, không cần nằm trong cửa sổ (mục 4.4). Lý do chọn giá trị ở mục 4.4 |
+| BL-22.6  | `group_wait` của route tới dịch vụ tương quan      | –         | 10 s                        | Nhỏ hơn BL-03 (30 s) vì dịch vụ đã tự gom                                                                                                                                                                                                   |
+| BL-22.7  | `repeat_interval` của route tới dịch vụ tương quan | –         | 5 phút                      | Để dịch vụ dựng lại trạng thái sau khi khởi động lại (mục 4.7)                                                                                                                                                                              |
+| BL-22.8  | Khung giờ hoạt động của VM1                        | `H_ON`    | 16:00 – 23:00 mọi ngày      | Giờ `Asia/Ho_Chi_Minh`, gồm thứ Bảy, Chủ nhật (chốt sau họp 13/12/2026, GĐ-18). Bộ heartbeat đọc từ file cấu hình, không lấy theo múi giờ hệ thống                                                                                          |
+| BL-22.9  | Thời gian chờ đầu khung                            | `G_START` | 15 phút                     | Thời gian cho máy chứa VM1 bật, VM1 khởi động và Watchdog đến Alertmanager. Đo ở HB-8 rồi chốt                                                                                                                                              |
+| BL-22.10 | Thời gian ngừng gửi trước cuối khung               | `G_END`   | 10 phút                     | Tránh báo khi tắt VM1 sớm vài phút so với 23:00                                                                                                                                                                                             |
+| BL-22.11 | Thời gian giữ cặp đã đóng                          | `T_TOMB`  | 10 phút                     | 2 × BL-22.7. Chống mở lại sự cố khi Alertmanager gửi lại firing cũ (mục 4.4)                                                                                                                                                                |
+| BL-22.12 | Số lần thử gửi lại tin của dịch vụ tương quan      | –         | 3 lần, cách 5 s, 15 s, 45 s | Mục 4.4; sau đó tăng `correlator_notification_failures_total`                                                                                                                                                                               |
 
 ## 3. RD-2 – Bộ heartbeat
 
@@ -187,12 +189,29 @@ Thêm máy hoặc dịch vụ chỉ cần sửa file này, không sửa mã.
 
 ### 4.4. Gom cảnh báo thành sự cố
 
+**Khử trùng**
+
 - Khử trùng theo cặp (`fingerprint`, `startsAt`). Dịch vụ lưu trạng thái gần nhất của mỗi cặp: nhận `firing` khi trạng thái đã lưu là `firing` thì bỏ qua (Alertmanager gửi lại theo `repeat_interval`); nhận `resolved` thì cập nhật trạng thái.
-- Khi cảnh báo chuyển `resolved`, cặp đó không còn "đang mở". Khi sự cố đóng, xóa mọi cặp của sự cố khỏi bộ nhớ. Một lần firing mới của cùng Alert có `startsAt` mới, nên là cặp mới và không bị bỏ qua nhầm. Dùng thêm `startsAt` vì `fingerprint` chỉ phụ thuộc label, giống nhau giữa các lần firing.
-- Cảnh báo `firing` đầu tiên không thuộc sự cố nào đang mở sẽ mở **sự cố mới** và bắt đầu cửa sổ `W_CORR`.
+- Dùng thêm `startsAt` vì `fingerprint` chỉ phụ thuộc label, giống nhau giữa các lần firing. Một lần firing mới của cùng Alert có `startsAt` mới, nên là cặp mới.
+- Khi sự cố đóng, các cặp của sự cố được giữ thêm `T_TOMB` (BL-22.11) ở trạng thái "đã đóng". Nhận `firing` trùng một cặp đã đóng thì bỏ qua, không mở sự cố mới (Alertmanager có thể gửi lại firing cũ sau khi đã gửi resolved). Hết `T_TOMB` thì xóa. Khi dịch vụ khởi động lại, danh sách này mất; chấp nhận được vì trường hợp này hiếm.
+
+**Gộp trong cửa sổ**
+
+- Cảnh báo `firing` không thuộc sự cố nào đang mở sẽ mở **sự cố mới** và bắt đầu cửa sổ `W_CORR`.
+- Trong cửa sổ, cảnh báo **liên quan** đến sự cố thì gộp vào sự cố đó. Liên quan nghĩa là: cùng máy, cùng rack, hoặc là dịch vụ phụ thuộc theo `topology.yml`. Ví dụ AS-09 `vm-web`, AS-07 `vm-db`, AS-05 `vm-web` đến trong cùng 60 s: cả ba cùng `rack-02`, vào chung một sự cố, hết cửa sổ áp R3, gửi một tin.
+- Cảnh báo liên quan đến nhiều sự cố cùng lúc: nếu các sự cố đều còn trong cửa sổ thì **gộp các sự cố đó** vào sự cố mở sớm nhất; nếu có sự cố đã gửi tin thì gắn vào sự cố đã gửi tin mở sớm nhất, áp quy tắc ở đoạn sau.
 - Hết cửa sổ, áp dụng quy tắc ở mục 4.5 rồi gửi **một** tin.
-- Cảnh báo đến sau cửa sổ mà liên quan đến sự cố đang mở (cùng rack, hoặc cùng máy, hoặc là dịch vụ phụ thuộc) được **gộp vào sự cố đó, không gửi tin mới**. Ví dụ: AS-09 (`for: 2m`) đến sau AS-04 (`for: 1m`) khoảng 1 phút.
+
+**Gộp sau cửa sổ**
+
+- Sau khi đã gửi tin, chỉ gộp cảnh báo **được giải thích bởi nguyên nhân gốc đã báo**, không gửi tin mới: cảnh báo trên chính máy hoặc rack là nguyên nhân gốc; cảnh báo của dịch vụ phụ thuộc vào dịch vụ là nguyên nhân gốc; AS-09 trên máy đã nằm trong phạm vi ảnh hưởng. Ví dụ AS-09 (`for: 2m`) đến sau AS-04 (`for: 1m`) khoảng 1 phút.
+- Cảnh báo có thể là một nguyên nhân gốc khác thì **mở sự cố mới**, dù cùng rack. Ví dụ: đã báo R4 (Nginx lỗi), 10 phút sau MySQL lỗi (AS-07) thì mở sự cố mới và gửi tin R3; không gộp vào sự cố Nginx, vì gộp sẽ làm lỗi Database không được báo.
+
+**Đóng sự cố và tin khôi phục**
+
 - Sự cố **đóng** khi mọi cảnh báo của nó đã `resolved`. Khi đó gửi **một** tin khôi phục.
+- Nếu đến hết cửa sổ mà sự cố đã đóng (mọi cảnh báo đã `resolved` trước khi gửi tin sự cố), gửi **một** tin gộp "đã xảy ra và tự khôi phục" (mẫu ở mục 4.6), không im lặng. Cảnh báo đã qua `for` nên đây là sự cố thật; nếu im lặng, C3 báo ít hơn C2 và RD-4 sẽ ghi nhận sai.
+- Gửi tin lỗi: thử lại theo BL-22.12, mỗi lần lỗi tăng `correlator_notification_failures_total` và ghi nhật ký. Nếu đến lúc sự cố đóng mà tin sự cố vẫn chưa gửi được, tin khôi phục dùng mẫu "đã xảy ra và tự khôi phục" (kèm nguyên nhân, ảnh hưởng, thời gian gián đoạn), không gửi tin khôi phục trơn cho sự cố chưa từng được báo.
 
 Lý do `W_CORR` = 60 s (BL-22.5): cửa sổ chỉ cần chứa các cảnh báo quyết định nguyên nhân gốc. AS-04 của hai máy cùng rack (R1), hoặc AS-05 với AS-07 (Web phụ thuộc DB) đều có `for: 1m`, nên đến Alertmanager cách nhau tối đa khoảng một chu kỳ scrape cộng một chu kỳ đánh giá (15 s + 15 s). AS-09 (`for: 2m`) đến sau khoảng 60 – 90 s, có thể nằm ngoài cửa sổ, nhưng chỉ là triệu chứng: nó được gộp vào sự cố đang mở theo quy tắc trên. Với cùng máy, AS-09 còn bị inhibition IH-1 chặn từ Alertmanager (`alert-scenarios.md` mục 8). Tăng `W_CORR` lên 90 – 120 s không đổi kết luận nguyên nhân gốc nhưng làm tin chậm thêm, trái mục tiêu của AC29. RD-4 đo khoảng cách thực tế giữa các cảnh báo; nếu AS-04 của hai máy cùng rack cách nhau hơn 45 s thì tăng `W_CORR`.
 
@@ -210,7 +229,7 @@ Lý do `W_CORR` = 60 s (BL-22.5): cửa sổ chỉ cần chứa các cảnh báo
 
 Cảnh báo có `scenario` không nằm trong `scenario_layer` hoặc thiếu nhãn `host` thì chuyển tiếp nguyên dạng, không tương quan.
 
-AS-07 có hai rule (`alert-scenarios.md` mục 9.3): `MySQLUnavailable` (critical, cổng 3306 không kết nối được) và `MySQLExporterCannotConnect` (warning, cổng mở nhưng `mysqld_exporter` không đăng nhập được, Database vẫn chạy). Chỉ `MySQLUnavailable` là Database lỗi. Route C3 (mục 4.9) không đưa `MySQLExporterCannotConnect` vào dịch vụ; nếu vẫn nhận được (cấu hình route sai), dịch vụ chuyển tiếp nguyên dạng, không áp dụng R3. Nếu không loại, R3 sẽ báo "Nguyên nhân gốc: Database, ảnh hưởng Web" khi chỉ exporter lỗi.
+AS-07 có hai rule (`alert-scenarios.md` mục 9.3): `MySQLUnavailable` (critical, cổng 3306 không kết nối được) và `MySQLExporterCannotConnect` (warning, cổng mở nhưng `mysqld_exporter` không đăng nhập được, Database vẫn chạy). Chỉ `MySQLUnavailable` là Database lỗi. Route C3 (mục 4.9) không đưa `MySQLExporterCannotConnect` vào dịch vụ; nếu vẫn nhận được (cấu hình route sai), dịch vụ chuyển tiếp nguyên dạng (vẫn gửi Telegram như cảnh báo thường, không bỏ), không mở sự cố, không áp dụng R3. Quy tắc "AS-07 là `service:db` chỉ khi `alertname="MySQLUnavailable"`" đặt ở phần xác định nguyên nhân gốc (resolver), để mọi nơi gọi đều tuân theo, kể cả khi dựng lại sự cố sau khởi động lại (mục 4.7); webhook lọc thêm là lớp chặn thứ hai. Nếu không loại, R3 sẽ báo "Nguyên nhân gốc: Database, ảnh hưởng Web" khi chỉ exporter lỗi.
 
 ### 4.6. Mẫu tin tổng hợp
 
@@ -228,6 +247,15 @@ Dashboard: http://100.88.182.70:3000/...
 ```text
 [RESOLVED] Sự cố rack-02 (site-01) đã khôi phục
 Thời gian gián đoạn: 6 phút 20 giây
+```
+
+Sự cố đã khôi phục trước khi gửi tin sự cố (mục 4.4):
+
+```text
+[RESOLVED] Sự cố Database vm-db (site-01) đã xảy ra và tự khôi phục
+Nguyên nhân gốc: Database trên vm-db không nhận kết nối (AS-07)
+Ảnh hưởng: Web (phụ thuộc Database)
+Bắt đầu: 08/12 16:02:10 – Khôi phục: 08/12 16:03:40 (gián đoạn 1 phút 30 giây)
 ```
 
 ### 4.7. Trạng thái và khởi động lại
@@ -283,13 +311,15 @@ Inhibition giữ như C2 (FR-24). Khi AS-04 firing, AS-05, AS-07, AS-09 cùng m�
 
 Thời gian tính từ lúc tạo sự cố (`t0`). Cấu hình C3. Mọi kịch bản chạy trong khung `H_ON` (BL-22.8); dịch vụ tương quan chạy trên VM1 nên ngoài khung không có gì để kiểm.
 
-| Mã   | Cách tạo                    | Cảnh báo dịch vụ nhận được                                          | Quy tắc | Tin mong đợi                                                                                              |
-| ---- | --------------------------- | ------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
-| CR-1 | Tắt VM3                     | AS-04 `vm-db` (khoảng t0 + 1 phút). AS-07, AS-09 bị inhibition chặn | R2      | 1 tin: nguyên nhân gốc `vm-db`; ảnh hưởng Database, Web (phụ thuộc). 1 tin khôi phục                      |
-| CR-2 | Dừng MySQL, VM3 vẫn chạy    | AS-07 `vm-db`                                                       | R3      | 1 tin: nguyên nhân gốc Database; ảnh hưởng Web (ghi rõ "Web vẫn trả HTTP 200 nhưng phụ thuộc Database")   |
-| CR-3 | Tắt cùng lúc VM2 và VM3     | AS-04 `vm-web`, AS-04 `vm-db` trong cùng cửa sổ                     | R1      | 1 tin: nguyên nhân gốc `rack-02` hoặc mất mạng tới `rack-02`; ảnh hưởng 2 máy, 2 dịch vụ                  |
-| CR-4 | Dừng Node Exporter trên VM2 | AS-09 `vm-web` (khoảng t0 + 2 phút)                                 | R5      | 1 tin: exporter trên `vm-web` lỗi; không có dịch vụ bị ảnh hưởng                                          |
-| CR-5 | Dừng dịch vụ tương quan     | –                                                                   | –       | `CorrelatorDown` gửi thẳng Telegram sau khoảng 1 phút 45 giây (`for` 1 phút + scrape + `group_wait` 30 s) |
+| Mã   | Cách tạo                                                                                                                                  | Cảnh báo dịch vụ nhận được                                                                                                           | Quy tắc    | Tin mong đợi                                                                                                    |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------- |
+| CR-1 | Tắt VM3                                                                                                                                   | AS-04 `vm-db` (khoảng t0 + 1 phút). AS-07, AS-09 bị inhibition chặn                                                                  | R2         | 1 tin: nguyên nhân gốc `vm-db`; ảnh hưởng Database, Web (phụ thuộc). 1 tin khôi phục                            |
+| CR-2 | Dừng MySQL, VM3 vẫn chạy                                                                                                                  | AS-07 `vm-db`                                                                                                                        | R3         | 1 tin: nguyên nhân gốc Database; ảnh hưởng Web (ghi rõ "Web vẫn trả HTTP 200 nhưng phụ thuộc Database")         |
+| CR-3 | Tắt cùng lúc VM2 và VM3                                                                                                                   | AS-04 `vm-web`, AS-04 `vm-db` trong cùng cửa sổ                                                                                      | R1         | 1 tin: nguyên nhân gốc `rack-02` hoặc mất mạng tới `rack-02`; ảnh hưởng 2 máy, 2 dịch vụ                        |
+| CR-4 | Dừng Node Exporter trên VM2                                                                                                               | AS-09 `vm-web` (khoảng t0 + 2 phút)                                                                                                  | R5         | 1 tin: exporter trên `vm-web` lỗi; không có dịch vụ bị ảnh hưởng                                                |
+| CR-5 | Dừng dịch vụ tương quan                                                                                                                   | –                                                                                                                                    | –          | `CorrelatorDown` gửi thẳng Telegram sau khoảng 1 phút 45 giây (`for` 1 phút + scrape + `group_wait` 30 s)       |
+| CR-6 | Dừng Nginx; sau khi có tin R4, chờ 5 phút rồi dừng MySQL                                                                                  | AS-05 `vm-web`, sau đó AS-07 `vm-db`                                                                                                 | R4, rồi R3 | 2 sự cố, 2 tin: tin R4 (Web); tin R3 (Database, ảnh hưởng Web) cho sự cố mới. Không được gộp AS-07 vào sự cố R4 |
+| CR-7 | Gửi thẳng vào webhook của dịch vụ (không qua Alertmanager) một firing `MySQLUnavailable` `vm-db`, 30 s sau gửi resolved của cùng cảnh báo | AS-07 `vm-db` firing rồi resolved trước khi hết cửa sổ. Qua Alertmanager khó tạo đúng thời điểm vì resolved còn chờ `group_interval` | R3         | 1 tin "đã xảy ra và tự khôi phục" (mục 4.6), không có tin sự cố riêng, không im lặng                            |
 
 ## 5. Yêu cầu mới (đề xuất)
 
@@ -310,15 +340,15 @@ Thời gian tính từ lúc tạo sự cố (`t0`). Cấu hình C3. Mọi kịch
 
 ### 5.2. Tiêu chí nghiệm thu
 
-| Mã   | Yêu cầu       | Tiêu chí                                                                                                                                                     | Mức      |
-| ---- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
-| AC25 | FR-29         | HB-1 và HB-2 chạy 10 lần mỗi kịch bản: 10/10 lần có tin sự cố gửi từ VM2 (không qua Alertmanager) trong thời gian chốt ở BL-22.x; 10/10 lần có tin khôi phục | Bắt buộc |
-| AC26 | FR-29         | HB-6, HB-7: ít nhất 4 khung liên tiếp (tổng ≥ 24 giờ trong khung) không có tin sự cố nào, kể cả lúc tắt và bật VM1 theo lịch                                 | Bắt buộc |
-| AC27 | FR-31 – FR-33 | CR-1 – CR-4 chạy 10 lần mỗi kịch bản: mỗi lần đúng 1 tin sự cố và 1 tin khôi phục, nguyên nhân gốc đúng như bảng 4.11                                        | Bắt buộc |
-| AC28 | FR-34         | CR-5: `CorrelatorDown` đến Telegram trong vòng 2 phút                                                                                                        | Bắt buộc |
-| AC29 | RD-4          | Notification Time của C3 không vượt Notification Time của C2 quá `W_CORR` + 15 s, cùng kịch bản                                                              | Nên có   |
-| AC30 | FR-30         | HB-5: `HeartbeatStale` đến Telegram                                                                                                                          | Nên có   |
-| AC31 | FR-29         | HB-8: VM1 chưa lên lúc 16:15 thì có tin `UNREACHABLE`; HB-9: không có tin khi `pause-until` còn hiệu lực, có tin khi hết hiệu lực mà VM1 chưa bật            | Nên có   |
+| Mã   | Yêu cầu       | Tiêu chí                                                                                                                                                                                     | Mức      |
+| ---- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| AC25 | FR-29         | HB-1 và HB-2 chạy 10 lần mỗi kịch bản: 10/10 lần có tin sự cố gửi từ VM2 (không qua Alertmanager) trong thời gian chốt ở BL-22.x; 10/10 lần có tin khôi phục                                 | Bắt buộc |
+| AC26 | FR-29         | HB-6, HB-7: ít nhất 4 khung liên tiếp (tổng ≥ 24 giờ trong khung) không có tin sự cố nào, kể cả lúc tắt và bật VM1 theo lịch                                                                 | Bắt buộc |
+| AC27 | FR-31 – FR-33 | CR-1 – CR-4 chạy 10 lần mỗi kịch bản: mỗi lần đúng 1 tin sự cố và 1 tin khôi phục, nguyên nhân gốc đúng như bảng 4.11. CR-6: 2 tin cho 2 sự cố. CR-7: đúng 1 tin "đã xảy ra và tự khôi phục" | Bắt buộc |
+| AC28 | FR-34         | CR-5: `CorrelatorDown` đến Telegram trong vòng 2 phút                                                                                                                                        | Bắt buộc |
+| AC29 | RD-4          | Notification Time của C3 không vượt Notification Time của C2 quá `W_CORR` + 15 s, cùng kịch bản                                                                                              | Nên có   |
+| AC30 | FR-30         | HB-5: `HeartbeatStale` đến Telegram                                                                                                                                                          | Nên có   |
+| AC31 | FR-29         | HB-8: VM1 chưa lên lúc 16:15 thì có tin `UNREACHABLE`; HB-9: không có tin khi `pause-until` còn hiệu lực, có tin khi hết hiệu lực mà VM1 chưa bật                                            | Nên có   |
 
 ## 6. Phân công
 
@@ -338,8 +368,9 @@ Theo bảng phân công lịch theo tuần và danh sách chức năng (STT 31, 
 
 ## 7. Lịch sử cập nhật
 
-| Ngày       | Phiên bản | Nội dung                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 08/12/2026 | 0.1       | Tạo đặc tả RD-2, RD-3: logic heartbeat, mô hình phụ thuộc, quy tắc R1 – R5, định tuyến C3, kịch bản mẫu, FR-29 – FR-36, AC25 – AC30 (đề xuất).                                                                                                                                                                                                                                                                                                                                  |
-| 09/12/2026 | 0.2       | Theo review của 3C: `HeartbeatStale` dùng 90 s thay `3 * P_HB`; nêu vai trò của `heartbeat_status`; khử trùng theo (`fingerprint`, `startsAt`) và vòng đời khi resolved; giải thích giá trị `W_CORR`; thêm giới hạn khi tắt VM1 theo kế hoạch và khi máy chứa VM2 tắt.                                                                                                                                                                                                          |
-| 15/12/2026 | 0.3       | Theo khung VM1 16:00 – 23:00 (họp 13/12): thêm BL-22.8 – BL-22.10, mục 3.4a (heartbeat biết khung giờ, hai file ngoại lệ, không dùng silence); bộ heartbeat chạy liên tục, bỏ quy định dừng tay mỗi tối; HB-6 đổi sang 4 khung liên tiếp; thêm HB-7 – HB-9, AC31; FR-29, AC26 cập nhật theo. Mục 4.5, 4.9: route 3 loại `MySQLExporterCannotConnect` (AS-07 warning, cùng `scenario` với `MySQLUnavailable` sau PR #61) để R3 không báo nhầm Database lỗi khi chỉ exporter lỗi. |
+| Ngày       | Phiên bản | Nội dung                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 08/12/2026 | 0.1       | Tạo đặc tả RD-2, RD-3: logic heartbeat, mô hình phụ thuộc, quy tắc R1 – R5, định tuyến C3, kịch bản mẫu, FR-29 – FR-36, AC25 – AC30 (đề xuất).                                                                                                                                                                                                                                                                                                                                                                                        |
+| 09/12/2026 | 0.2       | Theo review của 3C: `HeartbeatStale` dùng 90 s thay `3 * P_HB`; nêu vai trò của `heartbeat_status`; khử trùng theo (`fingerprint`, `startsAt`) và vòng đời khi resolved; giải thích giá trị `W_CORR`; thêm giới hạn khi tắt VM1 theo kế hoạch và khi máy chứa VM2 tắt.                                                                                                                                                                                                                                                                |
+| 15/12/2026 | 0.3       | Theo khung VM1 16:00 – 23:00 (họp 13/12): thêm BL-22.8 – BL-22.10, mục 3.4a (heartbeat biết khung giờ, hai file ngoại lệ, không dùng silence); bộ heartbeat chạy liên tục, bỏ quy định dừng tay mỗi tối; HB-6 đổi sang 4 khung liên tiếp; thêm HB-7 – HB-9, AC31; FR-29, AC26 cập nhật theo. Mục 4.5, 4.9: route 3 loại `MySQLExporterCannotConnect` (AS-07 warning, cùng `scenario` với `MySQLUnavailable` sau PR #61) để R3 không báo nhầm Database lỗi khi chỉ exporter lỗi.                                                       |
+| 16/12/2026 | 0.4       | Theo câu hỏi của 3A khi tự review PR #69: mục 4.4 viết lại (giữ cặp đã đóng `T_TOMB`, BL-22.11; gộp trong cửa sổ theo máy, rack, phụ thuộc, kể cả khi khớp nhiều sự cố; sau cửa sổ chỉ gộp cảnh báo được nguyên nhân gốc đã báo giải thích, nguyên nhân khác mở sự cố mới; sự cố khôi phục trong cửa sổ gửi một tin gộp; gửi lỗi thử lại theo BL-22.12). Mục 4.5: chặn `MySQLExporterCannotConnect` ở resolver, chuyển tiếp nguyên dạng vẫn gửi Telegram. Mục 4.6 thêm mẫu tin "đã xảy ra và tự khôi phục". Mục 4.11 thêm CR-6, CR-7. |
