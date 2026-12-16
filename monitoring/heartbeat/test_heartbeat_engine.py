@@ -49,12 +49,17 @@ class TestHeartbeatEngine(unittest.TestCase):
 
         return result
 
-    def write_override(self, name, content):
+    def write_override(
+        self,
+        name,
+        content,
+        modified_at="2026-12-15T17:00:00+07:00",
+    ):
         path = Path(self.temp_dir.name) / name
         path.write_text(content, encoding="utf-8")
 
         timestamp = datetime.fromisoformat(
-            "2026-12-15T17:00:00+07:00"
+            modified_at
         ).timestamp()
 
         os.utime(path, (timestamp, timestamp))
@@ -380,7 +385,14 @@ class TestHeartbeatEngine(unittest.TestCase):
         result = self.process("OK", timestamp)
 
         self.assertEqual(result["status"], "OK")
-        self.assertIsNone(result["event"])
+        self.assertEqual(
+            result["event"]["event"], "RECOVERY"
+        )
+        self.assertTrue(
+            result["event"]["message"].startswith(
+                "[HEARTBEAT] RECOVERY"
+            )
+        )
         self.assertFalse(result["incident_active"])
         self.assertFalse(result["alerting_enabled"])
         self.assertEqual(result["failure_count"], 0)
@@ -393,6 +405,15 @@ class TestHeartbeatEngine(unittest.TestCase):
         self.assertEqual(
             result["metrics"]["heartbeat_status"], 1
         )
+
+        next_result = self.process(
+            "OK",
+            "2026-12-16T22:50:30+07:00",
+        )
+
+        self.assertIsNone(next_result["event"])
+        self.assertFalse(next_result["incident_active"])
+
 
     def test_104_schedule_end_when_still_failed(self):
         for status in ("STALE", "UNREACHABLE"):
@@ -438,6 +459,268 @@ class TestHeartbeatEngine(unittest.TestCase):
 
                 self.assertIsNone(next_result["event"])
 
+
+
+    def test_109_expired_active_until_no_false_recovery(self):
+        self.write_override(
+            "active-until",
+            "2026-12-16T02:00:00+07:00",
+        )
+
+        incident = self.create_incident(
+            start="2026-12-15T23:30:00+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-16T16:15:00+07:00",
+        )
+
+        self.assertTrue(result["alerting_enabled"])
+        self.assertEqual(
+            result["alerting_reason"], "SCHEDULE_ACTIVE"
+        )
+        self.assertIsNone(result["event"])
+        self.assertFalse(result["incident_active"])
+        self.assertEqual(result["failure_count"], 0)
+
+    def test_110_active_until_continues_across_midnight(self):
+        self.write_override(
+            "active-until",
+            "2026-12-16T02:00:00+07:00",
+        )
+
+        incident = self.create_incident(
+            start="2026-12-15T23:30:00+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-16T00:30:00+07:00",
+        )
+
+        self.assertEqual(
+            result["alerting_reason"], "FORCED_ACTIVE"
+        )
+        self.assertEqual(
+            result["event"]["event"], "RECOVERY"
+        )
+        self.assertFalse(result["incident_active"])
+
+    def test_111_active_until_overlaps_next_schedule(self):
+        self.write_override(
+            "active-until",
+            "2026-12-16T17:00:00+07:00",
+        )
+
+        incident = self.create_incident(
+            start="2026-12-15T23:30:00+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-16T17:01:00+07:00",
+        )
+
+        self.assertEqual(
+            result["alerting_reason"], "SCHEDULE_ACTIVE"
+        )
+        self.assertEqual(
+            result["event"]["event"], "RECOVERY"
+        )
+        self.assertFalse(result["incident_active"])
+
+
+    def test_115_same_day_override_gap(self):
+        self.write_override(
+            "active-until",
+            "2026-12-16T10:00:00+07:00",
+        )
+
+        incident = self.create_incident(
+            start="2026-12-16T08:00:00+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-16T16:15:00+07:00",
+        )
+
+        self.assertTrue(result["alerting_enabled"])
+        self.assertIsNone(result["event"])
+        self.assertFalse(result["incident_active"])
+        self.assertEqual(result["failure_count"], 0)
+
+    def test_116_override_ends_at_schedule_start(self):
+        self.write_override(
+            "active-until",
+            "2026-12-16T16:15:00+07:00",
+        )
+
+        incident = self.create_incident(
+            start="2026-12-16T08:00:00+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-16T16:15:00+07:00",
+        )
+
+        self.assertEqual(
+            result["event"]["event"], "RECOVERY"
+        )
+        self.assertFalse(result["incident_active"])
+
+    def test_117_same_day_override_overlaps_schedule(self):
+        self.write_override(
+            "active-until",
+            "2026-12-16T17:00:00+07:00",
+        )
+
+        incident = self.create_incident(
+            start="2026-12-16T08:00:00+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-16T17:01:00+07:00",
+        )
+
+        self.assertEqual(
+            result["event"]["event"], "RECOVERY"
+        )
+        self.assertFalse(result["incident_active"])
+
+
+    def test_118_new_override_after_expired_override_gap(self):
+        self.write_override(
+            "active-until",
+            "2026-12-16T10:00:00+07:00",
+        )
+
+        incident = self.create_incident(
+            start="2026-12-16T08:00:00+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        self.write_override(
+            "active-until",
+            "2026-12-16T15:00:00+07:00",
+            modified_at="2026-12-16T11:00:00+07:00",
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-16T12:00:00+07:00",
+        )
+
+        self.assertTrue(result["alerting_enabled"])
+        self.assertEqual(
+            result["alerting_reason"], "FORCED_ACTIVE"
+        )
+        self.assertIsNone(result["event"])
+        self.assertFalse(result["incident_active"])
+        self.assertEqual(result["failure_count"], 0)
+
+
+    def test_119_override_extended_before_expiration(self):
+        self.write_override(
+            "active-until",
+            "2026-12-16T10:00:00+07:00",
+        )
+
+        incident = self.create_incident(
+            start="2026-12-16T08:00:00+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        self.write_override(
+            "active-until",
+            "2026-12-16T15:00:00+07:00",
+            modified_at="2026-12-16T09:30:00+07:00",
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-16T12:00:00+07:00",
+        )
+
+        self.assertTrue(result["alerting_enabled"])
+        self.assertEqual(
+            result["alerting_reason"], "FORCED_ACTIVE"
+        )
+        self.assertEqual(
+            result["event"]["event"], "RECOVERY"
+        )
+        self.assertFalse(result["incident_active"])
+        self.assertEqual(result["failure_count"], 0)
+
+
+    def test_120_override_gap_covered_by_schedule_across_days(self):
+        self.write_override(
+            "active-until",
+            "2026-12-16T17:00:00+07:00",
+        )
+
+        incident = self.create_incident(
+            start="2026-12-15T23:30:00+07:00"
+        )
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+
+        self.write_override(
+            "active-until",
+            "2026-12-16T21:00:00+07:00",
+            modified_at="2026-12-16T18:00:00+07:00",
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-16T19:00:00+07:00",
+        )
+
+        self.assertTrue(result["alerting_enabled"])
+        self.assertEqual(
+            result["alerting_reason"], "FORCED_ACTIVE"
+        )
+        self.assertIsNotNone(result["event"])
+        self.assertEqual(
+            result["event"]["event"], "RECOVERY"
+        )
+        self.assertFalse(result["incident_active"])
+        self.assertEqual(result["failure_count"], 0)
 
 
     if __name__ == "__main__":

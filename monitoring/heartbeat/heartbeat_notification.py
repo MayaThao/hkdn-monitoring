@@ -76,7 +76,7 @@ class HeartbeatNotification:
 
             if (
                 event is None
-                or event["event"] != "SCHEDULE_END"
+                or event["event"] not in ("SCHEDULE_END", "RECOVERY")
                 or result["alerting_reason"] != "OUTSIDE_SCHEDULE"
             ):
                 return None
@@ -156,8 +156,9 @@ class HeartbeatNotification:
             pending["event"],
         )
 
-        # SCHEDULE_END is a one-time notification attempt.
-        if pending["event"] == "SCHEDULE_END":
+        # Final notifications outside the schedule
+        # are one-time notification attempts.
+        if pending["event"] == "SCHEDULE_END" or not enabled:
             self.clear_pending()
             return False
 

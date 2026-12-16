@@ -341,5 +341,64 @@ class TestHeartbeatNotification(unittest.TestCase):
             )
 
 
+    def test_112_send_schedule_end_recovery_once(self):
+        result = self.make_result(
+            "RECOVERY",
+            enabled=False,
+            reason="OUTSIDE_SCHEDULE",
+            incident_active=False,
+        )
+
+        sent = self.notification.process_result(result)
+
+        self.assertTrue(sent)
+        self.sender.assert_called_once_with(
+            "[HEARTBEAT] RECOVERY"
+        )
+
+        self.assertIsNone(
+            self.notification.pending_event
+        )
+
+        duplicate = self.notification.process_result(result)
+
+        self.assertIsNone(duplicate)
+        self.assertEqual(self.sender.call_count, 1)
+
+    def test_113_no_retry_failed_schedule_end_recovery(self):
+        self.sender.return_value = False
+
+        result = self.make_result(
+            "RECOVERY",
+            enabled=False,
+            reason="OUTSIDE_SCHEDULE",
+            incident_active=False,
+        )
+
+        sent = self.notification.process_result(result)
+
+        self.assertFalse(sent)
+        self.assertIsNone(
+            self.notification.pending_event
+        )
+        self.assertIsNone(
+            self.notification.next_retry_at
+        )
+
+        self.notification.process_result(
+            self.make_result(
+                seconds=30,
+                enabled=False,
+                reason="OUTSIDE_SCHEDULE",
+                incident_active=False,
+            )
+        )
+
+        self.assertEqual(self.sender.call_count, 1)
+
+        self.notification.process_result(result)
+        self.assertEqual(self.sender.call_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

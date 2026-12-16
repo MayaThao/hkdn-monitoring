@@ -174,9 +174,10 @@ flowchart TD
     A[Bắt đầu chu kỳ Heartbeat] --> B[Kiểm tra Alertmanager API]
     B --> C[Phân loại OK, STALE hoặc UNREACHABLE]
     C --> D[Kiểm tra Schedule và Overrides]
-    D --> E{Cho phép cảnh báo?}
+    D --> Q[Kiểm tra tính liên tục của khoảng cảnh báo]
+    Q --> E{Cho phép cảnh báo?}
 
-    E -->|Không| F[Xử lý kết thúc lịch nếu cần]
+    E -->|Không| F[Xử lý kết thúc lịch nếu cần: RECOVERY hoặc SCHEDULE_END]
     F --> G[Reset trạng thái Incident]
 
     E -->|Có| H{Trạng thái OK?}
@@ -208,7 +209,8 @@ thuộc phần tích hợp file chạy chính.
 1. Gửi yêu cầu đến Alertmanager API.
 2. Kiểm tra phản hồi và dữ liệu Watchdog.
 3. Phân loại trạng thái Heartbeat.
-4. Xác định khung giờ và ngoại lệ đang áp dụng.
+4. Xác định khung giờ, ngoại lệ đang áp dụng
+   và tính liên tục của khoảng cảnh báo.
 5. Cập nhật bộ đếm lỗi và trạng thái Incident.
 6. Xác định sự kiện cần thông báo.
 7. Định dạng nội dung thông báo.
@@ -246,9 +248,9 @@ Dữ liệu phản hồi được kiểm tra dựa trên:
 
 | Trạng thái | Điều kiện |
 |---|---|
-| OK | API phản hồi thành công và có Watchdog active còn hiệu lực |
+| OK | API phản hồi HTTP 200 và có Watchdog active còn hiệu lực |
 | STALE | Không có Watchdog hợp lệ hoặc Watchdog đã quá hạn |
-| UNREACHABLE | Không thể kết nối API, timeout, lỗi HTTP hoặc kết nối bị ngắt khi đang đọc body (IncompleteRead) |
+| UNREACHABLE | Không thể kết nối API, timeout, HTTP khác 200 hoặc ngoại lệ HTTPException |
 
 Trong triển khai hiện tại, phản hồi JSON không hợp lệ
 được phân loại là STALE.
@@ -260,6 +262,29 @@ Ngưỡng STALE hiện sử dụng giá trị 150 giây.
 Mã nguồn cho phép sai lệch thời gian tương lai
 tối đa 1 giây; đây là lựa chọn triển khai cần
 được rà soát khi kiểm thử đồng bộ thời gian.
+
+### 7.3. Xử lý ngoại lệ HTTP và Redirect
+
+Theo feedback tại PR #67 và đặc tả RD-2 mục 3.3,
+Heartbeat áp dụng các nguyên tắc xử lý sau:
+
+- HTTP khác 200 được phân loại thành UNREACHABLE,
+  bao gồm các phản hồi HTTP 3xx, 4xx và 5xx.
+- Không tự động chuyển hướng HTTP Redirect.
+- Bắt HTTPException, bao gồm IncompleteRead,
+  BadStatusLine và LineTooLong.
+- Đóng tài nguyên HTTPError trước khi trả về
+  trạng thái UNREACHABLE.
+- Tiếp tục xử lý bộ đếm lỗi và cung cấp metrics
+  khi gặp các ngoại lệ HTTP đã được xử lý.
+
+Mã nguồn sử dụng NoRedirectHandler để vô hiệu hóa
+cơ chế tự động chuyển hướng của urllib.
+
+Các thay đổi không làm thay đổi giao diện trả về
+của check_heartbeat() và Heartbeat Engine.
+
+Kết quả kiểm thử được trình bày tại mục 12.
 
 ## 8. Bộ đếm lỗi và quản lý sự cố
 
@@ -291,7 +316,7 @@ liên tiếp đạt ngưỡng cấu hình.
 |---|---|
 | INCIDENT | Đạt ngưỡng lỗi liên tiếp |
 | REMINDER | Sự cố tiếp tục tồn tại và đến chu kỳ nhắc |
-| RECOVERY | Trạng thái trở về OK sau Incident |
+| RECOVERY | Trạng thái trở về OK khi Incident còn hiệu lực, kể cả chu kỳ kết thúc lịch |
 | SCHEDULE_END | Kết thúc khung cảnh báo khi Incident chưa khôi phục |
 
 ### 8.4. Hạn chế gửi trùng
@@ -303,7 +328,14 @@ sự cố vẫn đang tồn tại.
 Reminder được phát sinh theo chu kỳ 30 phút.
 
 Recovery được phát sinh một lần khi trạng thái
-trở về OK sau Incident.
+trở về OK và Incident vẫn còn hiệu lực.
+
+Không phát sinh Recovery cho Incident cũ nếu
+khoảng cảnh báo đã bị gián đoạn.
+
+Tại chu kỳ kết thúc lịch, nếu Incident còn hiệu lực
+và kết quả là OK, phát sinh RECOVERY một lần
+trước khi reset trạng thái.
 
 Thời gian gián đoạn được tính từ lần kiểm tra
 thất bại đầu tiên được ghi nhận, không phải
@@ -331,12 +363,18 @@ Theo nội dung đề xuất tại PR #62:
 
 Tại thời điểm kết thúc khung cảnh báo (22:50),
 Engine sử dụng kết quả kiểm tra của chu kỳ hiện tại
-để quyết định phát sinh sự kiện SCHEDULE_END.
+để quyết định phát sinh sự kiện RECOVERY
+hoặc SCHEDULE_END.
 
 - Nếu Incident đang hoạt động và kết quả là STALE
   hoặc UNREACHABLE, phát sinh SCHEDULE_END một lần.
-- Nếu kết quả là OK, không phát sinh SCHEDULE_END
-  và cập nhật thời điểm kiểm tra thành công gần nhất.
+- Nếu Incident đang hoạt động và kết quả là OK
+  lúc 22:50, phát sinh RECOVERY một lần trước khi
+  reset trạng thái Incident.
+- Nếu không có Incident đang hoạt động, không
+  phát sinh thông báo khôi phục.
+- Cập nhật thời điểm kiểm tra thành công gần nhất
+  khi kết quả là OK.
 - Reset trạng thái Incident và bộ đếm lỗi sau khi
   kết thúc khung cảnh báo.
 
@@ -381,6 +419,20 @@ Các điều kiện kiểm tra:
 Trong triển khai hiện tại, thời gian sửa đổi file
 được sử dụng làm mốc tham chiếu để kiểm tra giới hạn
 thời gian của ngoại lệ.
+
+Engine kiểm tra tính liên tục của khoảng cảnh báo
+khi active-until hết hạn hoặc được gia hạn:
+
+- Reset Incident cũ nếu phát hiện khoảng gián đoạn
+  cảnh báo giữa các lần kiểm tra.
+- Không phát RECOVERY cho Incident thuộc khoảng
+  cảnh báo đã kết thúc.
+- Giữ Incident nếu active-until được gia hạn liên tục.
+- Giữ Incident nếu khoảng chuyển tiếp được lịch
+  cảnh báo thông thường bao phủ.
+
+Thời điểm sửa đổi file (mtime) được sử dụng để
+nhận biết thời điểm tạo hoặc gia hạn ngoại lệ.
 
 Khi cả hai ngoại lệ cùng có hiệu lực, pause-until
 được ưu tiên. Đây là lựa chọn triển khai cần
@@ -458,6 +510,10 @@ Các nguyên tắc xử lý bổ sung:
 - Không tiếp tục retry cảnh báo thông thường ngoài lịch.
 - Không gửi cảnh báo thông thường khi pause-until có hiệu lực.
 - SCHEDULE_END chỉ được thử gửi một lần.
+- RECOVERY tại thời điểm kết thúc lịch cũng chỉ
+  được thử gửi một lần.
+- Không retry RECOVERY cuối lịch khi cảnh báo
+  đã bị vô hiệu hóa.
 
 Các nguyên tắc retry trên là phương án triển khai
 hiện tại, cần được thống nhất với thành viên phụ trách
@@ -580,9 +636,9 @@ hoặc commit lên repository.
 ### 12.1. Môi trường kiểm thử
 
 - Hệ điều hành: Windows.
-- Ngôn ngữ: Python 3.11.
+- Ngôn ngữ: Python 3.11.9.
 - Công cụ phát triển: Visual Studio Code.
-- Framework kiểm thử: unittest.
+- Framework kiểm thử: unittest và pytest 9.2.0.
 - Mô phỏng phụ thuộc: unittest.mock.
 - Repository: MayaThao/hkdn-monitoring.
 
@@ -620,26 +676,42 @@ python -m unittest discover -s .\monitoring\heartbeat -p "test_*.py" -v
 ```
 
 
+Kiểm tra ResourceWarning:
+
+```powershell
+python -B -W error::ResourceWarning -m unittest discover -s monitoring/heartbeat -p "test_*.py"
+```
+
+Kiểm thử toàn bộ repository bằng pytest:
+
+```powershell
+python -m pytest
+```
+
+Lệnh pytest phải được thực hiện từ thư mục gốc
+của repository hkdn-monitoring.
+
+
 ### 12.5. Tổng hợp kết quả
 
 | Module | Mã test | Số test | Kết quả |
 |---|---|---:|---|
-| Heartbeat Core | 01–28, 101 | 29 | PASS |
+| Heartbeat Core | 01–28, 101, 105–108 | 33 | PASS |
 | Heartbeat Schedule | 29–41 | 13 | PASS |
 | Heartbeat Overrides | 42–56 | 15 | PASS |
-| Heartbeat Engine | 57–74, 102–104 | 21 | PASS |
-| Heartbeat Notification | 75–92 | 18 | PASS |
-| Heartbeat Integration | 93–100 | 8 | PASS |
-| **Tổng cộng** | **01–104** | **104** | **PASS** |
+| Heartbeat Engine | 57–74, 102–104, 109–111, 115–120 | 30 | PASS |
+| Heartbeat Notification | 75–92, 112–113 | 20 | PASS |
+| Heartbeat Integration | 93–100, 114 | 9 | PASS |
+| **Tổng cộng** | **01–120** | **120** | **PASS** |
 
-Kết quả kiểm thử toàn bộ ngày 16/12/2026:
+Kết quả kiểm thử toàn bộ sau khi xử lý feedback:
 
 ```text
-Ran 100 tests in 0.148s
+Ran 120 tests in 0.503s
 
 OK
 ```
-Tỷ lệ kiểm thử thành công: 100% (104/104).
+Tỷ lệ kiểm thử thành công: 100% (120/120).
 
 Toàn bộ bài kiểm thử đã thực hiện thành công trên
 môi trường phát triển cục bộ, không ghi nhận bài
@@ -654,6 +726,43 @@ systemd trên VM2 vẫn cần được kiểm thử thực tế
 trong giai đoạn tích hợp tiếp theo.
 
 
+Kết quả kiểm tra ResourceWarning:
+
+```text
+Ran 120 tests in 0.445s
+
+OK
+```
+
+Không ghi nhận ResourceWarning trong log kiểm thử
+trên Windows với Python 3.11.9.
+
+Kết quả pytest toàn repository:
+
+```text
+collected 176 items
+
+176 passed in 2.06s
+```
+
+| Phạm vi kiểm thử | Kết quả | Tỷ lệ thành công |
+|---|---:|---:|
+| Heartbeat unittest | 120/120 | 100% |
+| Heartbeat trong pytest | 120/120 | 100% |
+| Correlator trong pytest | 56/56 | 100% |
+| Toàn repository pytest | 176/176 | 100% |
+
+Bộ kiểm thử Heartbeat gồm 100 test ban đầu,
+4 regression test trong lần review trước và
+16 test bổ sung trong lần xử lý feedback mới.
+
+Không ghi nhận lỗi hồi quy trong phạm vi
+bộ kiểm thử hiện có của repository.
+
+Bản sửa mới cần được kiểm thử lại trên Ubuntu
+của VM2 trước khi xác nhận kết quả tích hợp.
+
+
 ### 12.6. Nội dung kiểm thử tích hợp
 
 Các bài kiểm thử tích hợp tập trung vào:
@@ -664,7 +773,10 @@ Các bài kiểm thử tích hợp tập trung vào:
 - Retry sau khi gửi thất bại.
 - Không phát sinh Incident trùng lặp.
 - Gửi Recovery khi trạng thái khôi phục.
-- Xử lý Schedule End.
+- Xử lý Schedule End khi sự cố chưa khôi phục.
+- Gửi RECOVERY một lần khi khôi phục lúc 22:50.
+- Không phát sinh RECOVERY trùng lặp sau khi
+  kết thúc khung cảnh báo.
 - Kiểm tra giao diện cung cấp ba giá trị metrics.
 
 Hàm gửi Telegram được mô phỏng bằng Mock.
@@ -676,46 +788,68 @@ Telegram hoặc thu thập metrics thực tế trên VM2.
 
 ### 12.7. Xử lý feedback sau review Pull Request
 
-Sau khi trưởng nhóm kiểm tra mã nguồn và chạy lại
-bộ 100 test ban đầu, hai trường hợp biên được
-phát hiện và yêu cầu bổ sung trước khi merge.
+#### Lần review thứ nhất
 
-#### Feedback 1 – Xử lý IncompleteRead
+Bộ kiểm thử được nâng từ 100 lên 104 test.
 
-- Vấn đề: Alertmanager trả HTTP 200 nhưng kết nối
-  bị ngắt trong quá trình đọc body, khiến ngoại lệ
-  IncompleteRead thoát khỏi run_cycle().
-- Giải pháp: Bổ sung xử lý ngoại lệ IncompleteRead
-  trong check_heartbeat() và trả về UNREACHABLE.
-- Kết quả: Chu kỳ Heartbeat tiếp tục xử lý,
-  bộ đếm lỗi tăng 1 và metrics vẫn được tạo.
+Các thay đổi tập trung vào xử lý IncompleteRead
+và điều kiện phát sinh SCHEDULE_END tại 22:50.
 
-#### Feedback 2 – Xử lý SCHEDULE_END tại 22:50
+#### Lần review tiếp theo
 
-- Vấn đề: Incident được mở lúc 22:49:30 nhưng
-  khi kết quả kiểm tra trở về OK lúc 22:50,
-  Engine vẫn phát sinh SCHEDULE_END.
-- Giải pháp: Bổ sung điều kiện status != OK
-  trước khi phát sinh sự kiện SCHEDULE_END.
-- Kết quả: Không phát sinh SCHEDULE_END khi
-  hệ thống đã khôi phục. Nếu vẫn còn lỗi,
-  SCHEDULE_END được phát sinh đúng một lần.
+Theo feedback mới nhất tại PR #67:
 
-#### Kết quả kiểm thử bổ sung
+1. Bắt HTTPException và trả về UNREACHABLE.
+2. Vô hiệu hóa HTTP Redirect tự động.
+3. Xử lý tính liên tục của active-until.
+4. Phát sinh RECOVERY một lần khi Incident
+   khôi phục lúc 22:50 trước khi reset.
+5. Cập nhật tài liệu và kiểm thử toàn repository.
+
+Ngoài ra, theo phản hồi từ thành viên tích hợp
+trên VM2, bổ sung đóng tài nguyên HTTPError
+để hạn chế ResourceWarning.
+
+#### Kết quả regression test
 
 | Mã test | Nội dung | Kết quả |
 |---|---|---|
-| 101 | Phân loại IncompleteRead thành UNREACHABLE | PASS |
-| 102 | Kiểm tra run_cycle, bộ đếm lỗi và metrics khi gặp IncompleteRead | PASS |
-| 103 | Không phát sinh SCHEDULE_END khi kết quả OK lúc 22:50 | PASS |
-| 104 | Phát sinh SCHEDULE_END một lần khi vẫn còn lỗi lúc 22:50 | PASS |
+| 101-102 | IncompleteRead, bộ đếm lỗi và metrics | PASS |
+| 103 | RECOVERY một lần khi kết quả OK lúc 22:50 | PASS |
+| 104 | SCHEDULE_END một lần khi vẫn còn lỗi | PASS |
+| 105 | Đóng tài nguyên HTTPError | PASS |
+| 106 | Xử lý BadStatusLine | PASS |
+| 107 | Xử lý LineTooLong | PASS |
+| 108 | HTTP 302 không tự động chuyển hướng | PASS |
+| 109-111 | Tính liên tục của active-until qua ngày | PASS |
+| 112-113 | RECOVERY cuối lịch khi gửi thành công hoặc thất bại | PASS |
+| 114 | Tích hợp RECOVERY cuối lịch và metrics | PASS |
+| 115-117 | Thời điểm hết hạn active-until trong ngày | PASS |
+| 118-119 | Gia hạn active-until có hoặc không có gián đoạn | PASS |
+| 120 | Khoảng chuyển tiếp qua ngày được lịch cảnh báo bao phủ | PASS |
 
-Bổ sung 4 regression test nhằm kiểm chứng hai
-trường hợp biên được phát hiện trong quá trình review.
+Các lệnh kiểm thử regression:
 
-Các thay đổi tập trung vào xử lý ngoại lệ API
-và điều kiện kết thúc khung cảnh báo, không thay đổi
-giao diện tích hợp Telegram và metrics.
+```powershell
+python -B -m unittest discover -s monitoring/heartbeat -p "test_*.py" -k "test_10" -v
+python -B -m unittest discover -s monitoring/heartbeat -p "test_*.py" -k "test_11" -v
+python -B -m unittest discover -s monitoring/heartbeat -p "test_*.py" -k "test_120" -v
+```
+
+Kết quả lần lượt là 11/11, 11/11 và 1/1 test PASS.
+
+Ba bộ lọc bao gồm các test 100-120 và hai test
+10, 11 do cách unittest lọc tên test.
+
+Tổng cộng 23 lượt kiểm thử thành công, không phải
+23 test mới được bổ sung.
+
+So với bộ 104 test trước đó, bổ sung 16 test
+và cập nhật nội dung test 103.
+
+Các thay đổi không làm thay đổi giao diện
+tích hợp Telegram và dữ liệu metrics.
+
 
 ## 13. Minh chứng thực hiện
 
@@ -733,10 +867,14 @@ giao diện tích hợp Telegram và metrics.
 | 10 | `10-heartbeat-integration-unit-tests.png` | Kiểm thử tích hợp các module |
 | 11 | `11-heartbeat-review-regression-tests.png` | Kiểm thử 4 regression test sau review |
 | 12 | `12-heartbeat-review-all-unit-tests.png` | Kiểm thử toàn bộ 104 test sau khi sửa lỗi |
+| 13a | `13a-heartbeat-review-regression-tests.png` | Regression test nhóm test_10: 11/11 PASS |
+| 13b | `13b-heartbeat-review-regression-tests.png` | Regression test nhóm test_11: 11/11 PASS |
+| 13c | `13c-heartbeat-review-regression-tests.png` | Regression test 120: 1/1 PASS |
+| 14 | `14-heartbeat-resource-warning-validation.png` | Kiểm tra ResourceWarning: 120/120 PASS |
+| 15 | `15-heartbeat-full-repository-pytest.png` | Kiểm thử toàn repository: 176/176 PASS |
 
-Đường dẫn ảnh minh chứng sẽ được bổ sung sau khi
-tập hợp hình ảnh vào thư mục evidence chính thức
-của repository.
+Tất cả 17 ảnh minh chứng được lưu tại thư mục
+infra/evidence/16-12-2026/ của repository.
 
 
 ### 13.1. Kiểm thử API và phân loại trạng thái
@@ -787,6 +925,26 @@ của repository.
 
 ![Ảnh 12](../../infra/evidence/16-12-2026/12-heartbeat-review-all-unit-tests.png)
 
+### 13.13. Regression test nhóm test_10: 11/11 PASS
+
+![Ảnh 13a](../../infra/evidence/16-12-2026/13a-heartbeat-review-regression-tests.png)
+
+### 13.14. Regression test nhóm test_11: 11/11 PASS
+
+![Ảnh 13b](../../infra/evidence/16-12-2026/13b-heartbeat-review-regression-tests.png)
+
+### 13.15. Regression test 120: 1/1 PASS
+
+![Ảnh 13c](../../infra/evidence/16-12-2026/13c-heartbeat-review-regression-tests.png)
+
+### 13.16. Kiểm tra ResourceWarning: 120/120 PASS
+
+![Ảnh 14](../../infra/evidence/16-12-2026/14-heartbeat-resource-warning-validation.png)
+
+### 13.17. Kiểm thử toàn repository: 176/176 PASS
+
+![Ảnh 15](../../infra/evidence/16-12-2026/15-heartbeat-full-repository-pytest.png)
+
 Các hình ảnh trên minh chứng cho kết quả kiểm thử
 logic Heartbeat trên môi trường phát triển cục bộ.
 Việc kiểm thử Telegram và metrics thực tế trên VM2
@@ -797,9 +955,10 @@ sẽ được thực hiện trong giai đoạn tích hợp tiếp theo.
 
 ### 14.1. Giới hạn hiện tại
 
-- Chưa kiểm thử gửi Telegram thực tế trên VM2.
-- Chưa kiểm thử ghi file metrics thực tế.
-- Chưa triển khai và xác minh systemd service.
+- Bản sửa mới nhất trong phạm vi SCRUM-101
+  chưa được kiểm thử lại trên Ubuntu của VM2.
+- Chưa xác nhận gửi Telegram, ghi metrics và
+  vận hành systemd thực tế với bản sửa mới nhất.
 - Chưa thực hiện đầy đủ các kịch bản HB-1 đến HB-9
   trên môi trường máy ảo.
 - Chưa thực hiện soak test dài hạn.
@@ -814,50 +973,91 @@ sẽ được thực hiện trong giai đoạn tích hợp tiếp theo.
 - Thời điểm gửi Reminder hiện dựa trên thời điểm
   phát sinh sự kiện, không phải thời điểm Telegram
   xác nhận gửi thành công.
+- Việc xác định tính liên tục của active-until
+  sử dụng thời điểm sửa đổi cuối cùng của file (mtime).
+  Cơ chế này không thể tái dựng đầy đủ lịch sử
+  nếu file được thay đổi nhiều lần giữa hai lần kiểm tra.
+- RECOVERY tại thời điểm kết thúc lịch chỉ được
+  thử gửi một lần. Nếu gửi thất bại, hệ thống
+  không tiếp tục retry ngoài khung cảnh báo.
+  Chính sách này cần được xác nhận khi tích hợp.
+- Kết quả kiểm tra ResourceWarning hiện được
+  xác nhận trên Windows với Python 3.11.9,
+  chưa được xác nhận lại trên Ubuntu với Python 3.14.4.
 
 ### 14.2. Nội dung cần phối hợp
 
-- Thống nhất interface gửi Telegram.
-- Thống nhất chính sách retry và Schedule End.
-- Thống nhất cấu trúc package Python trên VM2.
-- Tích hợp file chạy chính và vòng lặp kiểm tra.
-- Cấu hình systemd service.
-- Cấu hình Node Exporter textfile collector.
+- Đồng bộ bản sửa mới nhất với thành viên phụ trách VM2.
+- Duy trì interface gửi Telegram và dữ liệu metrics
+  đã sử dụng trong quá trình phối hợp tích hợp.
+- Xác nhận chính sách retry, RECOVERY cuối lịch
+  và SCHEDULE_END.
+- Kiểm thử lại các module trên Ubuntu của VM2.
+- Kiểm tra ResourceWarning trên môi trường VM2.
+- Xác minh file chạy chính và vòng lặp kiểm tra.
+- Xác minh cấu hình systemd service.
+- Xác minh Node Exporter textfile collector.
 - Kiểm tra quyền truy cập file cấu hình và metrics.
-- Tích hợp Alert Rule HeartbeatStale trên VM1.
+- Phối hợp tích hợp Alert Rule HeartbeatStale trên VM1
+  trong phạm vi nhiệm vụ SCRUM-102.
 - Kiểm thử thực tế và ghi nhận minh chứng.
 - Hoàn thiện hướng dẫn triển khai và rollback.
 
-Các nội dung tích hợp trên VM1 và VM2 sẽ được
-tiếp tục trong các nhiệm vụ tiếp theo của Tuần 7.
+Các nội dung tích hợp trên VM1 và VM2 thuộc
+phạm vi các nhiệm vụ tiếp theo của Tuần 7,
+không được xem là kết quả hoàn thành của SCRUM-101.
 
 ## 15. Kết luận
 
-Nhiệm vụ đã xây dựng được các thành phần logic
-Heartbeat phục vụ phát hiện gián đoạn của hệ thống
-giám sát theo định hướng đặc tả RD-2.
+Nhiệm vụ SCRUM-101 đã xây dựng được các thành phần
+logic Heartbeat phục vụ phát hiện gián đoạn của
+hệ thống giám sát theo định hướng đặc tả RD-2.
 
 Mã nguồn được tổ chức thành các module độc lập,
 bao gồm kiểm tra API, phân loại trạng thái, quản lý
 sự cố, xử lý lịch hoạt động, ngoại lệ, điều phối
 sự kiện và cơ chế retry thông báo.
 
+Các nội dung đã được xử lý sau review PR #67 gồm:
+
+- Bắt HTTPException và phân loại UNREACHABLE.
+- Vô hiệu hóa HTTP Redirect tự động.
+- Đóng tài nguyên HTTPError để hạn chế ResourceWarning.
+- Xử lý tính liên tục của active-until trong ngày
+  và qua các ngày khác nhau.
+- Phát sinh RECOVERY một lần khi Incident khôi phục
+  tại thời điểm kết thúc lịch 22:50.
+- Duy trì SCHEDULE_END khi sự cố chưa khôi phục.
+- Bổ sung regression test và cập nhật tài liệu.
+
 Giao diện cung cấp dữ liệu metrics và gửi thông báo
-được thiết kế nhằm hỗ trợ phối hợp triển khai
-Heartbeat trên VM2.
+được giữ nguyên nhằm hỗ trợ quá trình phối hợp
+tích hợp Heartbeat trên VM2.
 
-Bộ kiểm thử cục bộ gồm 104 bài Unit Test và
-Integration Test, bao gồm 100 test ban đầu và
-4 regression test bổ sung sau review.
+Bộ kiểm thử Heartbeat hiện gồm 120 bài Unit Test
+và Integration Test, bao gồm 100 test ban đầu,
+4 regression test trong lần review trước và
+16 test bổ sung trong lần xử lý feedback mới.
 
-Hai trường hợp biên liên quan đến IncompleteRead
-và SCHEDULE_END đã được xử lý và kiểm chứng
-bằng các bài kiểm thử bổ sung.
+Kết quả kiểm thử trên môi trường Windows:
+
+- Heartbeat unittest: 120/120 PASS.
+- Kiểm tra ResourceWarning: 120/120 PASS,
+  không ghi nhận ResourceWarning trong log.
+- Pytest toàn repository: 176/176 PASS,
+  bao gồm 120 test Heartbeat và 56 test Correlator.
+- Không ghi nhận lỗi hồi quy trong phạm vi
+  bộ kiểm thử hiện có của repository.
+- Tổng cộng 17 ảnh minh chứng kiểm thử.
 
 Kết quả hiện tại là cơ sở để tiếp tục tích hợp
 Heartbeat trên môi trường máy ảo, kiểm thử Telegram,
 tự giám sát bằng Prometheus và hoàn thiện tài liệu
 triển khai trong các nhiệm vụ tiếp theo.
+
+Bản sửa mới cần được kiểm thử lại trên Ubuntu
+của VM2 trước khi xác nhận kết quả tích hợp thực tế.
+
 
 ## 16. Xác nhận
 

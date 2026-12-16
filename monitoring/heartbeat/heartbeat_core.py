@@ -9,10 +9,18 @@ Check Alertmanager API and classify Watchdog status.
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from http.client import IncompleteRead
-from urllib.error import URLError
+from http.client import HTTPException
+from urllib.error import URLError, HTTPError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import build_opener, HTTPRedirectHandler
+
+
+class NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+urlopen = build_opener(NoRedirectHandler()).open
 
 
 # RD-2 draft parameters
@@ -109,7 +117,11 @@ def check_heartbeat(
 
             alerts = json.loads(response.read())
 
-    except (URLError, TimeoutError, OSError, IncompleteRead):
+    except HTTPError as exc:
+        exc.close()
+        return UNREACHABLE
+
+    except (URLError, TimeoutError, OSError, HTTPException):
         return UNREACHABLE
 
     except (ValueError, TypeError):
@@ -119,6 +131,7 @@ def check_heartbeat(
         alerts,
         stale_threshold=stale_threshold,
     )
+
 
 @dataclass
 class HeartbeatState:

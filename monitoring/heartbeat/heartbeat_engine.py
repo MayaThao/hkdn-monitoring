@@ -61,6 +61,7 @@ class HeartbeatEngine:
         self.previous_alerting_enabled = False
         self.previous_reason = None
         self.previous_check = None
+        self.previous_active_until = None
 
     def process_result(self, status, now=None):
         """Process a heartbeat result with schedule rules."""
@@ -84,6 +85,10 @@ class HeartbeatEngine:
 
         event = None
 
+        active_until = self.overrides.previous_overrides[
+            "active-until"
+        ]
+
         # Clear stale incidents if the previous
         # daily window was missed between checks.
         if self.previous_check is not None:
@@ -91,11 +96,102 @@ class HeartbeatEngine:
                 self.previous_check
             )
 
+            if previous_local.date() != local_now.date():
+                current_start, _ = (
+                    self.schedule.get_alerting_window(local_now)
+                )
+
+                continuous_override = (
+                    self.previous_reason == "FORCED_ACTIVE"
+                    and self.previous_active_until is not None
+                    and (
+                        self.previous_active_until >= local_now
+                        or (
+                            reason == "FORCED_ACTIVE"
+                            and self.overrides.override_modified_at[
+                                "active-until"
+                            ] is not None
+                            and self.overrides.override_modified_at[
+                                "active-until"
+                            ] <= self.previous_active_until
+                        )
+                        or (
+                            reason == "SCHEDULE_ACTIVE"
+                            and self.previous_active_until >= current_start
+                        )
+                    )
+                )
+
+                if (
+                    not continuous_override
+                    and self.previous_reason == "FORCED_ACTIVE"
+                    and self.previous_active_until is not None
+                    and reason == "FORCED_ACTIVE"
+                ):
+                    modified_at = self.overrides.override_modified_at[
+                        "active-until"
+                    ]
+
+                    window_start, window_end = (
+                        self.schedule.get_alerting_window(
+                            self.previous_active_until
+                        )
+                    )
+
+                    continuous_override = (
+                        modified_at is not None
+                        and window_start
+                        <= self.previous_active_until
+                        <= modified_at
+                        <= window_end
+                    )
+
+                if not continuous_override:
+                    self.state.reset_incident()
+
+            # Detect a gap between consecutive active overrides.
             if (
-                previous_local.date() != local_now.date()
-                and self.previous_reason != "FORCED_ACTIVE"
+                self.previous_reason == "FORCED_ACTIVE"
+                and self.previous_active_until is not None
+                and reason == "FORCED_ACTIVE"
             ):
-                self.state.reset_incident()
+                modified_at = self.overrides.override_modified_at[
+                    "active-until"
+                ]
+
+                if (
+                    modified_at is not None
+                    and modified_at > self.previous_active_until
+                ):
+                    window_start, window_end = (
+                        self.schedule.get_alerting_window(
+                            self.previous_active_until
+                        )
+                    )
+
+                    schedule_covers_gap = (
+                        window_start
+                        <= self.previous_active_until
+                        <= modified_at
+                        <= window_end
+                    )
+
+                    if not schedule_covers_gap:
+                        self.state.reset_incident()
+
+            # Detect an expired override followed by a gap
+            # before the current daily alerting window.
+            if (
+                self.previous_reason == "FORCED_ACTIVE"
+                and self.previous_active_until is not None
+                and reason == "SCHEDULE_ACTIVE"
+            ):
+                current_start, _ = (
+                    self.schedule.get_alerting_window(local_now)
+                )
+
+                if self.previous_active_until < current_start:
+                    self.state.reset_incident()
 
         if enabled:
             if not self.previous_alerting_enabled:
@@ -113,13 +209,18 @@ class HeartbeatEngine:
                 self.previous_alerting_enabled
                 and self.state.incident_active
                 and reason == "OUTSIDE_SCHEDULE"
-                and status !=OK
             ):
-                event = self.state.build_event(
-                    "SCHEDULE_END",
-                    status,
-                    now,
-                )
+                if status == OK:
+                    event = self.state.process_result(
+                        status,
+                        now=now,
+                    )
+                else:
+                    event = self.state.build_event(
+                        "SCHEDULE_END",
+                        status,
+                        now,
+                    )
 
             self.state.reset_incident()
 
@@ -135,6 +236,7 @@ class HeartbeatEngine:
         self.previous_alerting_enabled = enabled
         self.previous_reason = reason
         self.previous_check = now
+        self.previous_active_until = active_until
 
 
 

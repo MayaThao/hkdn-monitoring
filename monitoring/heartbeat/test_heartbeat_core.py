@@ -4,10 +4,11 @@ N4.7 - RD-2 Heartbeat Core Unit Tests
 Group 2 - Chung Tieu Phi
 """
 
+import io
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
-from http.client import IncompleteRead
+from http.client import IncompleteRead, BadStatusLine, LineTooLong
 from unittest.mock import patch, MagicMock
 from urllib.error import URLError, HTTPError
 
@@ -199,11 +200,110 @@ class TestHeartbeatCore(unittest.TestCase):
             UNREACHABLE,
         )
 
+
+
+
+    @patch("monitoring.heartbeat.heartbeat_core.urlopen")
+    def test_105_api_http_error_closes_response(self, mock_urlopen):
+        response = io.BytesIO(b"Service Unavailable")
+
+        mock_urlopen.side_effect = HTTPError(
+            url="http://localhost:9093/api/v2/alerts",
+            code=503,
+            msg="Service Unavailable",
+            hdrs=None,
+            fp=response,
+        )
+
+        self.assertEqual(
+            check_heartbeat(),
+            UNREACHABLE,
+        )
+
+        self.assertTrue(response.closed)
+
+
+    @patch("monitoring.heartbeat.heartbeat_core.urlopen")
+    def test_106_api_bad_status_line(self, mock_urlopen):
+        mock_urlopen.side_effect = BadStatusLine(
+            "Invalid HTTP response"
+        )
+
+        self.assertEqual(
+            check_heartbeat(),
+            UNREACHABLE,
+        )
+
+    @patch("monitoring.heartbeat.heartbeat_core.urlopen")
+    def test_107_api_line_too_long(self, mock_urlopen):
+        mock_urlopen.side_effect = LineTooLong(
+            "header line"
+        )
+
+        self.assertEqual(
+            check_heartbeat(),
+            UNREACHABLE,
+        )
+
+
+    def test_108_api_redirect_is_unreachable(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from threading import Thread
+
+        requests = []
+
+        class RedirectHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(self.path)
+
+                if self.path.startswith("/api/v2/alerts"):
+                    self.send_response(302)
+                    self.send_header("Location", "/redirected")
+                    self.end_headers()
+                    return
+
+                payload = json.dumps([{
+                    "labels": {"alertname": "Watchdog"},
+                    "status": {"state": "active"},
+                    "updatedAt": datetime.now(timezone.utc).isoformat(),
+                }]).encode("utf-8")
+
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), RedirectHandler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        try:
+            base_url = f"http://127.0.0.1:{server.server_port}"
+
+            self.assertEqual(
+                check_heartbeat(base_url=base_url),
+                UNREACHABLE,
+            )
+
+            self.assertEqual(len(requests), 1)
+            self.assertTrue(
+                requests[0].startswith("/api/v2/alerts")
+            )
+
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+
 class TestHeartbeatState(unittest.TestCase):
 
     def setUp(self):
         self.state = HeartbeatState()
-
         self.now = datetime(
             2026, 12, 15, 9, 15, 0,
             tzinfo=timezone.utc,

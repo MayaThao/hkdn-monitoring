@@ -30,6 +30,11 @@ class HeartbeatOverrides:
         self.schedule = schedule or HeartbeatSchedule()
         self.override_dir = Path(override_dir)
 
+        self.override_modified_at = {
+            "pause-until": None,
+            "active-until": None,
+        }
+
         self.previous_overrides = {
             "pause-until": None,
             "active-until": None,
@@ -37,6 +42,8 @@ class HeartbeatOverrides:
 
     def read_override(self, name, now):
         """Read and validate an override file."""
+
+        self.override_modified_at[name] = None
 
         path = self.override_dir / name
 
@@ -103,6 +110,8 @@ class HeartbeatOverrides:
 
             if expires_at <= local_now:
                 return None
+
+            self.override_modified_at[name] = created_at
 
             return expires_at
 

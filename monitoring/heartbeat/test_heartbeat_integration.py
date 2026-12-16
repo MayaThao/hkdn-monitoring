@@ -328,5 +328,66 @@ class TestHeartbeatIntegration(unittest.TestCase):
         )
 
 
+    def test_114_recovery_notification_at_schedule_end(self):
+        self.now = datetime.fromisoformat(
+            "2026-12-16T22:48:30+07:00"
+        )
+
+        incident, sent = self.trigger_incident()
+
+        self.assertEqual(
+            incident["event"]["event"], "INCIDENT"
+        )
+        self.assertTrue(sent)
+        self.assertEqual(self.sender.call_count, 1)
+
+        result, sent = self.run_cycle(
+            OK,
+            seconds=90,
+        )
+
+        self.assertEqual(
+            result["event"]["event"], "RECOVERY"
+        )
+        self.assertTrue(sent)
+        self.assertFalse(result["alerting_enabled"])
+        self.assertFalse(result["incident_active"])
+        self.assertEqual(result["failure_count"], 0)
+
+        self.assertEqual(
+            result["alerting_reason"],
+            "OUTSIDE_SCHEDULE",
+        )
+
+        self.assertEqual(
+            result["metrics"]["heartbeat_status"], 1
+        )
+        self.assertEqual(
+            result["metrics"]["heartbeat_alerting_enabled"], 0
+        )
+
+        self.assertEqual(self.sender.call_count, 2)
+
+        message = self.sender.call_args.args[0]
+
+        self.assertTrue(
+            message.startswith("[HEARTBEAT] RECOVERY")
+        )
+
+        for seconds in (120, 150):
+            result, sent = self.run_cycle(
+                OK,
+                seconds=seconds,
+            )
+
+            self.assertIsNone(result["event"])
+            self.assertIsNone(sent)
+
+        self.assertEqual(self.sender.call_count, 2)
+        self.assertIsNone(
+            self.notification.pending_event
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
