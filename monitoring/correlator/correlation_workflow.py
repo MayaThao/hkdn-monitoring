@@ -64,8 +64,12 @@ class CorrelationWorkflow:
                 self._history[incident_id] = IncidentHistory(
                     opened_at=timestamp,
                     opened_at_tick=now,
-                    rebuilt_after_restart=replayed,
                 )
+            history = self._history[incident_id]
+            history.rebuilt_after_restart |= replayed
+            for absorbed_id in result.absorbed_incident_ids:
+                absorbed = self._history.pop(absorbed_id)
+                history.rebuilt_after_restart |= absorbed.rebuilt_after_restart
 
         if result.closed_incident is not None:
             self._finish(result.closed_incident, now=now, timestamp=timestamp)
@@ -89,6 +93,7 @@ class CorrelationWorkflow:
                 rebuilt_after_restart=history.rebuilt_after_restart,
             )
             if self._notifier.deliver(message):
+                assessment.incident.notification_sent = True
                 history.notification_times.append(timestamp)
 
     def _finish(self, incident: Incident, *, now: float, timestamp: str) -> None:

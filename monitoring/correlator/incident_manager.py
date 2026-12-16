@@ -4,9 +4,9 @@ from itertools import count
 from monitoring.correlator.incident import AlertKey, Incident
 
 
-SelectIncident = Callable[
+SelectIncidents = Callable[
     [tuple[Incident, ...], Mapping[str, object]],
-    Incident | None,
+    Incident | tuple[Incident, ...] | None,
 ]
 
 
@@ -15,7 +15,7 @@ class IncidentManager:
 
     def __init__(
         self,
-        select_incident: SelectIncident,
+        select_incident: SelectIncidents,
         window_seconds: float = 60.0,
     ) -> None:
         self._select_incident = select_incident
@@ -30,12 +30,43 @@ class IncidentManager:
         alert: Mapping[str, object],
         received_at: float,
     ) -> Incident:
-        incident = self._select_incident(
+        incident, _ = self.assign_firing(key, alert, received_at)
+        return incident
+
+    def assign_firing(
+        self,
+        key: AlertKey,
+        alert: Mapping[str, object],
+        received_at: float,
+    ) -> tuple[Incident, tuple[str, ...]]:
+        matches = self._select_incident(
             tuple(self._open_incidents.values()),
             alert,
         )
+        if isinstance(matches, Incident):
+            matches = (matches,)
 
-        if incident is None:
+        absorbed = []
+        if matches:
+            pending = tuple(
+                match for match in matches
+                if not match.correlation_started and received_at < match.window_deadline
+            )
+            notified = tuple(match for match in matches if match.notification_sent)
+            incident = min(
+                notified or pending or matches,
+                key=lambda match: match.window_deadline,
+            )
+            for other in pending:
+                if other is incident:
+                    continue
+                incident.alerts.update(other.alerts)
+                incident.active_keys.update(other.active_keys)
+                for active_key in other.active_keys:
+                    self._alert_incidents[active_key] = incident
+                del self._open_incidents[other.incident_id]
+                absorbed.append(other.incident_id)
+        else:
             incident = Incident(
                 incident_id=f"incident-{next(self._incident_ids)}",
                 window_deadline=received_at + self._window_seconds,
@@ -44,7 +75,7 @@ class IncidentManager:
 
         incident.add_firing(key, alert)
         self._alert_incidents[key] = incident
-        return incident
+        return incident, tuple(absorbed)
 
     def resolve(self, key: AlertKey) -> Incident | None:
         incident = self._alert_incidents.pop(key, None)

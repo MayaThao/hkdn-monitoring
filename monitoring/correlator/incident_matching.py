@@ -14,44 +14,64 @@ def _services_for(topology: Topology, location: AlertLocation) -> tuple[str, ...
     return ()
 
 
+def select_matching_incidents(
+    topology: Topology,
+    incidents: tuple[Incident, ...],
+    alert: Mapping[str, object],
+) -> tuple[Incident, ...]:
+    return tuple(incident for _, incident in _ranked_matches(topology, incidents, alert))
+
+
 def select_matching_incident(
     topology: Topology,
     incidents: tuple[Incident, ...],
     alert: Mapping[str, object],
 ) -> Incident | None:
+    matches = _ranked_matches(topology, incidents, alert)
+    return max(matches, key=lambda match: match[0])[1] if matches else None
+
+
+def _ranked_matches(
+    topology: Topology,
+    incidents: tuple[Incident, ...],
+    alert: Mapping[str, object],
+) -> tuple[tuple[int, Incident], ...]:
     incoming = topology.locate(alert)
     if incoming is None:
-        return None
+        return ()
 
     incoming_services = set(_services_for(topology, incoming))
     incoming_affected = topology.affected_services(incoming_services)
-    rack_match = None
-    dependency_match = None
+    matches = []
 
     for incident in incidents:
+        rank = 0
         for existing_alert in incident.alerts.values():
             existing = topology.locate(existing_alert)
             if existing is None:
                 continue
 
             if existing.host == incoming.host:
-                return incident
+                rank = 3
+                break
 
             if (
-                rack_match is None
-                and incoming.scenario == "AS-04"
+                incoming.scenario == "AS-04"
                 and existing.scenario == "AS-04"
                 and incoming.site == existing.site
                 and incoming.rack == existing.rack
             ):
-                rack_match = incident
+                rank = 2
+                continue
 
-            if dependency_match is None and incoming_services:
+            if not rank and incoming_services:
                 existing_services = set(_services_for(topology, existing))
                 if (
                     existing_services & incoming_affected
                     or incoming_services & topology.affected_services(existing_services)
                 ):
-                    dependency_match = incident
+                    rank = 1
+        if rank:
+            matches.append((rank, incident))
 
-    return rack_match or dependency_match
+    return tuple(matches)

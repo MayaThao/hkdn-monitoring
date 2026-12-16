@@ -13,7 +13,7 @@ from monitoring.correlator.correlation_runtime import (
 from monitoring.correlator.correlation_service import CorrelationService
 from monitoring.correlator.correlation_workflow import CorrelationWorkflow
 from monitoring.correlator.incident_manager import IncidentManager
-from monitoring.correlator.incident_matching import select_matching_incident
+from monitoring.correlator.incident_matching import select_matching_incidents
 from monitoring.correlator.incident_metrics import IncidentMetrics
 from monitoring.correlator.incident_notifier import IncidentNotifier
 from monitoring.correlator.topology import Topology
@@ -43,7 +43,7 @@ def build_correlation_runtime(
 
     metrics = IncidentMetrics(registry)
     incidents = IncidentManager(
-        partial(select_matching_incident, topology),
+        partial(select_matching_incidents, topology),
         window_seconds=window_seconds,
     )
     service = CorrelationService(incidents, metrics=metrics)

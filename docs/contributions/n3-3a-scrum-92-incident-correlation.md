@@ -163,7 +163,13 @@ $jsonLine | ConvertFrom-Json | ConvertTo-Json -Depth 8
 
 **Điểm còn mở với AS-07.** Trong lần đối chiếu trên bản dựng dùng đúng hai commit phụ thuộc, POST trực tiếp hai payload AS-07 riêng biệt, cùng host `vm-db`, đều trả HTTP 200 với trạng thái `located`. Gọi resolver cho từng alert đã chuẩn hóa đều cho R3 với nguyên nhân `db`, kể cả khi alert là `MySQLExporterCannotConnect` mức warning. Kết quả này chưa đáp ứng hành vi phòng vệ đề xuất của PR #62 nếu route cấu hình sai. Cần chốt phần lọc ở route C3 với Đức và phần xử lý khi payload lọt vào Correlator với Nguyệt/My trước khi nghiệm thu C3. Minh chứng CR1 và 208 test Windows ở trên tương ứng với phạm vi kiểm thử đã ghi.
 
-## 7. Bàn giao trước khi push
+## 7. Kết quả xử lý sau review PR #69
+
+- **Ghép Web và Database.** Ba POST `AS-09 vm-web → MySQLUnavailable vm-db → AS-05 vm-web` trong cửa sổ 60 giây tạo một incident và một tin R3, phạm vi ảnh hưởng gồm Web. Incident hợp nhất giữ ID và deadline sớm nhất. Test thứ hai kiểm tra trường hợp incident Database đã gửi tin: alert liên quan và incident exporter còn trong cửa sổ được nhập vào đó, giữ tổng số tin sự cố là một.
+- **Tin khôi phục và firing gửi lại.** Hành vi đề xuất để My review là chỉ phát tin khôi phục khi tin sự cố đã gửi thành công. Ca kết thúc trước 60 giây và ca gửi tin đầu thất bại đều đóng incident và ghi JSONL. Khóa đã đóng chặn firing gửi lại trong 300 giây của cùng tiến trình, trong khi một `startsAt` mới vẫn được nhận. Cửa sổ này độc lập với cửa sổ nhận diện replay sau khởi động.
+- **AS-07 warning.** Chờ Nguyệt thêm `excluded_alert` trong `topology.skip_reason()` ở PR #65. Sau khi cập nhật nền, kiểm tra cả webhook và resolver với warning `MySQLExporterCannotConnect`: webhook trả `skipped` kèm payload gốc, resolver không khớp R3, không mở incident. `MySQLUnavailable` vẫn áp dụng R3. Route C3 và Telegram thuộc phạm vi tuần 10.
+
+## 8. Bàn giao trước khi push
 
 - Kiểm tra sáu liên kết ảnh và liên kết log trỏ đúng các file trong cùng commit tài liệu.
 - Kiểm tra các file sẽ stage gồm tài liệu và thư mục minh chứng của SCRUM-92. Dùng `git diff --cached --check` và `git diff --cached --stat` để soát trước commit tài liệu.

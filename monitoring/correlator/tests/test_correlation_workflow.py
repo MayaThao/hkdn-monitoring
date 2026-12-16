@@ -127,3 +127,47 @@ def test_only_replayed_incident_has_restart_notice(tmp_path, replayed):
     assert messages[0].startswith("[CRITICAL] Sự cố vm-db")
     restart_notice = "Sự cố được dựng lại sau khi dịch vụ khởi động lại."
     assert (restart_notice in messages[0]) is replayed
+
+
+@pytest.mark.parametrize(
+    ("resolved_at", "attempts", "expected_rule"),
+    [(130.0, 0, None), (170.0, 1, "R2")],
+)
+def test_recovery_requires_a_successfully_sent_initial_message(
+    tmp_path, resolved_at, attempts, expected_rule
+):
+    messages = []
+    log_path = tmp_path / "incidents.jsonl"
+
+    def fail_delivery(message):
+        messages.append(message)
+        return False
+
+    registry = CollectorRegistry()
+    metrics = IncidentMetrics(registry)
+    workflow = CorrelationWorkflow(
+        CorrelationService(IncidentManager(lambda incidents, alert: ())),
+        IncidentNotifier(fail_delivery, metrics),
+        lambda alerts: {"rule": "R2", "root_cause": "vm-db"},
+        log_path=log_path,
+    )
+    alert = {
+        "fingerprint": "host-down",
+        "startsAt": "2026-12-15T10:00:00Z",
+        "scenario": "AS-04",
+        "status": "firing",
+    }
+    workflow.record(alert, now=100.0, timestamp="2026-12-15T10:00:00Z")
+    workflow.record(
+        {**alert, "status": "resolved"},
+        now=resolved_at,
+        timestamp="2026-12-15T10:01:00Z",
+    )
+    workflow.poll(now=200.0, timestamp="2026-12-15T10:02:00Z")
+
+    assert len(messages) == attempts
+    assert all(not message.startswith("[RESOLVED]") for message in messages)
+    assert registry.get_sample_value("correlator_notification_failures_total") == attempts
+    record = json.loads(log_path.read_text(encoding="utf-8"))
+    assert record["rule"] == expected_rule
+    assert record["notifications_sent"] == 0

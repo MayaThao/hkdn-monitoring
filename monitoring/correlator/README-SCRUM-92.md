@@ -2,10 +2,11 @@
 
 Correlator nhận Alertmanager webhook v4 tại `POST /webhook`. Topology phân loại cảnh báo trước khi đưa kết quả `located` vào runtime; cảnh báo bị bỏ qua hoặc sai dữ liệu vẫn có kết quả riêng trong HTTP response.
 
-- Trạng thái trong bộ nhớ dùng khóa `(fingerprint, startsAt)`. Firing lặp không thêm cảnh báo; cùng fingerprint với `startsAt` mới được xem là lần phát sinh mới.
+- Trạng thái trong bộ nhớ dùng khóa `(fingerprint, startsAt)`. Trong 300 giây sau khi sự cố đóng, firing gửi lại cùng khóa được bỏ qua. Cùng fingerprint với `startsAt` mới vẫn là lần phát sinh khác.
 - Firing đầu tiên bắt đầu cửa sổ gom 60 giây. Các cảnh báo liên quan được nhóm theo máy, rack hoặc quan hệ phụ thuộc dịch vụ. Khi hết cửa sổ, runtime dùng topology và resolver R1–R5 để xác định nguyên nhân và ảnh hưởng.
 - Cảnh báo liên quan đến muộn được bổ sung vào incident đang mở. Incident đóng sau lần resolved cuối. Nếu đã phát thông báo sự cố thành công, workflow phát một thông báo khôi phục và ghi một dòng JSONL khi đóng.
-- Trong 300 giây đầu sau khi khởi động, firing có `startsAt` trước lúc khởi động được xem là dấu hiệu replay. Khi firing này mở incident, nội dung thông báo ghi rõ sự cố được dựng lại. Webhook v4 không có cờ replay.
+- Khi một alert khớp nhiều incident còn trong cửa sổ, Correlator gộp chúng và giữ ID cùng deadline của incident mở sớm nhất. Nếu đã có incident phát thông báo, các incident khớp còn trong cửa sổ được nhập vào incident đó. Những incident đã phát thông báo riêng giữ lịch sử riêng.
+- Trong 300 giây đầu sau khi khởi động, firing có `startsAt` trước lúc khởi động được xem là dấu hiệu replay. Nếu incident chứa alert replay trước lúc phát thông báo, nội dung ghi rõ sự cố được dựng lại. Webhook v4 không có cờ replay. Cửa sổ chống gửi lặp sau khi đóng được tính riêng, trong cùng tiến trình.
 - `GET /metrics` công bố `correlator_alerts_received_total`, `correlator_incidents_total`, `correlator_notifications_sent_total`, `correlator_notification_failures_total` và `correlator_open_incidents`.
 
 ## Chạy và kiểm tra
