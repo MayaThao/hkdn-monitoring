@@ -1,0 +1,30 @@
+[Unit]
+Description=HKDN RD-2 Heartbeat Monitoring Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+
+User=suong
+Group=suong
+
+WorkingDirectory=/opt/hkdn-monitoring
+
+EnvironmentFile=/etc/heartbeat/heartbeat.env
+Environment=PYTHONPATH=/opt/hkdn-monitoring
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+ExecStart=/usr/bin/python3 -B -m monitoring.heartbeat.heartbeat_runner
+
+Restart=on-failure
+RestartSec=10
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
