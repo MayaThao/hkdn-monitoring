@@ -9,7 +9,7 @@ from monitoring.correlator.incident_manager import IncidentManager
 from monitoring.correlator.incident_metrics import IncidentMetrics
 
 logger = logging.getLogger(__name__)
-RECENTLY_CLOSED_SECONDS = 300.0
+RECENTLY_CLOSED_SECONDS = 600.0
 
 ResolveRootCause = Callable[
     [list[dict[str, object]]],
@@ -22,12 +22,14 @@ class IncidentAssessment:
     incident: Incident
     root_cause: Mapping[str, object]
 
+
 @dataclass(frozen=True)
 class CorrelationResult:
     status: AlertUpdate
     closed_incident: Incident | None = None
     incident: Incident | None = None
     absorbed_incident_ids: tuple[str, ...] = ()
+
 
 class CorrelationService:
     """Process a normalized alert that has been located in the topology."""
@@ -62,7 +64,9 @@ class CorrelationService:
             incident, absorbed = self._incidents.assign_firing(key, alert, received_at)
             self._update_open_incidents()
             return CorrelationResult(
-                status=status, incident=incident, absorbed_incident_ids=absorbed
+                status=status,
+                incident=incident,
+                absorbed_incident_ids=absorbed,
             )
 
         if status == "resolved":
@@ -101,15 +105,17 @@ class CorrelationService:
                 )
                 continue
 
-            rule = result.get("rule")
-            if self._metrics is not None and isinstance(rule, str):
-                self._metrics.incidents.labels(rule=rule).inc()
-
+            self.record_assessment(result)
             assessments.append(
                 IncidentAssessment(incident=incident, root_cause=result)
             )
 
         return assessments
+
+    def record_assessment(self, result: Mapping[str, object]) -> None:
+        rule = result.get("rule")
+        if self._metrics is not None and isinstance(rule, str):
+            self._metrics.incidents.labels(rule=rule).inc()
 
     def _expire_closed_alerts(self, now: float) -> None:
         while self._closed_expirations and self._closed_expirations[0][0] <= now:

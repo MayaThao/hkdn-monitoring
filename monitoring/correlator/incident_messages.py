@@ -55,3 +55,31 @@ def format_recovery_message(
         f"[RESOLVED] {title} đã khôi phục\n"
         f"Thời gian gián đoạn: {minutes} phút {seconds} giây"
     )
+
+
+def format_combined_recovery_message(
+    incident: Incident,
+    root_cause: Mapping[str, object],
+    *,
+    opened_at: str,
+    resolved_at: str,
+    duration_seconds: float,
+) -> str:
+    title = root_cause.get("title") or f"Sự cố {incident.incident_id}"
+    description = (
+        root_cause.get("description")
+        or root_cause.get("root_cause")
+        or "Chưa xác định"
+    )
+    affected = root_cause.get("affected")
+    affected_names = (
+        ", ".join(map(str, affected)) if isinstance(affected, (list, tuple)) else ""
+    )
+    minutes, seconds = divmod(max(0, int(duration_seconds)), 60)
+    return "\n".join([
+        f"[RESOLVED] {title} đã xảy ra và tự khôi phục",
+        f"Nguyên nhân gốc: {description}",
+        f"Ảnh hưởng: {affected_names or 'Không ghi nhận'}",
+        f"Bắt đầu: {opened_at} – Khôi phục: {resolved_at}",
+        f"Thời gian gián đoạn: {minutes} phút {seconds} giây",
+    ])

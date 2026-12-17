@@ -36,11 +36,11 @@ def test_two_host_down_alerts_in_same_rack_are_grouped(topology):
     assert select_matching_incident(topology, (incident,), incoming) is incident
 
 
-def test_exporter_errors_on_different_hosts_are_not_grouped_by_rack(topology):
+def test_exporter_errors_in_same_rack_match_before_notification(topology):
     incident = open_incident("AS-09", "vm-web")
     incoming = {"scenario": "AS-09", "host": "vm-db"}
 
-    assert select_matching_incident(topology, (incident,), incoming) is None
+    assert select_matching_incident(topology, (incident,), incoming) is incident
 
 
 @pytest.mark.parametrize(
@@ -66,8 +66,25 @@ def test_web_alert_joins_database_host_down_incident(topology):
     assert select_matching_incident(topology, (incident,), incoming) is incident
 
 
-def test_database_alert_does_not_join_unrelated_web_exporter_failure(topology):
+def test_database_alert_matches_same_rack_only_before_exporter_notification(topology):
     incident = open_incident("AS-09", "vm-web")
-    incoming = {"scenario": "AS-07", "host": "vm-db"}
+    incoming = {
+        "scenario": "AS-07",
+        "host": "vm-db",
+        "alertname": "MySQLUnavailable",
+    }
 
+    # Trong cửa sổ gom, hai cảnh báo cùng rack được ghép.
+    assert select_matching_incident(topology, (incident,), incoming) is incident
+
+    # Sau tin R5, lỗi Database không được giải thích bởi lỗi exporter.
+    incident.notification_sent = True
+    incident.notified_root_cause = {
+        "rule": "R5",
+        "root_cause_type": "exporter",
+        "root_cause": "vm-web",
+        "root_causes": ["vm-web"],
+        "affected": [],
+        "affected_hosts": [],
+    }
     assert select_matching_incident(topology, (incident,), incoming) is None

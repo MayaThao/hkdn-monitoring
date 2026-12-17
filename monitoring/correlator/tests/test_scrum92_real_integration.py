@@ -143,9 +143,15 @@ def test_web_alert_joins_database_and_exporter_incidents(tmp_path, database_alre
         post(database)
 
     now += 10
-    assert b"correlator_open_incidents 2.0" in client.get("/metrics").data
+
+    # Đã nhận AS-09 và AS-07 cùng rack, chưa nhận AS-05.
+    before_web = client.get("/metrics").data
+    assert b"correlator_open_incidents 1.0" in before_web
+
+    # AS-05 nhập vào incident hiện có, số incident vẫn là 1.
     post(web)
-    assert b"correlator_open_incidents 1.0" in client.get("/metrics").data
+    after_web = client.get("/metrics").data
+    assert b"correlator_open_incidents 1.0" in after_web
 
     if not database_already_notified:
         now = 159.9
@@ -171,3 +177,133 @@ def test_web_alert_joins_database_and_exporter_incidents(tmp_path, database_alre
     assert record["rule"] == "R3"
     assert len(record["alerts"]) == 3
     assert {alert["status"] for alert in record["alerts"]} == {"resolved"}
+
+def test_cr6_database_failure_opens_new_incident_after_web_notification(tmp_path):
+    correlator = Path(__file__).resolve().parents[1]
+    fixtures = correlator / "tests" / "fixtures" / "alerts"
+    topology = load_topology(correlator / "topology.yml")
+
+    database_payload, web_payload = json.loads(
+        (fixtures / "cr2-dung-mysql-web-loi.json").read_text(encoding="utf-8")
+    )
+
+    app = create_app(locate=topology.locate, skip_reason=topology.skip_reason)
+    client = app.test_client()
+    messages = []
+    assessments = []
+    now = 100.0
+
+    def send(message):
+        messages.append(message)
+        return True
+
+    def resolve(alerts, topology):
+        result = find_root_cause(alerts, topology)
+        assessments.append(result)
+        return result
+
+    runtime = build_correlation_runtime(
+        registry=app.extensions["correlator_registry"],
+        topology=topology,
+        resolve_root_cause=resolve,
+        send_message=send,
+        log_path=tmp_path / "incidents.jsonl",
+        clock=lambda: now,
+    )
+    app.extensions["correlation_runtime"] = runtime
+
+    # Web lỗi trước. Sau 60 giây, Correlator đã gửi tin R4.
+    response = client.post("/webhook", json=web_payload)
+    assert response.status_code == 200
+    assert response.json["results"][0]["status"] == "located"
+
+    now = 160.0
+    runtime.poll()
+    assert [result["rule"] for result in assessments] == ["R4"]
+    assert len(messages) == 1
+
+    # Năm phút sau tin R4, Database mới lỗi. Sự cố Web vẫn đang mở.
+    now = 460.0
+    response = client.post("/webhook", json=database_payload)
+    assert response.status_code == 200
+    assert response.json["results"][0]["status"] == "located"
+
+    metrics = client.get("/metrics").data
+    assert b"correlator_open_incidents 2.0" in metrics
+    assert len(messages) == 1
+
+    # Incident Database có cửa sổ gom riêng, tính từ lúc nhận AS-07.
+    now = 519.9
+    runtime.poll()
+    assert len(messages) == 1
+
+    now = 520.0
+    runtime.poll()
+    assert [result["rule"] for result in assessments] == ["R4", "R3"]
+    assert assessments[1]["root_cause"] == "db"
+    assert "web" in assessments[1]["affected"]
+    assert len(messages) == 2
+
+def test_cr7_short_database_incident_sends_one_combined_recovery(tmp_path):
+    correlator = Path(__file__).resolve().parents[1]
+    fixture = correlator / "tests" / "fixtures" / "alerts" / "cr2-dung-mysql.json"
+    alert = json.loads(fixture.read_text(encoding="utf-8"))[0]["alerts"][0]
+    alert = {**alert, "startsAt": "2026-12-16T10:00:00Z"}
+
+    topology = load_topology(correlator / "topology.yml")
+    app = create_app(locate=topology.locate, skip_reason=topology.skip_reason)
+    client = app.test_client()
+    messages = []
+    log_path = tmp_path / "incidents.jsonl"
+    now = 100.0
+    timestamp = "2026-12-16T10:00:00Z"
+
+    def send(message):
+        messages.append(message)
+        return True
+
+    runtime = build_correlation_runtime(
+        registry=app.extensions["correlator_registry"],
+        topology=topology,
+        resolve_root_cause=find_root_cause,
+        send_message=send,
+        log_path=log_path,
+        clock=lambda: now,
+        timestamp=lambda: timestamp,
+    )
+    app.extensions["correlation_runtime"] = runtime
+
+    def post(item):
+        response = client.post("/webhook", json={"version": "4", "alerts": [item]})
+        assert response.status_code == 200
+        assert response.json["results"][0]["status"] == "located"
+
+    post(alert)
+
+    now = 130.0
+    timestamp = "2026-12-16T10:00:30Z"
+    post({**alert, "status": "resolved", "endsAt": timestamp})
+    assert b"correlator_open_incidents 0.0" in client.get("/metrics").data
+    assert messages == []
+
+    now = 159.9
+    runtime.poll()
+    assert messages == []
+
+    now = 160.0
+    timestamp = "2026-12-16T10:01:00Z"
+    runtime.poll()
+    assert len(messages) == 1
+    assert "đã xảy ra và tự khôi phục" in messages[0]
+    assert "30 giây" in messages[0]
+    assert "vm-db" in messages[0]
+    assert "web" in messages[0].lower()
+
+    now = 180.0
+    runtime.poll()
+    assert len(messages) == 1
+
+    record = json.loads(log_path.read_text(encoding="utf-8"))
+    assert record["rule"] == "R3"
+    assert record["notifications_sent"] == 1
+    assert record["alerts"][0]["status"] == "resolved"

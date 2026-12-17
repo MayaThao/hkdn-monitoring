@@ -5,8 +5,8 @@
 | Hạng mục | [SCRUM-92](https://hkdn-monitoring.atlassian.net/browse/SCRUM-92), Task 2 của N3-3A, tuần 7 |
 | Người thực hiện | Thanh Tuyền |
 | Ngày kiểm chứng | 16/12/2026 |
-| Phiên bản đã kiểm chứng | Commit `e265922` trên nhánh local `verify/scrum-92-startup` |
-| Kết quả | 208 test pass từ worktree sạch. Kiểm thử HTTP trên Windows kết thúc với mã thoát 0. |
+| Phiên bản đã kiểm chứng | `e265922` là mốc của bộ ảnh và log Windows. `81e0008` là bản sửa sau review trên nhánh `verify/scrum-92-startup`. |
+| Kết quả | Bản gốc: 208 test pass và smoke HTTP Windows thoát với mã 0. Bản sửa: **213 test pass trong 2,48 giây trên Windows**. |
 | Phụ thuộc | Receiver Flask và webhook Alertmanager v4 từ [PR #64 / SCRUM-91](https://github.com/MayaThao/hkdn-monitoring/pull/64) tại `d39563e`. Topology và bộ giải nguyên nhân R1–R5 từ [PR #65 / SCRUM-95](https://github.com/MayaThao/hkdn-monitoring/pull/65) tại `88ab8d2`. |
 | Đặc tả | [RD-3, mục 4.4–4.8](https://github.com/MayaThao/hkdn-monitoring/blob/5991e66/docs/design/rd2-rd3-specification.md) |
 
@@ -42,10 +42,10 @@ flowchart TD
     G --> H["Đóng, ghi JSONL và phát tin khôi phục nếu đã gửi tin sự cố"]
 ```
 
-- **Khử trùng.** Cùng fingerprint với `startsAt` mới là lần phát sinh riêng. Khi incident đóng, các khóa của incident được giải phóng khỏi bộ nhớ. `resolved` gửi lặp sau khi đóng không tạo thêm thông báo.
-- **Ghép incident.** Thứ tự ưu tiên là cùng host, hai alert AS-04 cùng site/rack, sau đó quan hệ phụ thuộc dịch vụ theo topology. Hai lỗi exporter ở hai host chỉ chung rack không đủ điều kiện gom. Alert liên quan đến muộn được nhập vào incident còn mở và giữ deadline ban đầu.
+- **Khử trùng.** Cùng fingerprint với `startsAt` mới là lần phát sinh riêng. Khi incident đóng, các khóa rời trạng thái active và được giữ thêm 300 giây trong bộ nhớ tiến trình để chặn firing gửi lại. `resolved` gửi lặp sau khi đóng không tạo thêm thông báo.
+- **Ghép incident.** Xét tất cả incident mở khớp theo host, cặp AS-04 cùng site/rack hoặc phụ thuộc dịch vụ. Nếu các incident khớp đều còn trong cửa sổ gom, giữ ID và deadline của incident mở sớm nhất. Nếu đã có incident phát tin, các incident khớp còn trong cửa sổ được nhập vào incident đã phát tin sớm nhất theo deadline. Những incident đã phát tin riêng giữ lịch sử riêng. Hai lỗi exporter khác host chỉ chung rack không đủ điều kiện gom.
 - **Deadline và khôi phục.** Poller đánh giá root cause sau cửa sổ 60 giây. Workflow ghi nhận thời điểm thông báo đã gửi thành công. Khi toàn bộ alert resolved, thông báo khôi phục được gửi nếu incident đã có thông báo sự cố thành công. Incident đóng được ghi JSONL kể cả khi không có thông báo thành công.
-- **Khởi động lại.** Trong 300 giây đầu sau khi khởi động, runtime coi firing có `startsAt` hợp lệ và sớm hơn thời điểm khởi động là dấu hiệu replay. Khi alert này mở incident, thông báo có ghi chú dựng lại sau khởi động. Đây là suy luận từ timestamp vì payload v4 không cung cấp cờ replay.
+- **Khởi động lại.** Trong 300 giây đầu sau khi khởi động, runtime coi firing có `startsAt` hợp lệ và sớm hơn thời điểm khởi động là dấu hiệu replay. Nếu incident nhận alert replay trước khi phát tin, nội dung tin ghi rõ sự cố được dựng lại. Cửa sổ chống gửi lặp sau khi đóng được tính riêng. Đây là suy luận từ timestamp vì payload v4 không cung cấp cờ replay.
 - **Quan sát.** Nhật ký mặc định là `monitoring/correlator/incidents.jsonl`. Dùng biến môi trường `CORRELATOR_INCIDENT_LOG` để chọn vị trí khác. Nhật ký ghi ID incident, thời điểm mở, rule, root cause, trạng thái các alert, thời điểm thông báo và số thông báo đã gửi thành công.
 
 | Metric tại `/metrics` | Ý nghĩa |
@@ -56,7 +56,7 @@ flowchart TD
 | `correlator_notifications_sent_total` | Số lần bộ gửi báo thành công. Trong lượt kiểm chứng là console. |
 | `correlator_notification_failures_total` | Số lần bộ gửi báo thất bại hoặc ném lỗi. |
 
-## 4. Kết quả đã xác nhận trên Windows
+## 4. Kết quả kiểm chứng trước và sau review
 
 | Kiểm tra | Kết quả quan sát |
 | --- | --- |
@@ -68,6 +68,8 @@ flowchart TD
 | Late alert và đóng incident | Alert AS-09 liên quan nhập cùng incident. Sau khi chỉ resolve alert đầu, incident còn mở. Sau khi resolve alert cuối và gửi lại resolved, số incident mở bằng 0. |
 | Console và log | 2 thông báo console, 0 lỗi gửi và đúng 1 bản ghi JSONL với `rule=R2`, `root_cause=vm-db`, hai alert `resolved`. |
 | Kết quả tiến trình kiểm thử HTTP | `Smoke exit code: 0`. Dữ liệu triệu chứng là payload tổng hợp cấp qua HTTP trên localhost. |
+| Sau bản sửa `81e0008`, toàn bộ suite trên Windows | 213 test pass trong 2,48 giây, gồm 5 ca hồi quy bổ sung. |
+| Bản sửa `81e0008`, smoke CR1 trong môi trường kiểm chứng Linux | R2 sau 61,3 giây. Sau resolved cuối có 0 incident mở, 2 thông báo console, 1 dòng JSONL và mã thoát 0. |
 
 Kiểm thử đơn vị và tích hợp còn bao phủ khóa mới với cùng fingerprint, thứ tự ghép theo topology, R1–R5, nhận diện replay và kết quả gửi thành công/thất bại. Smoke test Windows đo riêng luồng CR1 qua Flask, metrics và log.
 
@@ -90,7 +92,7 @@ $smoke = 'D:\Application\SCRUM-92-handoff\verify_correlator_http_windows.py'
 
 ## 5. Danh mục minh chứng
 
-Vị trí bản Markdown trong repo là `docs/contributions/n3-3a-scrum-92-incident-correlation.md`. Lưu ảnh và file log dưới `monitoring/evidence/2026-12-16/scrum-92-incident-correlation/`. Ảnh chụp ngày 16/12/2026
+Sáu ảnh và [log HTTP Windows](../../monitoring/evidence/2026-12-16/scrum-92-incident-correlation/SCRUM-92-http-windows.txt) ghi lại mốc `e265922` ngày 16/12/2026. Kết quả 213 test Windows của bản sửa `81e0008` được ghi riêng ở mục 4.
 
 | Minh chứng | Nội dung đã kiểm tra | Cách tái hiện |
 | --- | --- | --- |
@@ -168,6 +170,21 @@ $jsonLine | ConvertFrom-Json | ConvertTo-Json -Depth 8
 - **Ghép Web và Database.** Ba POST `AS-09 vm-web → MySQLUnavailable vm-db → AS-05 vm-web` trong cửa sổ 60 giây tạo một incident và một tin R3, phạm vi ảnh hưởng gồm Web. Incident hợp nhất giữ ID và deadline sớm nhất. Test thứ hai kiểm tra trường hợp incident Database đã gửi tin: alert liên quan và incident exporter còn trong cửa sổ được nhập vào đó, giữ tổng số tin sự cố là một.
 - **Tin khôi phục và firing gửi lại.** Hành vi đề xuất để My review là chỉ phát tin khôi phục khi tin sự cố đã gửi thành công. Ca kết thúc trước 60 giây và ca gửi tin đầu thất bại đều đóng incident và ghi JSONL. Khóa đã đóng chặn firing gửi lại trong 300 giây của cùng tiến trình, trong khi một `startsAt` mới vẫn được nhận. Cửa sổ này độc lập với cửa sổ nhận diện replay sau khởi động.
 - **AS-07 warning.** Chờ Nguyệt thêm `excluded_alert` trong `topology.skip_reason()` ở PR #65. Sau khi cập nhật nền, kiểm tra cả webhook và resolver với warning `MySQLExporterCannotConnect`: webhook trả `skipped` kèm payload gốc, resolver không khớp R3, không mở incident. `MySQLUnavailable` vẫn áp dụng R3. Route C3 và Telegram thuộc phạm vi tuần 10.
+
+Chạy riêng 5 ca hồi quy của bản sửa từ gốc repo:
+
+```powershell
+python -m pytest monitoring/correlator/tests -q -p no:cacheprovider -k "web_alert_joins_database_and_exporter_incidents or closed_firing_is_ignored_until_retry_window_expires or recovery_requires_a_successfully_sent_initial_message"
+```
+
+### Kiểm chứng sau khi cập nhật RD-3 v0.4
+
+- Windows: **217 test pass trong 3,81 giây**, gồm CR-6, CR-7 và các ca retry.
+- CR-6: Sau khi Web đã phát R4, lỗi Database mở incident riêng và phát R3.
+- CR-7: Alert resolved sau 30 giây. Đến deadline 60 giây, Correlator phát đúng một tin gộp, ghi thời gian gián đoạn 30 giây.
+- Sau lần gửi lỗi đầu tiên, poller thử lại 3 lần với khoảng chờ 5, 15 và 45 giây tính từ lần lỗi trước. Nếu incident đóng khi tin sự cố chưa gửi thành công, workflow hủy lượt retry của tin cũ và chuyển sang tin gộp.
+- Smoke CR-1 qua Flask trên Windows: HTTP 200, R2 cho `vm-db` sau 60,5 giây mà không cần webhook mới. Sau resolved cuối: 0 incident mở, 2 thông báo console và 1 dòng JSONL. Mã thoát 0. [Log smoke Windows v0.4](../../monitoring/evidence/2026-12-16/scrum-92-incident-correlation/SCRUM-92-http-windows-v04.txt)
+- AS-07 warning: Chờ bản `excluded_alert` từ PR #65 để kiểm chứng webhook và resolver trên cùng phiên bản tích hợp.
 
 ## 8. Bàn giao trước khi push
 

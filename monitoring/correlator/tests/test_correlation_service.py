@@ -156,13 +156,13 @@ def test_closed_firing_is_ignored_until_retry_window_expires():
     final = service.record({**firing, "status": "resolved"}, received_at=170)
     assert final.closed_incident is opened
 
-    duplicate = service.record(firing, received_at=469.9)
+    duplicate = service.record(firing, received_at=769.9)
     assert duplicate.status == "duplicate"
     assert duplicate.incident is None
 
     new_firing = {**firing, "startsAt": "2026-12-15T10:05:00Z"}
-    assert service.record(new_firing, received_at=469.9).status == "firing"
+    assert service.record(new_firing, received_at=769.9).status == "firing"
 
-    expired = service.record(firing, received_at=470)
+    expired = service.record(firing, received_at=770)
     assert expired.status == "firing"
     assert expired.incident is not opened

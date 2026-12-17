@@ -12,6 +12,7 @@ class Incident:
     active_keys: set[AlertKey] = field(default_factory=set)
     correlation_started: bool = False
     notification_sent: bool = False
+    notified_root_cause: Mapping[str, object] | None = None
 
     def add_firing(self, key: AlertKey, alert: Mapping[str, object]) -> None:
         self.alerts[key] = dict(alert)

@@ -30,6 +30,36 @@ def select_matching_incident(
     matches = _ranked_matches(topology, incidents, alert)
     return max(matches, key=lambda match: match[0])[1] if matches else None
 
+def _explained_by_reported_cause(
+    topology: Topology,
+    incoming: AlertLocation,
+    cause: Mapping[str, object],
+) -> bool:
+    root_type = cause.get("root_cause_type")
+    roots = cause.get("root_causes") or [cause.get("root_cause")]
+    affected_services = cause.get("affected") or []
+    affected_hosts = cause.get("affected_hosts") or []
+
+    if root_type == "rack" and incoming.rack in roots:
+        return True
+    if root_type == "host" and incoming.host in roots:
+        return True
+    if root_type == "service" and incoming.service in roots:
+        return True
+    if incoming.service is not None and incoming.service in affected_services:
+        return True
+
+    if incoming.layer == "exporter":
+        return (
+            (root_type == "exporter" and incoming.host in roots)
+            or incoming.host in affected_hosts
+            or any(
+                topology.host_of_service(service) == incoming.host
+                for service in affected_services
+            )
+        )
+
+    return False
 
 def _ranked_matches(
     topology: Topology,
@@ -45,6 +75,11 @@ def _ranked_matches(
     matches = []
 
     for incident in incidents:
+        if incident.notification_sent:
+            cause = incident.notified_root_cause or {}
+            if _explained_by_reported_cause(topology, incoming, cause):
+                matches.append((3, incident))
+            continue
         rank = 0
         for existing_alert in incident.alerts.values():
             existing = topology.locate(existing_alert)
@@ -56,9 +91,7 @@ def _ranked_matches(
                 break
 
             if (
-                incoming.scenario == "AS-04"
-                and existing.scenario == "AS-04"
-                and incoming.site == existing.site
+                incoming.site == existing.site
                 and incoming.rack == existing.rack
             ):
                 rank = 2
