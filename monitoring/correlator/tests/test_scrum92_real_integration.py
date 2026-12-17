@@ -308,32 +308,91 @@ def test_cr7_short_database_incident_sends_one_combined_recovery(tmp_path):
     assert record["notifications_sent"] == 1
     assert record["alerts"][0]["status"] == "resolved"
 
-def test_as07_exporter_warning_is_skipped_before_opening_incident(tmp_path):
+
+def test_late_web_alert_does_not_absorb_pending_host_down(tmp_path):
+    correlator = Path(__file__).resolve().parents[1]
+    fixtures = correlator / "tests" / "fixtures" / "alerts"
+    database, web = json.loads(
+        (fixtures / "cr2-dung-mysql-web-loi.json").read_text(encoding="utf-8")
+    )
+    host_down, _ = json.loads(
+        (fixtures / "cr3-tat-vm2-vm3.json").read_text(encoding="utf-8")
+    )
+    topology = load_topology(correlator / "topology.yml")
+    app = create_app(locate=topology.locate, skip_reason=topology.skip_reason)
+    client = app.test_client()
+    now = 100.0
+    assessments = []
+
+    def resolve(alerts, topo):
+        assessment = find_root_cause(alerts, topo)
+        assessments.append((assessment["rule"], assessment["root_cause"]))
+        return assessment
+
+    log_path = tmp_path / "incidents.jsonl"
+    runtime = build_correlation_runtime(
+        registry=app.extensions["correlator_registry"],
+        topology=topology,
+        resolve_root_cause=resolve,
+        send_message=lambda message: True,
+        log_path=log_path,
+        clock=lambda: now,
+    )
+    app.extensions["correlation_runtime"] = runtime
+
+    assert client.post("/webhook", json=database).status_code == 200
+    now = 160.0
+    runtime.poll()
+    assert assessments == [("R3", "db")]
+
+    now = 170.0
+    assert client.post("/webhook", json=host_down).status_code == 200
+    assert b"correlator_open_incidents 2.0" in client.get("/metrics").data
+
+    now = 180.0
+    assert client.post("/webhook", json=web).status_code == 200
+    assert b"correlator_open_incidents 2.0" in client.get("/metrics").data
+
+    now = 230.0
+    runtime.poll()
+    assert assessments == [("R3", "db"), ("R2", "vm-web")]
+    assert b"correlator_notifications_sent_total 2.0" in client.get("/metrics").data
+
+    resolved_host = {**host_down["alerts"][0], "status": "resolved"}
+    response = client.post("/webhook", json={"version": "4", "alerts": [resolved_host]})
+    assert response.status_code == 200
+    record = json.loads(log_path.read_text(encoding="utf-8"))
+    assert record["rule"] == "R2"
+    assert [alert["scenario"] for alert in record["alerts"]] == ["AS-04"]
+
+
+@pytest.mark.parametrize("alertname", ["MySQLExporterCannotConnect", "OtherDatabaseAlert", None])
+def test_as07_exporter_warning_is_skipped_before_opening_incident(tmp_path, alertname):
+    """Check the exporter warning and other AS-07 alerts outside the R3 contract."""
     correlator = Path(__file__).resolve().parents[1]
     fixture = correlator / "tests" / "fixtures" / "alerts" / "cr2-dung-mysql.json"
     critical = json.loads(fixture.read_text(encoding="utf-8"))[0]["alerts"][0]
-    warning = {
-        **critical,
-        "fingerprint": "mysql-exporter-warning",
-        "labels": {
-            **critical["labels"],
-            "alertname": "MySQLExporterCannotConnect",
-            "severity": "warning",
-        },
-    }
+    labels = {**critical["labels"]}
+    if alertname is None:
+        del labels["alertname"]
+    else:
+        labels["alertname"] = alertname
+    if alertname == "MySQLExporterCannotConnect":
+        labels["severity"] = "warning"
+    excluded = {**critical, "fingerprint": "excluded-as07", "labels": labels}
 
     app = create_app(
         config_override={"INCIDENT_LOG_PATH": str(tmp_path / "incidents.jsonl")}
     )
     client = app.test_client()
 
-    response = client.post("/webhook", json={"version": "4", "alerts": [warning]})
+    response = client.post("/webhook", json={"version": "4", "alerts": [excluded]})
     assert response.status_code == 200
 
     result = response.json["results"][0]
     assert result["status"] == "skipped"
     assert result["skip_reason"] == "excluded_alert"
-    assert result["raw"] == warning
+    assert result["raw"] == excluded
     assert b"correlator_open_incidents 0.0" in client.get("/metrics").data
 
     response = client.post("/webhook", json={"version": "4", "alerts": [critical]})

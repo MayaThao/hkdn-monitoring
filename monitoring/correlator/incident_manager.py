@@ -48,11 +48,13 @@ class IncidentManager:
 
         absorbed = []
         if matches:
-            pending = tuple(
+            notified = tuple(match for match in matches if match.notification_sent)
+            # A reported cause may explain the incoming alert without explaining
+            # the alerts in a separate incident that still needs assessment.
+            pending = () if notified else tuple(
                 match for match in matches
                 if not match.correlation_started and received_at < match.window_deadline
             )
-            notified = tuple(match for match in matches if match.notification_sent)
             incident = min(
                 notified or pending or matches,
                 key=lambda match: match.window_deadline,

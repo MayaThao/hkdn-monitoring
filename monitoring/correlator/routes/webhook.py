@@ -42,10 +42,7 @@ def process_webhook(
             })
             continue
 
-        alertname = normalized_alert.get("alertname")
-        reason = None
-        if isinstance(alertname, str):
-            reason = excluded_reason(normalized_alert)
+        reason = excluded_reason(normalized_alert)
 
         if reason is None and locate is None:
             logger.info(
