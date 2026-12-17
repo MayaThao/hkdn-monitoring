@@ -14,7 +14,17 @@ result = find_root_cause(incident_alerts, topo)
 
 `incident_alerts`: danh sách cảnh báo của sự cố, dạng đã chuẩn hóa (13 khóa đã thống nhất) hoặc alert gốc trong `alerts[]` của Alertmanager. Hàm không đổi dữ liệu đầu vào, không gửi tin, không đọc mạng.
 
-## 2. Thứ tự quy tắc
+## 2. Cảnh báo bị loại theo tên
+
+`excluded_reason(alert)` trả `"excluded_alert"` cho cảnh báo có `alertname` trong `EXCLUDED_ALERTNAMES` (hiện là `MySQLExporterCannotConnect`: AS-07 warning, exporter không đăng nhập được nhưng Database vẫn chạy, đặc tả v0.3 mục 4.5). `find_root_cause()` gọi hàm này trước `skip_reason()`; N3-3A gọi lại trước khi đưa cảnh báo vào workflow để không mở sự cố.
+
+```python
+from monitoring.correlator.rules import excluded_reason
+if excluded_reason(alert):   # "excluded_alert"
+    ...  # chuyển tiếp raw, ghi log, không mở incident
+```
+
+## 2a. Thứ tự quy tắc
 
 Chỉ cảnh báo `firing` dùng để xét điều kiện. Quy tắc đầu tiên khớp thì dừng.
 
@@ -43,7 +53,7 @@ R3/R4 viết theo `depends_on` trong `topology.yml` thay vì cố định mã AS
 | `severity` | `"critical"` | Mức cao nhất của cảnh báo firing đã gộp |
 | `started_at` | `"2026-12-14T09:01:15.000Z"` | `startsAt` sớm nhất |
 | `merged_alerts` | `[{fingerprint, alertname, scenario, host, status, startsAt}]` | Gồm cả cảnh báo đã resolved; dùng cho log JSON (mục 4.8) |
-| `passthrough` | `[{"reason": "out_of_scope", "alert": {...}}]` | Cảnh báo không tương quan; `reason` là `missing_host`, `missing_scenario`, `out_of_scope`, `unknown_host` hoặc `host_mismatch`; `alert` là bản `raw` để chuyển tiếp nguyên dạng |
+| `passthrough` | `[{"reason": "out_of_scope", "alert": {...}}]` | Cảnh báo không tương quan; `reason` là `excluded_alert`, `missing_host`, `missing_scenario`, `out_of_scope`, `unknown_host` hoặc `host_mismatch`; `alert` là bản `raw` để chuyển tiếp nguyên dạng |
 
 ## 4. Chạy thử với payload
 

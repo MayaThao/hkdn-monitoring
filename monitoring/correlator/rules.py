@@ -38,9 +38,23 @@ try:  # import theo package (N3-3A: from monitoring.correlator.rules import find
 except ImportError:  # chạy trực tiếp: python rules.py, hoặc test thêm thư mục correlator vào sys.path
     from topology import LAYER_EXPORTER, LAYER_HOST, LAYER_SERVICE, AlertLocation, Topology, load_topology
 
-__all__ = ["find_root_cause", "alerts_from_payloads", "RULES"]
+__all__ = [
+    "find_root_cause",
+    "alerts_from_payloads",
+    "excluded_reason",
+    "EXCLUDED_ALERTNAMES",
+    "SKIP_EXCLUDED_ALERT",
+    "RULES",
+]
 
 RULES = ("R1", "R2", "R3", "R4", "R5")
+
+# Cảnh báo cùng mã tình huống nhưng KHÔNG phải lỗi dịch vụ, không được dùng để kết luận nguyên nhân gốc.
+# MySQLExporterCannotConnect (AS-07, warning): cổng 3306 mở nhưng mysqld_exporter không đăng nhập được,
+# Database vẫn chạy (đặc tả v0.3 mục 4.5). Route C3 không đưa alert này vào dịch vụ; nếu vẫn lọt vào
+# thì chuyển tiếp nguyên dạng, không áp R3.
+EXCLUDED_ALERTNAMES = frozenset({"MySQLExporterCannotConnect"})
+SKIP_EXCLUDED_ALERT = "excluded_alert"
 SEVERITY_RANK = {"critical": 3, "warning": 2, "info": 1}
 
 
@@ -65,10 +79,12 @@ def _parse_ts(value: Any) -> Optional[datetime]:
     if not isinstance(value, str) or not value or value.startswith("0001-"):
         return None
     text = value.strip().replace("Z", "+00:00")
-    if "." in text:  # cắt phần lẻ giây còn tối đa 6 chữ số
+    if "." in text:  # cắt phần lẻ giây còn tối đa 6 chữ số, giữ nguyên múi giờ phía sau
         head, _, rest = text.partition(".")
-        digits = "".join(c for c in rest if c.isdigit())
-        tz = rest[len(digits):]
+        n = 0
+        while n < len(rest) and rest[n].isdigit():
+            n += 1
+        digits, tz = rest[:n], rest[n:]
         text = f"{head}.{(digits + '000000')[:6]}{tz}"
     try:
         ts = datetime.fromisoformat(text)
@@ -97,6 +113,15 @@ def _ordered(items: Iterable[str], order: Sequence[str]) -> List[str]:
 def _join(names: Sequence[str]) -> str:
     names = list(names)
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " và " + names[-1]
+
+
+def excluded_reason(alert: Mapping[str, Any]) -> Optional[str]:
+    """``"excluded_alert"`` nếu cảnh báo bị loại khỏi tương quan theo tên, ngược lại ``None``.
+
+    Hàm dùng chung: ``find_root_cause()`` gọi trước khi xét R1 – R5; N3-3A (SCRUM-92) gọi trước khi
+    đưa cảnh báo vào workflow để cảnh báo này không mở sự cố.
+    """
+    return SKIP_EXCLUDED_ALERT if _get(alert, "alertname") in EXCLUDED_ALERTNAMES else None
 
 
 def alerts_from_payloads(payloads: Iterable[Mapping[str, Any]]) -> List[Dict[str, Any]]:
@@ -134,7 +159,7 @@ def find_root_cause(alerts: Sequence[Mapping[str, Any]], topo: Topology) -> Dict
     correlated: List[Tuple[Mapping[str, Any], AlertLocation]] = []
     passthrough: List[Dict[str, Any]] = []
     for alert in alerts:
-        reason = topo.skip_reason(alert)
+        reason = excluded_reason(alert) or topo.skip_reason(alert)
         if reason is not None:
             passthrough.append({"reason": reason, "alert": alert.get("raw", alert)})
         else:
