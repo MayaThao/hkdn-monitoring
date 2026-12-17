@@ -307,3 +307,36 @@ def test_cr7_short_database_incident_sends_one_combined_recovery(tmp_path):
     assert record["rule"] == "R3"
     assert record["notifications_sent"] == 1
     assert record["alerts"][0]["status"] == "resolved"
+
+def test_as07_exporter_warning_is_skipped_before_opening_incident(tmp_path):
+    correlator = Path(__file__).resolve().parents[1]
+    fixture = correlator / "tests" / "fixtures" / "alerts" / "cr2-dung-mysql.json"
+    critical = json.loads(fixture.read_text(encoding="utf-8"))[0]["alerts"][0]
+    warning = {
+        **critical,
+        "fingerprint": "mysql-exporter-warning",
+        "labels": {
+            **critical["labels"],
+            "alertname": "MySQLExporterCannotConnect",
+            "severity": "warning",
+        },
+    }
+
+    app = create_app(
+        config_override={"INCIDENT_LOG_PATH": str(tmp_path / "incidents.jsonl")}
+    )
+    client = app.test_client()
+
+    response = client.post("/webhook", json={"version": "4", "alerts": [warning]})
+    assert response.status_code == 200
+
+    result = response.json["results"][0]
+    assert result["status"] == "skipped"
+    assert result["skip_reason"] == "excluded_alert"
+    assert result["raw"] == warning
+    assert b"correlator_open_incidents 0.0" in client.get("/metrics").data
+
+    response = client.post("/webhook", json={"version": "4", "alerts": [critical]})
+    assert response.status_code == 200
+    assert response.json["results"][0]["status"] == "located"
+    assert b"correlator_open_incidents 1.0" in client.get("/metrics").data
