@@ -2,18 +2,19 @@
 
 - **Nhóm:** N3 – Monitoring
 - **Phụ trách:** N3-3C – Lê Minh Đức
-- **Thời gian thực hiện:** 15/12 – 16/12/2026
+- **Thời gian thực hiện:** 15/12 – 17/12/2026
 - **Môi trường:** VM1 – Monitoring
-- **Trạng thái:** Hoàn thành kiểm thử inhibition và Telegram template trong môi trường độc lập; chưa triển khai cấu hình candidate trên hệ thống chính thức.
+- **Trạng thái:** Hoàn thành kiểm thử hồi quy inhibition và Telegram template candidate v3 với 21/21 test case PASS; chưa triển khai cấu hình candidate trên hệ thống chính thức.
 
 ## 1. Mục tiêu
 
 - Bổ sung inhibition IH-1 theo Alert Scenarios v0.2.
-- Kiểm tra lại hoạt động của inhibition IH-2 sau khi bổ sung IH-1.
+- Kiểm tra hoạt động của inhibition IH-2 và giới hạn phạm vi áp dụng trong các scenario AS để tránh chặn nhầm cảnh báo không có scenario.
 - Xác nhận cảnh báo phụ bị chặn đúng điều kiện và không chặn nhầm cảnh báo ngoài phạm vi.
 - Kiểm tra việc bỏ inhibition khi cảnh báo nguyên nhân gốc kết thúc.
 - Đảm bảo quá trình kiểm thử không ảnh hưởng đến hệ thống giám sát chính thức.
 - Xác minh khả năng gửi thông báo Telegram Firing/Resolved và đối chiếu nội dung thông báo với yêu cầu chức năng.
+- Chuẩn hóa dòng tiêu đề thông báo Telegram theo NFR-14 và hiển thị số lượng cảnh báo khi một nhóm có nhiều cảnh báo.
 
 ### 1.1. Tài liệu tham chiếu
 
@@ -21,7 +22,7 @@
 |---|---|
 | [Alert Scenarios](../requirements/alert-scenarios.md) | Mục 8.1, 8.2, 9.4 và 10 |
 | [Baseline](../requirements/baseline.md) | BL-03, BL-13.10, BL-17, BL-18, BL-19 |
-| [Functional and Non-functional Requirements](../requirements/requirements-fr-nfr.md) | FR-22, FR-23, FR-24, FR-25, FR-26 |
+| [Functional and Non-functional Requirements](../requirements/requirements-fr-nfr.md) | FR-22, FR-23, FR-24, FR-25, FR-26, NFR-14 |
 | [Requirements Traceability Matrix](../requirements/requirements-traceability-matrix.md) | FR-24, AC11 |
 | [RD-2 và RD-3 Specification](../design/rd2-rd3-specification.md) | Inhibition và tương quan cảnh báo |
 | [Alert Rules](../../monitoring/prometheus/alert_rules.yml) | AS-01 đến AS-10 |
@@ -48,7 +49,7 @@ Cấu hình grouping hiện tại:
 | repeat_interval | 4h |
 | send_resolved | true |
 
-Các tham số grouping và receiver được giữ nguyên trong thay đổi của SCRUM-90.
+Các tham số grouping, routing, định tuyến receiver và send_resolved được giữ nguyên trong thay đổi của SCRUM-90. Nội dung Telegram message template được cập nhật để đáp ứng yêu cầu về thông tin cảnh báo và định dạng thông báo.
 
 Tại thời điểm kiểm tra, HostDown (AS-04), WebServiceDown (AS-05) và ScrapeTargetFailure (AS-09) trên `vm-web` đều ở trạng thái active. Điều này cho thấy cấu hình hiện tại chưa áp dụng IH-1 để chặn các cảnh báo phụ cùng host.
 
@@ -79,17 +80,27 @@ Thay đổi giúp tránh chặn nhầm cảnh báo của thành phần monitorin
 
 Nhóm 1 sẽ cập nhật cấu hình mẫu tại Alert Scenarios mục 8.1 tương ứng.
 
-### 3.2. IH-2 – Critical chặn Warning
+### 3.2. IH-2 – Critical chặn Warning trong phạm vi AS
 
 ```yaml
 - source_matchers:
     - severity="critical"
+    - scenario=~"AS-.+"
   target_matchers:
     - severity="warning"
+    - scenario=~"AS-.+"
   equal: ['scenario', 'host']
 ```
 
-IH-2 được giữ nguyên để cảnh báo Critical chặn cảnh báo Warning khi có cùng `scenario` và `host`.
+IH-2 chặn cảnh báo Warning khi có cảnh báo Critical cùng scenario và host, với điều kiện cả cảnh báo nguồn và cảnh báo đích đều có scenario phù hợp với biểu thức `AS-.+`.
+
+Trong cấu hình ban đầu và candidate v2, IH-2 chỉ sử dụng severity và điều kiện equal theo scenario, host. Khi cả hai cảnh báo không có nhãn scenario, Alertmanager có thể xem giá trị nhãn bị thiếu là tương đương, dẫn đến nguy cơ inhibition ngoài phạm vi các scenario AS.
+
+Ngày 17/12/2026, theo yêu cầu review của Nhóm 1 tại PR #70, matcher `scenario=~"AS-.+"` được bổ sung vào cả source_matchers và target_matchers.
+
+Thay đổi nhằm tránh chặn nhầm các cảnh báo không thuộc scenario AS, bao gồm HeartbeatStale.
+
+Các test case TC-19, TC-20 và TC-21 được bổ sung để kiểm tra giới hạn scenario của IH-2.
 
 ### 3.3. Kiểm tra cấu hình
 
@@ -114,6 +125,26 @@ Kết quả `amtool check-config`:
 - 0 templates bên ngoài (Telegram template được khai báo trực tiếp trong cấu hình).
 
 Candidate v2 chưa được áp dụng lên Alertmanager chính thức.
+
+Ngày 17/12/2026, cấu hình candidate v3 được kiểm tra lại sau khi cập nhật IH-2 và chuẩn hóa dòng tiêu đề Telegram theo NFR-14.
+
+File candidate trên VM1: `~/scrum90-alertmanager-candidate-v3.yml`.
+
+Kết quả `amtool check-config`:
+
+- SUCCESS.
+- 2 inhibition rules.
+- 2 receivers.
+- 0 templates bên ngoài.
+
+Kiểm tra nội dung cấu hình xác nhận:
+
+- IH-1 giữ nguyên matcher loại trừ monitoring.
+- IH-2 có matcher `scenario=~"AS-.+"` ở cả source_matchers và target_matchers.
+- Telegram message template có dòng tiêu đề theo NFR-14.
+- Số lượng cảnh báo được hiển thị khi nhóm có nhiều hơn một cảnh báo.
+
+Candidate v3 chưa được áp dụng lên Alertmanager chính thức.
 
 ## 4. Môi trường kiểm thử
 
@@ -164,6 +195,36 @@ Cả Alertmanager chính thức và instance kiểm thử đều trả về OK t
 Script Python gửi cảnh báo giả lập qua API, kiểm tra trạng thái và danh sách `inhibitedBy`, sau đó resolve các cảnh báo của từng test case.
 
 Quá trình kiểm thử không gửi thông báo đến Telegram và không thay đổi cấu hình Alertmanager chính thức.
+
+### 4.2. Môi trường kiểm thử hồi quy ngày 17/12
+
+Một instance Alertmanager độc lập được tạo từ phần inhibit_rules của candidate v3 để kiểm thử lại toàn bộ các tình huống inhibition.
+
+| Thành phần | Giá trị |
+|---|---|
+| Alertmanager version | 0.35.1 |
+| Thư mục kiểm thử | ~/scrum90-inhibition-v3.WfjehA |
+| Địa chỉ kiểm thử | 127.0.0.1:19093 |
+| PID kiểm thử | 5457 |
+| PID Alertmanager chính thức | 1041 |
+| Receiver | test-null |
+| Inhibition rules | IH-1 v2 và IH-2 v3 |
+| Script kiểm thử | test_inhibition.py |
+| File kết quả | inhibition-test-results.txt |
+
+Cấu hình kiểm thử sử dụng trực tiếp phần inhibit_rules từ candidate v3 và receiver test-null.
+
+Cả hai instance Alertmanager đều trả về OK tại readiness endpoint trước khi kiểm thử.
+
+Script kiểm thử được cập nhật để:
+
+- Xác nhận cảnh báo nguồn ở trạng thái active trước khi đánh giá inhibition.
+- Kiểm tra trạng thái cảnh báo đích qua nhiều lần truy vấn liên tiếp.
+- Đối chiếu danh sách inhibitedBy với cảnh báo nguồn.
+- Không tạo nhãn scenario đối với các cảnh báo giả lập không có scenario.
+- Resolve các cảnh báo sau mỗi test case.
+
+Quá trình kiểm thử sử dụng cảnh báo giả lập, không gửi thông báo đến Telegram và không thay đổi cấu hình Alertmanager chính thức.
 
 ## 5. Kết quả kiểm thử
 
@@ -260,6 +321,82 @@ Tổng kết:
 Việc bổ sung ngoại lệ monitoring không làm thay đổi kết quả của các test case hồi quy đã thực hiện.
 
 TC-18 xác nhận cảnh báo không bị inhibition, chưa xác nhận thông báo được gửi đến Telegram thực tế.
+
+### 5.5. Kiểm thử hồi quy inhibition v3 ngày 17/12
+
+Sau khi bổ sung matcher scenario vào IH-2, thực hiện lại 12 test case inhibition của candidate v2 và bổ sung 3 test case kiểm tra giới hạn scenario.
+
+| Test case | Nội dung kiểm thử | Kết quả thực tế | Đánh giá |
+|---|---|---|---|
+| TC-01 | AS-04 và AS-05 cùng host | Inhibited | PASS |
+| TC-02 | AS-04 và AS-07 cùng host | Inhibited | PASS |
+| TC-03 | AS-04 và AS-09 cùng host | Inhibited | PASS |
+| TC-04 | AS-04 và AS-07 khác host | Active | PASS |
+| TC-05 | AS-07 firing độc lập | Active | PASS |
+| TC-06 | Critical và Warning cùng AS-01, cùng host | Inhibited | PASS |
+| TC-07 | AS-04 resolved, AS-05 vẫn firing | Giải phóng inhibition | PASS |
+| TC-08 | Critical và Warning khác host | Active | PASS |
+| TC-09 | Critical và Warning khác scenario | Active | PASS |
+| TC-10 | AS-04 và AS-06 cùng host | Active | PASS |
+| TC-11 | AS-04 và AS-08 cùng host | Active | PASS |
+| TC-18 | AS-04 và AS-09 cùng host, AS-09 có role monitoring | Active | PASS |
+| TC-19 | Critical và HeartbeatStale cùng host, cả hai không có scenario | HeartbeatStale active | PASS |
+| TC-20 | Critical có AS-01, Warning không có scenario, cùng host | Warning active | PASS |
+| TC-21 | Critical không có scenario, Warning có AS-01, cùng host | Warning active | PASS |
+
+#### Kết quả TC-19 – Ngoại lệ HeartbeatStale
+
+Cảnh báo nguồn:
+
+- Alertname: SyntheticCritical.
+- Host: vm-web.
+- Role: webserver.
+- Severity: critical.
+- Không có nhãn scenario.
+- Trạng thái: active.
+
+Cảnh báo đích:
+
+- Alertname: HeartbeatStale.
+- Host: vm-web.
+- Role: webserver.
+- Severity: warning.
+- Không có nhãn scenario.
+
+Kết quả:
+
+- Expected: active.
+- Actual: active.
+- InhibitedBy: [].
+- Result: PASS.
+
+TC-19 xác nhận cảnh báo Critical không có scenario không chặn HeartbeatStale cùng host theo cấu hình IH-2 v3.
+
+#### Kết quả TC-20 và TC-21 – Giới hạn scenario
+
+Cả hai test case đều xác nhận cảnh báo nguồn đang active và cảnh báo đích không bị inhibition khi một trong hai cảnh báo không có scenario.
+
+Kết quả:
+
+- TC-20: active, InhibitedBy: [], PASS.
+- TC-21: active, InhibitedBy: [], PASS.
+
+Hai test case này kiểm tra hành vi tại giới hạn scenario của cấu hình hoàn chỉnh, bao gồm cả điều kiện equal theo scenario và host.
+
+#### Tổng kết kiểm thử inhibition v3
+
+- Thời gian bắt đầu: 18:57:34 ngày 17/12/2026 (UTC+7).
+- Thời gian kết thúc: 18:59:06 ngày 17/12/2026 (UTC+7).
+- Tổng số test case: 15.
+- PASS: 15.
+- FAIL: 0.
+- Exit code: 0.
+
+Việc cập nhật IH-2 không làm thay đổi kết quả kiểm thử hồi quy IH-1 và các tình huống IH-2 trong phạm vi AS.
+
+Kết quả TC-19, TC-20 và TC-21 xác nhận hành vi không inhibition đối với các trường hợp không có scenario đã kiểm thử.
+
+Các kết quả trên sử dụng cảnh báo giả lập và chưa thay thế kiểm thử tích hợp trên hệ thống chính thức.
 
 ## 6. Kiểm tra điều kiện triển khai IH-1
 
@@ -411,6 +548,25 @@ Thư mục kiểm thử v2, script Python và file kết quả được giữ l�
 
 Không triển khai hoặc reload cấu hình candidate lên Alertmanager chính thức.
 
+### 7.2. Dọn môi trường kiểm thử v3 ngày 17/12
+
+Sau khi hoàn thành 15/15 test case inhibition, instance Alertmanager kiểm thử v3 được dừng riêng.
+
+Kiểm tra lại lúc 19:03:37 ngày 17/12/2026 (UTC+7).
+
+Kết quả:
+
+- Port 19093 không còn listener.
+- Alertmanager chính thức PID 1041 vẫn hoạt động tại port 9093.
+- Service status: active.
+- Readiness: OK.
+- amtool check-config: SUCCESS.
+- Cấu hình chính thức vẫn có 1 inhibition rule và 2 receivers.
+
+Thư mục kiểm thử v3, script Python và file kết quả được giữ lại trong home để phục vụ đối chiếu.
+
+Không triển khai hoặc reload cấu hình candidate lên Alertmanager chính thức.
+
 ## 8. Xác minh thông báo Telegram thực tế
 
 ### 8.1. Phương pháp xác minh
@@ -508,6 +664,96 @@ Chưa xác nhận việc gửi và hiển thị template mới trên Telegram th
 
 Các timestamp trong dữ liệu kiểm thử được sử dụng để xác minh định dạng và nội dung template, không đại diện cho thời điểm phát sinh sự cố thực tế.
 
+### 8.7. Chuẩn hóa Telegram message template theo NFR-14
+
+Ngày 17/12/2026, theo yêu cầu review của Nhóm 1 tại PR #70, dòng tiêu đề Telegram được cập nhật theo định dạng:
+
+```text
+[STATUS][SEVERITY] Alertname – Host
+```
+
+Khi một nhóm có nhiều hơn một cảnh báo, bổ sung số lượng cảnh báo vào cuối tiêu đề:
+
+```text
+[STATUS][SEVERITY] Alertname – Host (N cảnh báo)
+```
+
+Dòng tiêu đề được khai báo trong Telegram message template:
+
+```gotemplate
+<b>[{{ .Status | toUpper }}][{{ .CommonLabels.severity | toUpper }}] {{ .CommonLabels.alertname }} – {{ .CommonLabels.host }}{{ if gt (len .Alerts) 1 }} ({{ len .Alerts }} cảnh báo){{ end }}</b>
+```
+
+Các thông tin alertname, host và severity được lấy từ CommonLabels, phù hợp với cấu hình group_by hiện tại.
+
+Các thay đổi:
+
+- Hiển thị Status và Severity bằng chữ in hoa.
+- Hiển thị Alertname và Host trên dòng tiêu đề.
+- Hiển thị số lượng cảnh báo khi nhóm có nhiều hơn một cảnh báo.
+- Tách dòng tiêu đề khỏi các section Alerts Firing và Alerts Resolved.
+- Giữ nguyên Labels, StartsAt, EndsAt, Annotations và Source.
+- Giữ nguyên parse_mode HTML, send_resolved và các tham số grouping.
+
+Template được khai báo trực tiếp trong cấu hình candidate v3.
+
+### 8.8. Kiểm thử hồi quy Telegram template v3 ngày 17/12
+
+Sử dụng lại 6 test case Telegram template đã thực hiện trước đó.
+
+Dữ liệu kiểm thử được sao chép sang thư mục `~/scrum90-telegram-test-v3` và cập nhật CommonLabels dựa trên các nhãn có cùng giá trị trong toàn bộ cảnh báo của từng nhóm.
+
+Đối với TC-14 và TC-15, nhãn job không thuộc CommonLabels do các cảnh báo có giá trị job khác nhau.
+
+Template được trích xuất trực tiếp từ file `~/scrum90-alertmanager-candidate-v3.yml`.
+
+Sử dụng `amtool template render` với chế độ HTML và script `test_telegram_template.py` để tự động kiểm tra kết quả.
+
+| Test case | Nội dung kiểm thử | Kết quả thực tế | Đánh giá |
+|---|---|---|---|
+| TC-12 | Một cảnh báo Firing | Tiêu đề FIRING, không hiển thị số lượng | PASS |
+| TC-13 | Một cảnh báo Resolved | Tiêu đề RESOLVED, có StartsAt và EndsAt | PASS |
+| TC-14 | Nhiều cảnh báo Firing | Tiêu đề có (2 cảnh báo), đủ hai cảnh báo | PASS |
+| TC-15 | Firing và Resolved trong cùng nhóm | Tiêu đề FIRING, có (2 cảnh báo), đủ hai section | PASS |
+| TC-16 | Ký tự đặc biệt trong dữ liệu | HTML escaping của test_label thành công | PASS |
+| TC-17 | Không có GeneratorURL | Không hiển thị Source | PASS |
+
+Kết quả tiêu đề:
+
+```text
+TC-12: [FIRING][CRITICAL] HostDown – vm-web
+TC-13: [RESOLVED][CRITICAL] HostDown – vm-web
+TC-14: [FIRING][WARNING] ScrapeTargetFailure – vm-db (2 cảnh báo)
+TC-15: [FIRING][WARNING] ScrapeTargetFailure – vm-db (2 cảnh báo)
+TC-16: [FIRING][CRITICAL] HostDown – vm-web
+TC-17: [FIRING][CRITICAL] HostDown – vm-web
+```
+
+Các điều kiện kiểm tra tự động:
+
+- Tiêu đề đúng định dạng và nội dung mong đợi.
+- Hiển thị đúng section Alerts Firing và Alerts Resolved.
+- Số lượng Labels, StartsAt, EndsAt và Annotations phù hợp với dữ liệu kiểm thử.
+- Số lượng Source phù hợp với GeneratorURL.
+- Tiêu đề nằm trên dòng riêng biệt.
+- HTML escaping đối với test_label trong TC-16.
+- Không hiển thị Source trong TC-17.
+
+Tổng kết:
+
+- Thời gian kiểm thử: 19:13:11 ngày 17/12/2026 (UTC+7).
+- Python syntax validation: PASS.
+- Tổng số test case: 6.
+- PASS: 6.
+- FAIL: 0.
+- Exit code: 0.
+
+Kết quả render HTML của từng test case và file `telegram-test-results.txt` được lưu trong thư mục kiểm thử v3.
+
+Kết quả xác nhận template v3 đáp ứng định dạng tiêu đề NFR-14 trong các tình huống giả lập đã kiểm thử.
+
+Chưa xác nhận khả năng gửi và hiển thị template v3 trên Telegram thực tế do cấu hình candidate chưa được triển khai.
+
 ## 9. Minh chứng
 
 ### 9.1. Minh chứng ngày 15/12/2026
@@ -555,52 +801,73 @@ Các timestamp trong dữ liệu kiểm thử được sử dụng để xác mi
 | 07 | [Isolated Alertmanager v2 cleanup](../../monitoring/evidence/16-12-2026/Scrum-90/07-isolated-alertmanager-v2-cleanup.png) | Dọn instance kiểm thử và xác nhận service chính thức |
 | 08 | [ICMP stability 1h PASS](../../monitoring/evidence/16-12-2026/Scrum-90/08-icmp-stability-1h-pass.png) | Xác nhận ICMP ổn định tối thiểu 1 giờ trên VM2 và VM3 |
 
+### 9.3. Minh chứng ngày 17/12/2026
+
+| STT | Minh chứng | Nội dung |
+|---|---|---|
+| 01 | [Alertmanager v3 config validation](../../monitoring/evidence/17-12-2026/Scrum-90/01-alertmanager-v3-config-validation.png) | Kiểm tra candidate v3, IH-2 và tiêu đề Telegram |
+| 02 | [Isolated Alertmanager v3](../../monitoring/evidence/17-12-2026/Scrum-90/02-isolated-alertmanager-v3-environment.png) | Môi trường kiểm thử độc lập v3 |
+| 03 | [Inhibition v3 regression](../../monitoring/evidence/17-12-2026/Scrum-90/03-inhibition-v3-regression-results.png) | Kết quả 15/15 test case inhibition |
+| 04 | [TC-19 Heartbeat exclusion](../../monitoring/evidence/17-12-2026/Scrum-90/04-tc19-heartbeat-no-scenario-exclusion.png) | Critical không có scenario không chặn HeartbeatStale |
+| 05 | [TC-20 và TC-21 Scenario boundary](../../monitoring/evidence/17-12-2026/Scrum-90/05-tc20-tc21-ih2-scenario-boundary.png) | Kiểm tra giới hạn scenario của IH-2 |
+| 06 | [Isolated Alertmanager v3 cleanup](../../monitoring/evidence/17-12-2026/Scrum-90/06-isolated-alertmanager-v3-cleanup.png) | Dọn instance kiểm thử và xác nhận service chính thức |
+| 07 | [Telegram v3 regression](../../monitoring/evidence/17-12-2026/Scrum-90/07-telegram-v3-regression-results.png) | Kết quả 6/6 test case Telegram template |
+| 08 | [TC-12 và TC-13 NFR-14](../../monitoring/evidence/17-12-2026/Scrum-90/08-tc12-tc13-nfr14-firing-resolved.png) | Tiêu đề FIRING và RESOLVED theo NFR-14 |
+| 09 | [TC-14 và TC-15 Multiple alerts](../../monitoring/evidence/17-12-2026/Scrum-90/09-tc14-tc15-multiple-alerts-header.png) | Tiêu đề có số lượng cảnh báo và nhóm mixed status |
+| 10 | [TC-16 và TC-17 Template boundary](../../monitoring/evidence/17-12-2026/Scrum-90/10-tc16-tc17-telegram-template-boundary.png) | HTML escaping và trường hợp không có GeneratorURL |
+
 ## 10. Kết luận
 
 ### 10.1. Kết quả đã đạt được
 
 - Bổ sung IH-1 theo Alert Scenarios v0.2 và ngoại lệ monitoring theo FR-24.
-- Giữ nguyên IH-2, grouping, routing và cấu hình định tuyến receiver hiện tại.
-- Kiểm tra cấu hình candidate v2 bằng amtool: SUCCESS, 2 inhibition rules và 2 receivers.
+- Cập nhật IH-2 với matcher `scenario=~"AS-.+"` ở cả source_matchers và target_matchers.
+- Giữ nguyên grouping, routing, định tuyến receiver và send_resolved.
+- Kiểm tra cấu hình candidate v3 bằng amtool: SUCCESS, 2 inhibition rules và 2 receivers.
 - Kiểm thử inhibition ban đầu: 11/11 test case PASS.
 - Kiểm thử hồi quy inhibition v2: 12/12 test case PASS.
+- Kiểm thử hồi quy inhibition v3: 15/15 test case PASS.
 - Xác nhận TC-18 không chặn cảnh báo có role monitoring.
+- Xác nhận TC-19 không chặn HeartbeatStale khi cả cảnh báo nguồn và cảnh báo đích không có scenario.
+- Kiểm tra giới hạn scenario của IH-2 qua TC-20 và TC-21.
 - Xác nhận cảnh báo phụ được bỏ inhibition khi cảnh báo nguồn kết thúc.
 - Xác minh thông báo Telegram Firing/Resolved thực tế của AS-04, AS-05, AS-07 và AS-09 trước khi triển khai IH-1.
 - Bổ sung StartsAt và EndsAt vào Telegram message template.
-- Kiểm thử Telegram template: 6/6 test case PASS.
+- Chuẩn hóa tiêu đề Telegram theo NFR-14 và hiển thị số lượng cảnh báo khi nhóm có nhiều hơn một cảnh báo.
+- Kiểm thử hồi quy Telegram template v3: 6/6 test case PASS.
 - Dọn các instance kiểm thử, không thay đổi cấu hình Alertmanager chính thức.
-- Xác minh ICMP của VM2 và VM3 ổn định tối thiểu 1 giờ, tỷ lệ thành công 100% và đủ 240/240 mẫu trên mỗi target.
-- Thu thập 35 ảnh minh chứng trong hai ngày 15/12 và 16/12.
+- Xác minh ICMP của VM2 và VM3 ổn định tối thiểu 1 giờ tại thời điểm kiểm tra ngày 16/12, tỷ lệ thành công 100% và đủ 240/240 mẫu trên mỗi target.
+- Thu thập 45 ảnh minh chứng trong ba ngày 15/12, 16/12 và 17/12.
 
 ### 10.2. Tổng hợp kết quả kiểm thử
 
 | Nhóm kiểm thử | Tổng test case | PASS | FAIL |
 |---|---:|---:|---:|
-| Inhibition v2 (TC-01 đến TC-11 và TC-18) | 12 | 12 | 0 |
-| Telegram template (TC-12 đến TC-17) | 6 | 6 | 0 |
-| Tổng cộng | 18 | 18 | 0 |
+| Inhibition v3 (TC-01 đến TC-11, TC-18 đến TC-21) | 15 | 15 | 0 |
+| Telegram template v3 (TC-12 đến TC-17) | 6 | 6 | 0 |
+| Tổng cộng | 21 | 21 | 0 |
 
-Kết quả 11 test case inhibition ban đầu được lưu làm dữ liệu đối chiếu, không tính trùng vào tổng số 18 test case.
+Kết quả kiểm thử inhibition ban đầu, inhibition v2 và Telegram template trước khi cập nhật NFR-14 được lưu làm dữ liệu đối chiếu, không tính trùng vào tổng số 21 test case của candidate v3.
 
 ### 10.3. Các nội dung còn lại
 
-- Review và merge cấu hình trước khi triển khai lên VM1 theo P-31.
+- Hoàn thành review và merge cấu hình trước khi triển khai lên VM1 theo P-31.
 - Kiểm tra lại độ ổn định ICMP ngay trước khi triển khai.
 - Triển khai candidate trên Alertmanager chính thức.
-- Xác minh thông báo Telegram sử dụng template mới trên hệ thống thực tế.
+- Xác minh thông báo Telegram sử dụng template mới trên hệ thống thực tế, bao gồm tiêu đề NFR-14 và thời điểm phát sinh cảnh báo.
 - Phối hợp với Nhóm 4 kiểm thử end-to-end theo AC11, bao gồm xác nhận cảnh báo phụ cùng host bị chặn, cảnh báo monitoring không bị chặn bởi IH-1 và cảnh báo dịch vụ độc lập vẫn được gửi.
+- Xác minh HeartbeatStale không bị IH-2 chặn ngoài phạm vi scenario AS trên hệ thống thực tế.
 
 ### 10.4. Đánh giá chung
 
-Cấu hình IH-1 v2 và IH-2 đã được xác minh về cú pháp và logic trong môi trường kiểm thử độc lập.
+Cấu hình IH-1 và IH-2 của candidate v3 đã được xác minh về cú pháp và logic trong môi trường kiểm thử độc lập.
 
-Telegram message template đã được cập nhật và kiểm thử render thành công với dữ liệu giả lập.
+Telegram message template v3 đã được cập nhật theo NFR-14 và kiểm thử render thành công với dữ liệu giả lập.
 
 Khả năng gửi thông báo Telegram Firing/Resolved được xác minh thông qua lịch sử cảnh báo thực tế trước khi triển khai IH-1.
 
-Điều kiện ICMP ổn định tối thiểu 1 giờ đã được xác minh thành công vào lúc 21:48:42 ngày 16/12/2026.
+Điều kiện ICMP ổn định tối thiểu 1 giờ đã được xác minh thành công vào lúc 21:48:42 ngày 16/12/2026. Cần kiểm tra lại điều kiện này ngay trước khi triển khai chính thức.
 
-Tại thời điểm cập nhật tài liệu, cấu hình candidate chưa được triển khai trên Alertmanager chính thức.
+Tại thời điểm cập nhật tài liệu ngày 17/12/2026, cấu hình candidate v3 chưa được triển khai trên Alertmanager chính thức.
 
-Kết quả 18/18 test case chưa thay thế kiểm thử tích hợp, kiểm thử gửi Telegram với template mới và nghiệm thu AC11.
+Kết quả 21/21 test case PASS chưa thay thế kiểm thử tích hợp, kiểm thử gửi Telegram với template mới và nghiệm thu AC11.

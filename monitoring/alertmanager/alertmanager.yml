@@ -23,7 +23,8 @@ receivers:
         send_resolved: true
         parse_mode: HTML
         message: |
-          {{- if gt (len .Alerts.Firing) 0 }}
+          <b>[{{ .Status | toUpper }}][{{ .CommonLabels.severity | toUpper }}] {{ .CommonLabels.alertname }} – {{ .CommonLabels.host }}{{ if gt (len .Alerts) 1 }} ({{ len .Alerts }} cảnh báo){{ end }}</b>
+          {{ if gt (len .Alerts.Firing) 0 }}
           <b>Alerts Firing:</b>
           {{ range .Alerts.Firing }}
           <b>Labels:</b>
@@ -64,9 +65,11 @@ inhibit_rules:
       - role!="monitoring"
     equal: ['host']
 
-  # IH-2 - Critical suppresses Warning
+  # IH-2 - Critical suppresses Warning within AS scenarios
   - source_matchers:
       - severity="critical"
+      - scenario=~"AS-.+"
     target_matchers:
       - severity="warning"
+      - scenario=~"AS-.+"
     equal: ['scenario', 'host']
