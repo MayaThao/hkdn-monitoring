@@ -31,7 +31,6 @@ STAGED_RULES=""
 
 DEPLOY_STARTED=0
 HAD_CONFIG=0
-HAD_TARGETS=0
 HAD_RULES=0
 
 # ------------------------------------------------------------
@@ -66,6 +65,8 @@ cleanup() {
 
     [[ -n "$STAGED_RULES" && -f "$STAGED_RULES" ]] &&
         rm -f "$STAGED_RULES"
+
+    return 0
 }
 
 # ------------------------------------------------------------
@@ -156,8 +157,26 @@ check_rule_sync() {
 # Source validation
 # ------------------------------------------------------------
 
+select_file_sd_source() {
+    if [[ -e "$LIVE_TARGETS" || -L "$LIVE_TARGETS" ]]; then
+        if [[ ! -f "$LIVE_TARGETS" || ! -r "$LIVE_TARGETS" ]]; then
+            error "Existing File SD targets.yml is not a readable file."
+            return 1
+        fi
+
+        printf '%s\n' "$LIVE_TARGETS"
+    else
+        printf '%s\n' "$SOURCE_TARGETS"
+    fi
+}
+
 validate_file_sd() {
-    python3 - "$SOURCE_TARGETS" <<'PY'
+    local targets_source
+    targets_source="$(select_file_sd_source)"
+
+    info "Validating File SD targets: $targets_source"
+
+    python3 - "$targets_source" <<'PY'
 import sys
 import yaml
 
@@ -204,7 +223,10 @@ prepare_candidates() {
     CANDIDATE_DIR="$(mktemp -d)"
 
     cp "$SOURCE_CONFIG" "$CANDIDATE_DIR/prometheus.yml"
-    cp "$SOURCE_TARGETS" "$CANDIDATE_DIR/targets.yml"
+    local targets_source
+    targets_source="$(select_file_sd_source)"
+
+    cp "$targets_source" "$CANDIDATE_DIR/targets.yml"
     cp "$SOURCE_RULES" "$CANDIDATE_DIR/alert_rules.yml"
 
     sed -i \
@@ -242,7 +264,6 @@ create_backup() {
 
     if [[ -f "$LIVE_TARGETS" ]]; then
         cp -a "$LIVE_TARGETS" "$BACKUP_DIR/targets.yml"
-        HAD_TARGETS=1
     fi
 
     if [[ -f "$LIVE_RULES" ]]; then
@@ -269,12 +290,9 @@ rollback() {
             rm -f "$LIVE_CONFIG"
         fi
 
-        if [[ "$HAD_TARGETS" -eq 1 ]]; then
-            mkdir -p "$FILE_SD_DIR"
-            cp -a "$BACKUP_DIR/targets.yml" "$LIVE_TARGETS"
-        else
-            rm -f "$LIVE_TARGETS"
-        fi
+        # File SD targets are operational data.
+        # Never overwrite or remove them during rollback.
+        info "Preserving File SD targets.yml during rollback."
 
         if [[ "$HAD_RULES" -eq 1 ]]; then
             cp -a "$BACKUP_DIR/alert_rules.yml" "$LIVE_RULES"
@@ -355,9 +373,11 @@ deploy() {
         config_changed=1
     fi
 
-    if [[ ! -f "$LIVE_TARGETS" ]] ||
-       ! cmp -s "$SOURCE_TARGETS" "$LIVE_TARGETS"; then
+    if [[ ! -e "$LIVE_TARGETS" && ! -L "$LIVE_TARGETS" ]]; then
         targets_changed=1
+        info "File SD targets.yml is missing and will be initialized."
+    else
+        info "Existing File SD targets.yml will be preserved."
     fi
 
     if [[ "$config_changed" -eq 0 && "$targets_changed" -eq 0 ]]; then
@@ -372,11 +392,19 @@ deploy() {
 
     # Stage files in their destination directories.
     STAGED_CONFIG="$(mktemp "$PROM_DIR/.prometheus.yml.XXXXXX")"
-    STAGED_TARGETS="$(mktemp "$FILE_SD_DIR/.targets.yml.XXXXXX")"
+
+    if [[ "$targets_changed" -eq 1 ]]; then
+        STAGED_TARGETS="$(mktemp "$FILE_SD_DIR/.targets.yml.XXXXXX")"
+    fi
+
     STAGED_RULES="$(mktemp "$PROM_DIR/.alert_rules.yml.XXXXXX")"
 
     install -o root -g root -m 0644 "$SOURCE_CONFIG" "$STAGED_CONFIG"
-    install -o root -g prometheus -m 0644 "$SOURCE_TARGETS" "$STAGED_TARGETS"
+
+    if [[ "$targets_changed" -eq 1 ]]; then
+        install -o root -g prometheus -m 0644 "$SOURCE_TARGETS" "$STAGED_TARGETS"
+    fi
+
     install -o root -g root -m 0644 "$SOURCE_RULES" "$STAGED_RULES"
 
     # Begin deployment. Any subsequent failure triggers rollback.
@@ -385,8 +413,18 @@ deploy() {
     mv -f "$STAGED_RULES" "$LIVE_RULES"
     STAGED_RULES=""
 
-    mv -f "$STAGED_TARGETS" "$LIVE_TARGETS"
-    STAGED_TARGETS=""
+    if [[ "$targets_changed" -eq 1 ]]; then
+        mv -nT "$STAGED_TARGETS" "$LIVE_TARGETS"
+
+        if [[ -f "$STAGED_TARGETS" ]]; then
+            info "File SD targets.yml already exists. Preserving it."
+            rm -f "$STAGED_TARGETS"
+        else
+            info "File SD targets.yml initialized successfully."
+        fi
+
+        STAGED_TARGETS=""
+    fi
 
     mv -f "$STAGED_CONFIG" "$LIVE_CONFIG"
     STAGED_CONFIG=""
