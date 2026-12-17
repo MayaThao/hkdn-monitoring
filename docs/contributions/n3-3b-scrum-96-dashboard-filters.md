@@ -134,3 +134,14 @@ Theo góp ý "cho lần sau" của My trên PR #66, để giá trị trên dashb
 - CPU với `[1m]` dao động nhiều hơn `[5m]` nhưng khớp giá trị lúc AS-01 bắn.
 - Panel Network vẫn dùng `[5m]` vì không có rule cảnh báo tương ứng.
 - Minh chứng `monitoring/evidence/2026-12-16/scrum-96-fix-mysql-out-of-filter/03-disk-mountpoint-cpu-rate-1m.png` (Máy chủ = vm-web, 17/12): Disk hiện tên mountpoint `/` (57.0 %; VM2 lúc chụp chưa gắn `/mnt/testfs`), CPU Usage và CPU Performance dùng `rate[1m]`.
+
+## 11. Ghi chú khi mở rộng target (review PR #73, 17/12/2026)
+
+Theo góp ý của Tuyền (N3-3A) và yêu cầu của My trên PR #73: hai điểm dưới đây **chưa gây sai** với cấu hình hiện tại (mỗi job một target cho mỗi dịch vụ, mỗi máy một device cho mỗi mountpoint), nhưng phải xử lý khi thêm target, ví dụ nhiều máy MySQL ở nhiều rack hoặc target `file_sd`.
+
+| # | Vấn đề | Truy vấn hiện tại | Cách xử lý khi thêm target |
+|---|---|---|---|
+| 1 | Lấy `max` của metric trạng thái trên **toàn bộ** target rồi mới so với bộ lọc: một target UP ở rack khác che mất target DOWN trong rack đang chọn | `max (mysql_up{job="mysql"}) and on () max (up{job="mysql", F})` | Lọc metric trạng thái theo đúng target thuộc bộ lọc **trước** khi `max`: `max (mysql_up{job="mysql"} and on (instance) up{job="mysql", F})`. Áp dụng tương tự cho `probe_success` của `blackbox-tcp`, `blackbox-http`, `blackbox-icmp` |
+| 2 | Disk tính `max` của avail và size theo mountpoint rồi mới chia: nếu một mountpoint có nhiều device, tỷ lệ lệch với cách AS-03 tính | `1 - max by (host, mountpoint) (avail) / max by (host, mountpoint) (size)` | Tính tỷ lệ trên **từng device** trước rồi mới gộp theo mountpoint: `100 * max by (host, mountpoint) (1 - avail / size)`, giữ đúng cách tính của rule AS-03 |
+
+Hai ca này N3-3A đã tái hiện bằng dữ liệu giả lập mở rộng. Khi có target mới (Cloud Simulation qua `file_sd`, PR #58), mở PR SCRUM-96 sửa truy vấn theo bảng trên kèm ảnh kiểm chứng.
