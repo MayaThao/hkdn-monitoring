@@ -5,10 +5,10 @@
 **Mã Jira:** SCRUM-78  
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 21/11/2026  
-**Ngày cập nhật:** 09/12/2026  
+**Ngày cập nhật:** 18/12/2026  
 **Người review:** Lê Minh Đức (3C)  
-**Phiên bản:** 0.2  
-**Trạng thái:** Draft – Tuần 6
+**Phiên bản:** 0.3  
+**Trạng thái:** Draft – Tuần 7
 
 ---
 
@@ -296,19 +296,20 @@ Lưu ý:
 ### 6.1. AS-07 – Database Unreachable
 
 **Mục đích:** Không thể thiết lập kết nối TCP đến cổng dịch vụ Database từ vị trí giám sát.
-| Thuộc tính | Nội dung |
+
+| Thuộc tính         | Nội dung                                                                                                              |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Alert ID | AS-07 |
-| Tên tình huống | Database Unreachable |
-| Mô tả | Không thể thiết lập kết nối đến cổng dịch vụ Database hoặc Database không thể cung cấp dữ liệu cho exporter. |
-| Metric chính | `probe_success` (TCP) |
-| Metric hỗ trợ | `up` của Database Exporter; SQL Availability Check nếu được triển khai |
-| Trigger Condition | TCP probe đến cổng Database thất bại liên tục trong khoảng thời gian F_DB. |
-| Severity | Critical |
-| Expected Result | Hệ thống phát hiện Database không thể kết nối và gửi cảnh báo. |
-| Test Method | Dừng Database hoặc chặn kết nối đến cổng dịch vụ trong môi trường thử nghiệm; kiểm tra kết quả TCP probe và cảnh báo. |
-| Recovery Condition | TCP probe thành công trở lại và Alert chuyển sang Resolved. |
-| Related Problem | PRB07 – Database unreachable |
+| Alert ID           | AS-07                                                                                                                 |
+| Tên tình huống     | Database Unreachable                                                                                                  |
+| Mô tả              | Không thể thiết lập kết nối đến cổng dịch vụ Database hoặc Database không thể cung cấp dữ liệu cho exporter.          |
+| Metric chính       | `probe_success` (TCP)                                                                                                 |
+| Metric hỗ trợ      | `up` của Database Exporter; SQL Availability Check nếu được triển khai                                                |
+| Trigger Condition  | TCP probe đến cổng Database thất bại liên tục trong khoảng thời gian F_DB.                                            |
+| Severity           | Critical                                                                                                              |
+| Expected Result    | Hệ thống phát hiện Database không thể kết nối và gửi cảnh báo.                                                        |
+| Test Method        | Dừng Database hoặc chặn kết nối đến cổng dịch vụ trong môi trường thử nghiệm; kiểm tra kết quả TCP probe và cảnh báo. |
+| Recovery Condition | TCP probe thành công trở lại và Alert chuyển sang Resolved.                                                           |
+| Related Problem    | PRB07 – Database unreachable                                                                                          |
 
 Lưu ý:
 
@@ -406,10 +407,10 @@ Alert Inhibition chặn notification của cảnh báo phụ khi cảnh báo g�
 
 ### 8.1. Quy tắc đã chốt
 
-| Mã   | Cảnh báo gốc (source) | Cảnh báo bị chặn (target) | Label so khớp (`equal`) | Lý do                                                                        |
-| ---- | --------------------- | ------------------------- | ----------------------- | ---------------------------------------------------------------------------- |
-| IH-1 | AS-04 Host Down       | AS-05, AS-07, AS-09       | `host`                  | Máy ngừng thì Web, Database và scrape trên máy đó đều lỗi theo.              |
-| IH-2 | Severity `critical`   | Severity `warning`        | `scenario`, `host`      | Một tình huống trên một máy chỉ cần một tin ở mức cao nhất. Đã có trên main. |
+| Mã   | Cảnh báo gốc (source)                    | Cảnh báo bị chặn (target)                   | Label so khớp (`equal`) | Lý do                                                                                                                              |
+| ---- | ---------------------------------------- | ------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| IH-1 | AS-04 Host Down                          | AS-05, AS-07, AS-09 có `role!="monitoring"` | `host`                  | Máy ngừng thì Web, Database và scrape trên máy đó đều lỗi theo. Cảnh báo của thành phần giám sát không bị chặn (thống nhất 16/12). |
+| IH-2 | Severity `critical`, `scenario=~"AS-.+"` | Severity `warning`, `scenario=~"AS-.+"`     | `scenario`, `host`      | Một tình huống trên một máy chỉ cần một tin ở mức cao nhất. Chỉ áp dụng cho cảnh báo AS (thống nhất 16/12).                        |
 
 Cấu hình Alertmanager tương ứng:
 
@@ -420,15 +421,22 @@ inhibit_rules:
       - scenario="AS-04"
     target_matchers:
       - scenario=~"AS-05|AS-07|AS-09"
+      - role!="monitoring"
     equal: ["host"]
 
-  # IH-2 – Critical chặn Warning cùng tình huống, cùng máy
+  # IH-2 – Critical chặn Warning cùng tình huống, cùng máy, chỉ trong cảnh báo AS
   - source_matchers:
       - severity="critical"
+      - scenario=~"AS-.+"
     target_matchers:
       - severity="warning"
+      - scenario=~"AS-.+"
     equal: ["scenario", "host"]
 ```
+
+Cấu hình trên `main` khớp khối trên từ PR #70 (merge 17/12/2026); 3C đã triển khai lên VM1 cùng ngày.
+
+Quy ước nhãn của cảnh báo tự giám sát (`Watchdog`, `CorrelatorDown`, `HeartbeatStale` và các cảnh báo cùng loại sau này): **không** gắn `scenario`, gắn `role: monitoring` cùng `host`, `site`, `rack` của máy chạy thành phần đó, không gắn `environment`. Nhờ vậy IH-1 và IH-2 không chặn nhầm các cảnh báo này. AS-09, AS-10 có `scenario` nên vẫn thuộc phạm vi inhibition; `role!="monitoring"` ở IH-1 giữ cho AS-09 của chính thành phần giám sát không bị chặn.
 
 AS-06 và AS-08 không cần đưa vào IH-1. Khi máy ngừng, rule AS-06 không khớp vì có điều kiện `probe_success == 1`, còn `mysqld_exporter` không trả Metric kết nối nên AS-08 không có dữ liệu để firing.
 
@@ -500,20 +508,20 @@ Ghi chú:
 
 Giá trị lấy theo `baseline.md`. Thời gian phát hiện ước lượng = trễ scrape (≤ 15 s) + trễ đánh giá (≤ 15 s) + `for`; thời gian thông báo cộng thêm `group_wait` 30 s. Với CPU cộng thêm độ trễ của cửa sổ `rate([1m])`.
 
-| AS    | Tên Alert                                                     | Nguồn Metric (job)                                        | Điều kiện firing                                            | `for` | Severity           | Mã Baseline                      | Thông báo ước lượng / giới hạn    |
-| ----- | ------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------- | ----- | ------------------ | -------------------------------- | --------------------------------- |
-| AS-01 | `CPUUsageHighWarning`, `CPUUsageHighCritical`                 | `node`                                                    | CPU Usage > 80 % / > 95 %                                   | 5m    | warning / critical | BL-04.1, BL-04.2, BL-20, BL-21.1 | ≈ 7 phút / `X_CPU` 8 phút         |
-| AS-02 | `RAMUsageHighWarning`, `RAMUsageHighCritical`                 | `node`                                                    | RAM Usage > 85 % / > 95 %                                   | 5m    | warning / critical | BL-05.1, BL-05.2, BL-21.2        | ≈ 6 phút / `X_RAM` 7 phút         |
-| AS-03 | `DiskUsageHighWarning`, `DiskUsageHighCritical`               | `node`                                                    | Disk Usage `/` > 85 % / > 95 %                              | 2m    | warning / critical | BL-06.1, BL-06.2, BL-21.3        | ≈ 3 phút / `X_DISK` 4 phút        |
-| AS-04 | `HostDown`                                                    | `blackbox-icmp`                                           | `probe_success == 0`                                        | 1m    | critical           | BL-07                            | ≈ 2 phút / `X_HOST` 3 phút        |
-| AS-05 | `WebServiceDown`                                              | `blackbox-http`                                           | `probe_success == 0`                                        | 1m    | critical           | BL-08                            | ≈ 2 phút / `X_WEB` 3 phút         |
-| AS-06 | `WebResponseTimeHigh`                                         | `blackbox-http`                                           | `probe_duration_seconds > 1` và probe thành công            | 5m    | warning            | BL-09.1, BL-09.2                 | ≈ 6 phút / `X_WEB_TIME` 7 phút    |
-| AS-07 | `MySQLUnavailable`                                            | `blackbox-tcp` (cổng 3306)                                | `probe_success == 0`                                        | 1m    | critical           | BL-10                            | ≈ 2 phút / `X_DB` 3 phút          |
-| AS-07 | `MySQLExporterCannotConnect`                                  | `mysql`, `blackbox-tcp`                                   | `mysql_up == 0` trong khi TCP 3306 vẫn thành công           | 2m    | warning            | BL-10                            | ≈ 3 phút / không có `X_*` riêng   |
-| AS-08 | `MySQLConnectionsHighWarning`, `MySQLConnectionsHighCritical` | `mysql`                                                   | Threads_connected / max_connections > 80 % / > 90 %         | 5m    | warning / critical | BL-11.1, BL-11.2, BL-21.4        | ≈ 6 phút / `X_DB_CONN` 7 phút     |
-| AS-09 | `ScrapeTargetFailure`                                         | `node`, `mysql`, `prometheus`, `alertmanager`, `blackbox` | `up == 0`                                                   | 2m    | warning            | BL-12                            | ≈ 3 phút / `X_SCRAPE` 4 phút      |
-| AS-10 | `AlertmanagerTelegramNotificationFailure`                     | `alertmanager`                                            | `increase(...failed_total{integration="telegram"}[5m]) > 0` | 0m    | warning            | BL-12.1                          | Không có `X_*` (P-04)             |
-| –     | `Watchdog`                                                    | –                                                         | `vector(1)`, luôn firing                                    | –     | none               | –                                | Không gửi Telegram; dùng cho RD-2 |
+| AS    | Tên Alert                                                     | Nguồn Metric (job)                                        | Điều kiện firing                                            | `for` | Severity           | Mã Baseline                      | Thông báo ước lượng / giới hạn                                             |
+| ----- | ------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------- | ----- | ------------------ | -------------------------------- | -------------------------------------------------------------------------- |
+| AS-01 | `CPUUsageHighWarning`, `CPUUsageHighCritical`                 | `node`                                                    | CPU Usage > 80 % / > 95 %                                   | 5m    | warning / critical | BL-04.1, BL-04.2, BL-20, BL-21.1 | ≈ 7 phút / `X_CPU` 8 phút                                                  |
+| AS-02 | `RAMUsageHighWarning`, `RAMUsageHighCritical`                 | `node`                                                    | RAM Usage > 85 % / > 95 %                                   | 5m    | warning / critical | BL-05.1, BL-05.2, BL-21.2        | ≈ 6 phút / `X_RAM` 7 phút                                                  |
+| AS-03 | `DiskUsageHighWarning`, `DiskUsageHighCritical`               | `node`                                                    | Disk Usage `/`, `/mnt/testfs` > 85 % / > 95 %               | 2m    | warning / critical | BL-06.1, BL-06.2, BL-21.3        | ≈ 3 phút / `X_DISK` 4 phút                                                 |
+| AS-04 | `HostDown`                                                    | `blackbox-icmp`                                           | `probe_success == 0`                                        | 1m    | critical           | BL-07                            | ≈ 2 phút / `X_HOST` 3 phút                                                 |
+| AS-05 | `WebServiceDown`                                              | `blackbox-http`                                           | `probe_success == 0`                                        | 1m    | critical           | BL-08                            | ≈ 2 phút / `X_WEB` 3 phút                                                  |
+| AS-06 | `WebResponseTimeHigh`                                         | `blackbox-http`                                           | `probe_duration_seconds > 1` và probe thành công            | 5m    | warning            | BL-09.1, BL-09.2                 | ≈ 6 phút / `X_WEB_TIME` 7 phút                                             |
+| AS-07 | `MySQLUnavailable`                                            | `blackbox-tcp` (cổng 3306)                                | `probe_success == 0`                                        | 1m    | critical           | BL-10                            | ≈ 2 phút / `X_DB` 3 phút                                                   |
+| AS-07 | `MySQLExporterCannotConnect`                                  | `mysql`, `blackbox-tcp`                                   | `mysql_up == 0` trong khi TCP 3306 vẫn thành công           | 2m    | warning            | BL-10                            | ≈ 3 phút / không có `X_*` riêng                                            |
+| AS-08 | `MySQLConnectionsHighWarning`, `MySQLConnectionsHighCritical` | `mysql`                                                   | Threads_connected / max_connections > 80 % / > 90 %         | 5m    | warning / critical | BL-11.1, BL-11.2, BL-21.4        | ≈ 6 phút / `X_DB_CONN` 7 phút                                              |
+| AS-09 | `ScrapeTargetFailure`                                         | `node`, `mysql`, `prometheus`, `alertmanager`, `blackbox` | `up == 0`                                                   | 2m    | warning            | BL-12                            | ≈ 3 phút / `X_SCRAPE` 4 phút                                               |
+| AS-10 | `AlertmanagerTelegramNotificationFailure`                     | `alertmanager`                                            | `increase(...failed_total{integration="telegram"}[5m]) > 0` | 0m    | warning            | BL-12.1                          | Không có `X_*` (P-04)                                                      |
+| –     | `Watchdog`                                                    | –                                                         | `vector(1)`, luôn firing                                    | –     | none               | –                                | Không gửi Telegram; dùng cho RD-2. Nhãn theo quy ước tự giám sát (mục 8.1) |
 
 Biểu thức tham chiếu. Nhóm 3 giữ tên Alert như trên để Nhóm 4 và correlator RD-3 không phải đổi theo. Rule Critical dùng cùng biểu thức, chỉ đổi ngưỡng.
 
@@ -530,9 +538,9 @@ Biểu thức tham chiếu. Nhóm 3 giữ tên Alert như trên để Nhóm 4 v�
   for: 5m
   labels: { severity: warning, scenario: AS-02 }
 
-# AS-03 – chỉ filesystem gốc
+# AS-03 – filesystem gốc và filesystem thử nghiệm /mnt/testfs (loop device riêng trên VM2, BL-06.1)
 - alert: DiskUsageHighWarning
-  expr: 100 * (1 - node_filesystem_avail_bytes{job="node", mountpoint="/", fstype!="rootfs"} / node_filesystem_size_bytes{job="node", mountpoint="/", fstype!="rootfs"}) > 85
+  expr: 100 * (1 - node_filesystem_avail_bytes{job="node", mountpoint=~"/|/mnt/testfs", fstype!~"tmpfs|overlay|squashfs|rootfs"} / node_filesystem_size_bytes{job="node", mountpoint=~"/|/mnt/testfs", fstype!~"tmpfs|overlay|squashfs|rootfs"}) > 85
   for: 2m
   labels: { severity: warning, scenario: AS-03 }
 
@@ -574,15 +582,14 @@ Biểu thức tham chiếu. Nhóm 3 giữ tên Alert như trên để Nhóm 4 v�
   for: 5m
   labels: { severity: warning, scenario: AS-08 }
 
-# AS-09 – job blackbox là scrape /metrics của chính Blackbox Exporter trên VM1.
-# Job này chưa có trong prometheus.yml (mục 9.4, dòng 6). Trước khi Nhóm 3 thêm job, AS-09 chưa giám sát Blackbox Exporter.
+# AS-09 – job blackbox là scrape /metrics của chính Blackbox Exporter trên VM1 (đã có trên main, mục 9.4 dòng 6).
 # up{job="blackbox-*"} của các job probe không dùng ở đây: up = 1 chỉ cho biết Prometheus gọi được /probe, kết quả probe nằm ở probe_success (AS-04, AS-05, AS-07).
 - alert: ScrapeTargetFailure
   expr: up{job=~"node|mysql|prometheus|alertmanager|blackbox"} == 0
   for: 2m
   labels: { severity: warning, scenario: AS-09 }
 
-# AS-10 – sum() làm mất label, nên gán host trong rule
+# AS-10 – sum() làm mất label, nên gán nhãn tự giám sát trong rule (không gắn environment)
 - alert: AlertmanagerTelegramNotificationFailure
   expr: sum(increase(alertmanager_notifications_failed_total{integration="telegram"}[5m])) > 0
   labels:
@@ -590,7 +597,9 @@ Biểu thức tham chiếu. Nhóm 3 giữ tên Alert như trên để Nhóm 4 v�
       severity: warning,
       scenario: AS-10,
       host: vm-monitoring,
-      environment: Server,
+      site: site-01,
+      rack: rack-01,
+      role: monitoring,
     }
 ```
 
@@ -612,45 +621,46 @@ Lưu ý về AS-07 và AS-10:
 - Hai rule AS-07 không firing cùng lúc: `MySQLExporterCannotConnect` chỉ khớp khi TCP thành công.
 - AS-10 gửi qua chính Telegram. Nếu Telegram lỗi hoàn toàn, tin AS-10 cũng không tới. AS-10 chỉ có ích khi lỗi một phần hoặc lỗi tạm thời; bằng chứng kiểm thử lấy từ giao diện Alertmanager hoặc Grafana, không lấy từ Telegram.
 
-### 9.4. Chênh lệch với cấu hình trên `main` (09/12/2026)
+### 9.4. Chênh lệch với cấu hình trên `main` (ghi 09/12/2026, kiểm lại 18/12/2026)
 
-Đối chiếu `monitoring/prometheus/alert_rules.yml` và `monitoring/alertmanager/alertmanager.yml` trên `main`. Nhóm 3 sửa theo mục 9.3 và mục 8.
+Đối chiếu `monitoring/prometheus/alert_rules.yml` và `monitoring/alertmanager/alertmanager.yml` trên `main`. Nhóm 3 sửa theo mục 9.3 và mục 8. Ngày 18/12/2026 (`main` tại `8754e1c`) cả 8 mục đã xử lý; chi tiết đối chiếu ở `docs/design/validation/doi-chieu-trien-khai-tuan-7.md`.
 
-| #   | Chênh lệch                                                                          | Ảnh hưởng                                                                                                                                               |
-| --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Chưa có rule AS-04, AS-05, AS-06. Các PR đang mở tính đến 09/12 cũng không bổ sung. | Không kiểm thử được AC03, AC07, AC11. Job Blackbox ở PR #46 chỉ thu Metric, không sinh cảnh báo.                                                        |
-| 2   | AS-07 dùng `mysql_up{host="vm-db"} == 0`.                                           | Exporter ngừng thì AS-07 im lặng. Đổi sang `probe_success{job="blackbox-tcp"} == 0`.                                                                    |
-| 3   | AS-08 dùng `on(instance, job)` khi chia hai Metric.                                 | Kết quả chỉ còn label `instance`, `job`; mất `host`. Tin nhắn hiện `{{ $labels.host }}` rỗng, `group_by` và inhibition theo `host` không khớp.          |
-| 4   | AS-07, AS-08 gán cứng `host="vm-db"` trong selector.                                | Thừa khi target đã có label `host`. Bỏ để rule dùng được cho nhiều máy Database sau này.                                                                |
-| 5   | AS-01 dùng `avg by (instance, job, host, environment)`.                             | Mất `site`, `rack` (QĐ-10). Đổi sang `avg without (cpu, mode)`.                                                                                         |
-| 6   | AS-09 không có job `blackbox`.                                                      | Blackbox Exporter ngừng thì AS-04, AS-05, AS-07 cùng mất dữ liệu mà không có cảnh báo nào. Cần thêm job scrape `localhost:9115/metrics` tên `blackbox`. |
-| 7   | `alertmanager.yml` chưa có IH-1.                                                    | Chưa đáp ứng FR-24, AC11.                                                                                                                               |
-| 8   | Chưa có rule `MySQLExporterCannotConnect`.                                          | Sự cố ngày 08/12 (cổng mở, exporter không kết nối được) sẽ không có cảnh báo khi AS-07 chuyển sang TCP.                                                 |
+| #   | Chênh lệch                                                                          | Ảnh hưởng                                                                                                                                               | Trạng thái 18/12                                                          |
+| --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 1   | Chưa có rule AS-04, AS-05, AS-06. Các PR đang mở tính đến 09/12 cũng không bổ sung. | Không kiểm thử được AC03, AC07, AC11. Job Blackbox ở PR #46 chỉ thu Metric, không sinh cảnh báo.                                                        | Đã xử lý (PR #61): có HostDown, WebServiceDown, WebResponseTimeHigh       |
+| 2   | AS-07 dùng `mysql_up{host="vm-db"} == 0`.                                           | Exporter ngừng thì AS-07 im lặng. Đổi sang `probe_success{job="blackbox-tcp"} == 0`.                                                                    | Đã xử lý (PR #61)                                                         |
+| 3   | AS-08 dùng `on(instance, job)` khi chia hai Metric.                                 | Kết quả chỉ còn label `instance`, `job`; mất `host`. Tin nhắn hiện `{{ $labels.host }}` rỗng, `group_by` và inhibition theo `host` không khớp.          | Đã xử lý (PR #61): AS-08 không dùng `on(...)`                             |
+| 4   | AS-07, AS-08 gán cứng `host="vm-db"` trong selector.                                | Thừa khi target đã có label `host`. Bỏ để rule dùng được cho nhiều máy Database sau này.                                                                | Đã xử lý (PR #61)                                                         |
+| 5   | AS-01 dùng `avg by (instance, job, host, environment)`.                             | Mất `site`, `rack` (QĐ-10). Đổi sang `avg without (cpu, mode)`.                                                                                         | Đã xử lý (PR #61): `avg without (cpu, mode)`                              |
+| 6   | AS-09 không có job `blackbox`.                                                      | Blackbox Exporter ngừng thì AS-04, AS-05, AS-07 cùng mất dữ liệu mà không có cảnh báo nào. Cần thêm job scrape `localhost:9115/metrics` tên `blackbox`. | Đã xử lý: job `blackbox` có trên `main`, không gắn `environment` (PR #71) |
+| 7   | `alertmanager.yml` chưa có IH-1.                                                    | Chưa đáp ứng FR-24, AC11.                                                                                                                               | Đã xử lý (PR #70), kèm `role!="monitoring"`                               |
+| 8   | Chưa có rule `MySQLExporterCannotConnect`.                                          | Sự cố ngày 08/12 (cổng mở, exporter không kết nối được) sẽ không có cảnh báo khi AS-07 chuyển sang TCP.                                                 | Đã xử lý (PR #61)                                                         |
 
 Ngoài ra, cấu hình đang chạy trên VM1 lệch với `main` (3C kiểm tra ngày 09/12, PR #50 mục 4.1):
 
 - AS-01 Critical trên VM1 là > 90 %, trên `main` là > 95 % (BL-21.1).
 - VM1 có job `node-file-sd` và nhãn `role`, `env` chưa có trong repository. Một số series trùng `host` nhưng khác `instance`, nên rule dùng `without (cpu, mode)` có thể sinh hai Alert cho một máy. Nhóm thay đổi cấu hình VM1 mở PR đưa `prometheus.yml` và file `file_sd` về repository; Baseline mục 2.5 quy định target động thuộc job `node`.
 - Nguyên tắc: sửa trong repository qua PR rồi mới áp dụng lên VM1, không sửa trực tiếp trên VM1.
+- Cập nhật 18/12: job `node-file-sd`, nhãn `env` và job tạm đã gỡ khỏi VM1 (PR #56, #63). Tình trạng VM1 so với `main` sau Tuần 7 ghi ở file đối chiếu nêu trên (mục 2, 3.5).
 
-Nhóm 3 chạy `promtool check rules` và `promtool check config` trước khi mở PR. Sau khi áp dụng, kiểm tra trên Prometheus UI (Alerts) rằng mỗi Alert có đủ `host`, `environment`, `scenario`, `severity`.
+Nhóm 3 chạy `promtool check rules` và `promtool check config` trước khi mở PR. Sau khi áp dụng, kiểm tra trên Prometheus UI (Alerts) rằng mỗi Alert có đúng bộ nhãn của cảnh báo đó theo mục 9.3 và quy ước ở mục 8.1: cảnh báo AS có `host`, `scenario`, `severity` và `environment` theo job (AS-09 của job `blackbox`, AS-10 không có `environment`); cảnh báo tự giám sát không có `scenario`, `environment`.
 
 ## 10. Những điểm cần xác nhận
 
-| Nội dung                                              | Trạng thái    | Hướng xử lý                                                                                                                                                                                                              | Người phụ trách | Thời hạn      |
-| :---------------------------------------------------- | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------- | :------------ |
-| Ngưỡng và `for` của AS-01, AS-02, AS-03, AS-06, AS-08 | Giữ nguyên    | 3C đo 7 ngày (SCRUM-69, review PR #51): RAM không vượt 85 %; CPU vượt 80 % trong 5 phút trên cả 3 VM, chủ yếu khi chạy thử tải; Disk VM1 đã > 85 % (12 GB, dùng khoảng 91 %). Giữ ngưỡng, theo dõi tiếp CPU và Disk VM1. | Nhóm 1 / Nhóm 4 | Tuần 7        |
-| Thời gian phát hiện Host Down                         | Đã đề xuất    | `for: 1m`, probe timeout 5 s (BL-01.2, BL-07). Đo thực tế khi tắt VM2, VM3.                                                                                                                                              | Nhóm 4          | Tuần 7        |
-| ICMP probe qua Tailscale                              | Chưa xác minh | Kiểm tra `probe_success{job="blackbox-icmp"}` = 1 ổn định ít nhất 1 giờ trước khi bật IH-1. Không ổn định thì dùng `up{job="node"}` làm nguồn AS-04 tạm thời.                                                            | Nhóm 3 / Nhóm 4 | Tuần 7        |
-| HTTP module                                           | Đã chốt       | `http_2xx`, phương thức GET, chấp nhận 2xx (BL-08).                                                                                                                                                                      | –               | –             |
-| Database                                              | Đã chốt       | MySQL (QĐ-02).                                                                                                                                                                                                           | –               | –             |
-| Metric Database Connections                           | Đã chốt       | `mysql_global_status_threads_connected` / `mysql_global_variables_max_connections`.                                                                                                                                      | –               | –             |
-| MySQL mở cổng nhưng từ chối đăng nhập hoặc truy vấn   | Đã đặc tả     | Thêm rule `MySQLExporterCannotConnect` (mục 9.3) sau sự cố thật ngày 08/12. Kiểm tra truy vấn SQL (FR-06) vẫn là Could.                                                                                                  | Nhóm 3          | Tuần 7        |
-| Kênh gửi notification                                 | Đã chốt       | Telegram.                                                                                                                                                                                                                | –               | –             |
-| Label chung cho inhibition                            | Đã chốt       | `host` (Baseline mục 2.5, QĐ-10).                                                                                                                                                                                        | –               | –             |
-| Phát hiện Monitoring Server ngừng                     | Đã chốt       | Heartbeat RD-2 (`rd2-rd3-specification.md`).                                                                                                                                                                             | –               | –             |
-| Job `blackbox` cho AS-09                              | Chưa làm      | Thêm scrape `localhost:9115/metrics` vào `prometheus.yml`.                                                                                                                                                               | Nhóm 3          | Tuần 7        |
-| AC cho AS-06, AS-08, AS-09, AS-10                     | Chưa có       | Đưa vào AC 0.4 (AC19 – AC22 đề xuất).                                                                                                                                                                                    | Nhóm 1          | Theo SCRUM-79 |
+| Nội dung                                              | Trạng thái    | Hướng xử lý                                                                                                                                                                                                                    | Người phụ trách | Thời hạn      |
+| :---------------------------------------------------- | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------- | :------------ |
+| Ngưỡng và `for` của AS-01, AS-02, AS-03, AS-06, AS-08 | Giữ nguyên    | 3C đo 7 ngày (SCRUM-69, review PR #51): RAM không vượt 85 %; CPU vượt 80 % trong 5 phút trên cả 3 VM, chủ yếu khi chạy thử tải; Disk VM1 đã > 85 % (12 GB, dùng khoảng 91 %). Giữ ngưỡng, theo dõi tiếp CPU và Disk VM1.       | Nhóm 1 / Nhóm 4 | Tuần 7        |
+| Thời gian phát hiện Host Down                         | Đã đề xuất    | `for: 1m`, probe timeout 5 s (BL-01.2, BL-07). Đo thực tế khi tắt VM2, VM3.                                                                                                                                                    | Nhóm 4          | Tuần 7        |
+| ICMP probe qua Tailscale                              | Đã xác minh   | 3C kiểm `probe_success` và `up` của job `blackbox-icmp` trên `vm-web`, `vm-db` liên tục 1 giờ trước khi bật IH-1 (17/12): mỗi chuỗi 240/240 mẫu thành công, không khoảng trống (PR #70). IH-1 end-to-end (AC11) vẫn chưa kiểm. | Nhóm 3 / Nhóm 4 | Tuần 8 (AC11) |
+| HTTP module                                           | Đã chốt       | `http_2xx`, phương thức GET, chấp nhận 2xx (BL-08).                                                                                                                                                                            | –               | –             |
+| Database                                              | Đã chốt       | MySQL (QĐ-02).                                                                                                                                                                                                                 | –               | –             |
+| Metric Database Connections                           | Đã chốt       | `mysql_global_status_threads_connected` / `mysql_global_variables_max_connections`.                                                                                                                                            | –               | –             |
+| MySQL mở cổng nhưng từ chối đăng nhập hoặc truy vấn   | Đã triển khai | Rule `MySQLExporterCannotConnect` có trên `main` (PR #61), không đưa vào dịch vụ tương quan (RD-3 mục 4.5). Kiểm tra truy vấn SQL (FR-06) vẫn là Could.                                                                        | –               | –             |
+| Kênh gửi notification                                 | Đã chốt       | Telegram.                                                                                                                                                                                                                      | –               | –             |
+| Label chung cho inhibition                            | Đã chốt       | `host` (Baseline mục 2.5, QĐ-10).                                                                                                                                                                                              | –               | –             |
+| Phát hiện Monitoring Server ngừng                     | Đã chốt       | Heartbeat RD-2 (`rd2-rd3-specification.md`).                                                                                                                                                                                   | –               | –             |
+| Job `blackbox` cho AS-09                              | Đã làm        | Có trên `main`, không gắn `environment` (PR #71); triển khai VM1 17/12.                                                                                                                                                        | –               | –             |
+| AC cho AS-06, AS-08, AS-09, AS-10                     | Đã có         | AC19 – AC22 trong tiêu chí nghiệm thu 0.4 (PR #72; AC20 – AC22 mức Nên có).                                                                                                                                                    | –               | –             |
 
 ## 11. Tài liệu tham khảo
 
@@ -675,13 +685,14 @@ Ghi chú:
 
 ## 12. Lịch sử cập nhật
 
-| Ngày       | Nội dung                                                                                                                                                                                                                                                             |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 21/11/2026 | Tạo bản nháp Alert Scenarios, xác định 10 tình huống cảnh báo thuộc nhóm Host, Web, Database và Monitoring.                                                                                                                                                          |
-| 21/11/2026 | Chuẩn hóa cấu trúc tài liệu theo Metrics Inventory; bổ sung nguyên tắc xây dựng Alert, phân biệt Detection Time và Notification Time, làm rõ TCP/SQL, Host Down/Scrape Failure, Alert Inhibition và các điểm cần xác nhận.                                           |
-| 21/11/2026 | Bổ sung quy ước tham số cảnh báo, làm rõ thời gian xử lý notification, điều kiện Trigger/Recovery, Alert Inhibition và ánh xạ Acceptance Criteria.                                                                                                                   |
-| 09/12/2026 | v0.2 (SCRUM-78): thêm đặc tả Alert Rule AS-01 – AS-10 (mục 9.3), điều kiện Resolved, chênh lệch với `main` (mục 9.4). Chốt quy tắc inhibition IH-1 cho FR-24 (mục 8). AS-07 đổi nguồn chính sang TCP probe. Cập nhật giả định và mục 10.                             |
-| 09/12/2026 | v0.2 – rà soát 1 (review của 3C): thêm rule `MySQLExporterCannotConnect` và giới hạn của TCP probe cho AS-07; làm rõ AS-09 chưa giám sát Blackbox Exporter cho đến khi có job `blackbox`; ghi chênh lệch cấu hình VM1 với `main`; cập nhật mục 10 theo số đo 7 ngày. |
+| Ngày       | Nội dung                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 21/11/2026 | Tạo bản nháp Alert Scenarios, xác định 10 tình huống cảnh báo thuộc nhóm Host, Web, Database và Monitoring.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 21/11/2026 | Chuẩn hóa cấu trúc tài liệu theo Metrics Inventory; bổ sung nguyên tắc xây dựng Alert, phân biệt Detection Time và Notification Time, làm rõ TCP/SQL, Host Down/Scrape Failure, Alert Inhibition và các điểm cần xác nhận.                                                                                                                                                                                                                                                                                                                                                                                   |
+| 21/11/2026 | Bổ sung quy ước tham số cảnh báo, làm rõ thời gian xử lý notification, điều kiện Trigger/Recovery, Alert Inhibition và ánh xạ Acceptance Criteria.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 09/12/2026 | v0.2 (SCRUM-78): thêm đặc tả Alert Rule AS-01 – AS-10 (mục 9.3), điều kiện Resolved, chênh lệch với `main` (mục 9.4). Chốt quy tắc inhibition IH-1 cho FR-24 (mục 8). AS-07 đổi nguồn chính sang TCP probe. Cập nhật giả định và mục 10.                                                                                                                                                                                                                                                                                                                                                                     |
+| 09/12/2026 | v0.2 – rà soát 1 (review của 3C): thêm rule `MySQLExporterCannotConnect` và giới hạn của TCP probe cho AS-07; làm rõ AS-09 chưa giám sát Blackbox Exporter cho đến khi có job `blackbox`; ghi chênh lệch cấu hình VM1 với `main`; cập nhật mục 10 theo số đo 7 ngày.                                                                                                                                                                                                                                                                                                                                         |
+| 18/12/2026 | v0.3 (SCRUM-99): mục 8.1 theo cấu hình đã merge ở PR #70 – IH-1 thêm `role!="monitoring"`, IH-2 thêm `scenario=~"AS-.+"` ở source và target; thêm quy ước nhãn cảnh báo tự giám sát (không `scenario`, `role: monitoring`, không `environment`). Mục 9.3: AS-03 thêm `/mnt/testfs` và bộ lọc `fstype` như rule trên `main`; AS-10 bỏ `environment`, thêm `site`, `rack`, `role`. Mục 9.4: cả 8 chênh lệch đã xử lý. Theo review của Đức (3C) trên PR #80: mục 9.4 kiểm nhãn theo đặc tả từng cảnh báo; mục 10 cập nhật ICMP đã xác minh, job `blackbox`, `MySQLExporterCannotConnect`, AC cho AS-06 – AS-10. |
 
 ---
 
