@@ -6,7 +6,7 @@
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 18/12/2026  
 **Người review:** Chờ review  
-**Trạng thái:** Draft – phiên bản 0.1
+**Trạng thái:** Draft – phiên bản 0.2
 
 ---
 
@@ -27,11 +27,11 @@ Không thuộc phạm vi: kết quả nghiệm thu AC (Nhóm 4 đo theo `accepta
 
 `main` tại commit `8754e1c` (18/12/2026, sau khi merge PR #70, #71, #73, #79).
 
-| File                                       | `sha256sum` trên `main`                                            | Trên VM1                                                                                           |
-| ------------------------------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `monitoring/alertmanager/alertmanager.yml` | `05d5bae10d81d6ebdae3400194d69155f4118e130afcaa828c87df54417fc48e` | **Khớp** – 3C triển khai PR #70 ngày 17/12, ghi sha256 sau triển khai trùng                        |
-| `monitoring/prometheus/alert_rules.yml`    | `e944922b9174772842d69c9f0508f5a464c223a7210d659f1e12f6322ef207e4` | **Chưa kiểm** – lần đối chiếu gần nhất (PR #63, 15/12) là `2746c0c8…`, trước PR #71 đổi nhãn AS-10 |
-| `monitoring/prometheus/prometheus.yml`     | `076017606721ddbef8246d8c5eefa037d7f8f5e3965e1ac01fd767a9914a9853` | **Chưa kiểm** – PR #71 bỏ `environment` của job `blackbox`, chưa có minh chứng triển khai          |
+| File                                       | `sha256sum` trên `main`                                            | Trên VM1                                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `monitoring/alertmanager/alertmanager.yml` | `05d5bae10d81d6ebdae3400194d69155f4118e130afcaa828c87df54417fc48e` | **Khớp** – 3C triển khai PR #70 ngày 17/12, ghi sha256 sau triển khai trùng                                            |
+| `monitoring/prometheus/alert_rules.yml`    | `e944922b9174772842d69c9f0508f5a464c223a7210d659f1e12f6322ef207e4` | **Khớp** – 3C triển khai PR #71 tối 17/12, sha256 sau triển khai trùng; 16 rule nạp, AS-10 health ok (review PR #80)   |
+| `monitoring/prometheus/prometheus.yml`     | `076017606721ddbef8246d8c5eefa037d7f8f5e3965e1ac01fd767a9914a9853` | **Khớp** – cùng lần triển khai; 11/11 target UP, 4/4 probe Blackbox thành công, job `blackbox` không còn `environment` |
 
 Kiểm tra tĩnh trên `main` (Nhóm 1 chạy lại 18/12):
 
@@ -80,13 +80,13 @@ Chênh lệch ghi ở `alert-scenarios.md` mục 9.4 (09/12): cả 8 mục đã 
 
 ### 3.3. Inhibition và mẫu tin (`alert-scenarios.md` mục 8.1, FR-24, NFR-14)
 
-| Hạng mục                                                                                 | Kết quả   | Minh chứng                                                                                                              |
-| ---------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
-| IH-1: `scenario="AS-04"` chặn AS-05, AS-07, AS-09 có `role!="monitoring"`, `equal: host` | Khớp      | `alertmanager.yml`; `amtool`; test TC-18 của 3C (PR #70)                                                                |
-| IH-2: chỉ trong cảnh báo có `scenario=~"AS-.+"`, `equal: scenario, host`                 | Khớp      | `alertmanager.yml`; test TC-19 – TC-21 của 3C (PR #70)                                                                  |
-| Dòng đầu tin Telegram `[TRẠNG THÁI][MỨC ĐỘ] tên – host`                                  | Khớp      | Tin thật `SCRUM90TelegramTest` FIRING và RESOLVED (PR #70, 17/12)                                                       |
-| `group_by: alertname, host, severity`                                                    | Khớp      | Dòng đầu luôn có `host`, `severity`                                                                                     |
-| IH-1 end-to-end khi tắt thật một VM (AC11)                                               | Chưa kiểm | AS-04 ngày 17/12 (PR #57) chạy trước khi #70 triển khai lên VM1; chưa có ảnh Alertmanager cho thấy AS-05, AS-09 bị chặn |
+| Hạng mục                                                                                 | Kết quả   | Minh chứng                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IH-1: `scenario="AS-04"` chặn AS-05, AS-07, AS-09 có `role!="monitoring"`, `equal: host` | Khớp      | `alertmanager.yml`; `amtool`; test TC-18 của 3C (PR #70)                                                                                                                                                                                           |
+| IH-2: chỉ trong cảnh báo có `scenario=~"AS-.+"`, `equal: scenario, host`                 | Khớp      | `alertmanager.yml`; test TC-19 – TC-21 của 3C (PR #70)                                                                                                                                                                                             |
+| Dòng đầu tin Telegram `[TRẠNG THÁI][MỨC ĐỘ] tên – host`                                  | Khớp      | Tin thật `SCRUM90TelegramTest` FIRING và RESOLVED (PR #70, 17/12)                                                                                                                                                                                  |
+| `group_by: alertname, host, severity`                                                    | Khớp      | Dòng đầu luôn có `host`, `severity`                                                                                                                                                                                                                |
+| IH-1 end-to-end khi tắt thật một VM (AC11)                                               | Chưa kiểm | Điều kiện ICMP đã xác minh trước khi bật IH-1: `probe_success`, `up` của `blackbox-icmp` 240/240 mẫu trong 1 giờ (PR #70). AS-04 ngày 17/12 (PR #57) chạy trước khi #70 triển khai lên VM1; chưa có ảnh Alertmanager cho thấy AS-05, AS-09 bị chặn |
 
 ### 3.4. Dashboard (FR-11 – FR-15, AC23)
 
@@ -115,15 +115,15 @@ Chênh lệch ghi ở `alert-scenarios.md` mục 9.4 (09/12): cả 8 mục đã 
 
 ## 4. Tổng hợp
 
-| Kết quả         | Số mục | Mục                                                                                        |
-| --------------- | ------ | ------------------------------------------------------------------------------------------ |
-| Khớp            | 25     | 3.1 (9 job), 3.2 (9 dòng rule), 3.3 (4), 3.4 (3)                                           |
-| Lệch            | 2      | `Watchdog` thiếu nhãn tự giám sát (nhỏ); Grafana VM1 chưa provisioning (FR-15, AC13)       |
-| Chưa kiểm       | 4      | sha256 `alert_rules.yml`, `prometheus.yml` trên VM1; IH-1 end-to-end; gỡ rule thử trên VM1 |
-| Chưa triển khai | 4      | Script giữ `targets.yml` (PR #75); ngoại lệ P-31 trong baseline; heartbeat; tương quan     |
-| Đã ghi giới hạn | 1      | Truy vấn dashboard khi có nhiều target (PR #79)                                            |
+| Kết quả         | Số mục | Mục                                                                                    |
+| --------------- | ------ | -------------------------------------------------------------------------------------- |
+| Khớp            | 27     | 3.1 (9 job), 3.2 (9 dòng rule), 3.3 (4), 3.4 (3), mục 2 (2 file trên VM1)              |
+| Lệch            | 2      | `Watchdog` thiếu nhãn tự giám sát (nhỏ); Grafana VM1 chưa provisioning (FR-15, AC13)   |
+| Chưa kiểm       | 2      | IH-1 end-to-end; gỡ rule thử trên VM1 (3C, Ngò bổ sung ảnh trang Rules)                |
+| Chưa triển khai | 4      | Script giữ `targets.yml` (PR #75); ngoại lệ P-31 trong baseline; heartbeat; tương quan |
+| Đã ghi giới hạn | 1      | Truy vấn dashboard khi có nhiều target (PR #79)                                        |
 
-Cấu hình trên `main` khớp thiết kế. Rủi ro chính nằm ở **VM1 có thể lệch `main`**: hai file Prometheus chưa có sha256 sau PR #71, rule thử chưa có minh chứng gỡ, Grafana chưa provisioning. Theo `acceptance_criteria.md` mục 2.2, mọi lần đo trên VM1 lệch `main` chỉ được ghi "Không kết luận", nên ba mục này phải xong trước đợt kiểm thử chức năng Tuần 8.
+Cấu hình trên `main` khớp thiết kế. Cả ba file cấu hình trên VM1 đã khớp `main` (sha256 sau triển khai PR #70, #71). Rủi ro còn lại: rule thử chưa có ảnh xác nhận đã gỡ (VM1 đang nạp 16 rule nên nhiều khả năng đã gỡ) và Grafana chưa provisioning. Theo `acceptance_criteria.md` mục 2.2, mọi lần đo trên VM1 lệch `main` chỉ được ghi "Không kết luận", nên hai mục này phải xong trước đợt kiểm thử chức năng Tuần 8.
 
 ## 5. Các lần chạy thử Tuần 7 và quyết định với baseline
 
@@ -140,7 +140,6 @@ Quyết định: **giữ nguyên các giá trị `X_*`, `W` đang là giả đ�
 
 | Việc                                                                                            | Người làm                        | Liên quan            |
 | ----------------------------------------------------------------------------------------------- | -------------------------------- | -------------------- |
-| Triển khai `alert_rules.yml`, `prometheus.yml` của `main` lên VM1, gửi sha256 hai file          | Người phụ trách VM1 (3C)         | Mục 2; P-31          |
 | Gửi ảnh trang Rules trên VM1 (16 rule) xác nhận đã gỡ rule thử                                  | Ngò (Nhóm 4), 3C                 | Mục 3.5; PR #57      |
 | Grafana VM1 nạp datasource và dashboard bằng provisioning từ repo                               | Nhóm 3 (3B), người phụ trách VM1 | Mục 3.4; FR-15, AC13 |
 | `Watchdog` thêm `site`, `rack`, `role: monitoring`, bỏ `environment`                            | 3C                               | Mục 3.2              |
@@ -152,3 +151,4 @@ Quyết định: **giữ nguyên các giá trị `X_*`, `W` đang là giả đ�
 | Ngày       | Phiên bản | Nội dung                                                                                                                                                                                                                           |
 | ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 18/12/2026 | 0.1       | Tạo bản đối chiếu Tuần 7 (SCRUM-99): cấu hình `main` tại `8754e1c`, kiểm tra tĩnh, đối chiếu job, rule, inhibition, dashboard, triển khai, thành phần tự phát triển; tóm tắt lần chạy thử Tuần 7 và quyết định giữ giả định `X_*`. |
+| 18/12/2026 | 0.2       | Theo review của Đức (3C) trên PR #80: `alert_rules.yml`, `prometheus.yml` trên VM1 khớp `main` (triển khai PR #71 tối 17/12); mục 3.3 ghi điều kiện ICMP đã xác minh trước IH-1; mục 4, 6 cập nhật theo.                           |
