@@ -83,12 +83,12 @@ Kênh nhận cảnh báo: Telegram, 1 receiver chính (Đã chốt nội bộ Tu
 
 Áp dụng **GĐ-03** (mục 4): nhãn `environment` gắn theo **góc nhìn của target**, không gắn 1:1 theo VM, để cả ba nhóm đều có dữ liệu trên đúng 3 VM hiện có (nguyên tắc tiết kiệm tài nguyên).
 
-| Lớp                     | Giá trị `environment`                                                | Target / nguồn dữ liệu                                                   | Đối tượng           | Tình huống cảnh báo        | Phạm vi |
-| ----------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------- | -------------------------- | ------- |
-| L1 – Tài nguyên Server  | `Server`                                                             | Node Exporter trên cả 3 VM: VM Monitoring, VM Web, VM Database (BL-16.1) | OBJ01               | AS-01, AS-02, AS-03        | P       |
-| L2 – Instance ảo hóa    | `Cloud Simulation`                                                   | ICMP/TCP probe khả năng kết nối từng VM (VM như Cloud Instance)          | OBJ01, OBJ05        | AS-04                      | P + M   |
-| L3 – Dịch vụ & kết nối  | `Data Center Simulation`                                             | HTTP probe Nginx, TCP probe cổng DB, Database Exporter                   | OBJ02, OBJ03, OBJ06 | AS-05, AS-06, AS-07, AS-08 | P + M   |
-| L4 – Monitoring tự thân | Không thuộc ba giá trị trên; phân biệt bằng nhãn `role="monitoring"` | `up` của mọi target, Metrics Prometheus/Alertmanager                     | OBJ04               | AS-09, AS-10               | P       |
+| Lớp                     | Giá trị `environment`                                                                        | Target / nguồn dữ liệu                                                                | Đối tượng           | Tình huống cảnh báo        | Phạm vi |
+| ----------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------- | -------------------------- | ------- |
+| L1 – Tài nguyên Server  | `Server`                                                                                     | Node Exporter trên cả 3 VM: VM Monitoring, VM Web, VM Database (BL-16.1)              | OBJ01               | AS-01, AS-02, AS-03        | P       |
+| L2 – Instance ảo hóa    | `Server` (ICMP probe từng VM); `Cloud Simulation` cho target thêm động qua `file_sd` (FR-28) | ICMP probe khả năng kết nối từng VM; target Cloud Simulation khai báo trong `file_sd` | OBJ01, OBJ05        | AS-04                      | P + M   |
+| L3 – Dịch vụ & kết nối  | `Data Center Simulation`                                                                     | HTTP probe Nginx, TCP probe cổng DB, Database Exporter                                | OBJ02, OBJ03, OBJ06 | AS-05, AS-06, AS-07, AS-08 | P + M   |
+| L4 – Monitoring tự thân | Không thuộc ba giá trị trên; phân biệt bằng nhãn `role="monitoring"`                         | `up` của mọi target, Metrics Prometheus/Alertmanager                                  | OBJ04               | AS-09, AS-10               | P       |
 
 Ghi chú:
 
@@ -253,18 +253,18 @@ Toàn bộ tham số BL-xx (ngưỡng `Y_*`, thời gian duy trì `F_*`, giới 
 
 ### 8.3. Theo tình huống cảnh báo (AS → FR/NFR/AC)
 
-| Tình huống | Tên                               | Lớp / `environment`           | FR                                | NFR                            | AC (theo `acceptance_criteria_0.3.md`) |
+| Tình huống | Tên                               | Lớp / `environment`           | FR                                | NFR                            | AC (theo `acceptance_criteria.md` 0.4) |
 | ---------- | --------------------------------- | ----------------------------- | --------------------------------- | ------------------------------ | -------------------------------------- |
 | AS-01      | CPU Usage High                    | L1 / `Server`                 | FR-01, FR-16, FR-21–FR-23, FR-27  | NFR-01–NFR-03                  | AC04, AC09, AC10, AC15                 |
 | AS-02      | Memory Available Low              | L1 / `Server`                 | FR-01, FR-16, FR-21–FR-23, FR-27  | NFR-01–NFR-03                  | AC05, AC09, AC10, AC15                 |
 | AS-03      | Disk Usage High                   | L1 / `Server`                 | FR-01, FR-16, FR-21–FR-23, FR-27  | NFR-01–NFR-03                  | AC06, AC09, AC10, AC15                 |
-| AS-04      | Host Down                         | L2 / `Cloud Simulation`       | FR-02, FR-17, FR-21–FR-24, FR-27  | NFR-01–NFR-03, NFR-12          | AC03, AC09, AC10, AC11, AC15           |
+| AS-04      | Host Down                         | L2 / `Server`                 | FR-02, FR-17, FR-21–FR-24, FR-27  | NFR-01–NFR-03, NFR-12          | AC03, AC09, AC10, AC11, AC15           |
 | AS-05      | Web Service Down                  | L3 / `Data Center Simulation` | FR-03, FR-18, FR-21–FR-24, FR-27  | NFR-01–NFR-03                  | AC07, AC09, AC10, AC11, AC15           |
-| AS-06      | Web Response Time High            | L3 / `Data Center Simulation` | FR-03, FR-18, FR-21–FR-23, FR-27  | NFR-02                         | AC20 (đề xuất)                         |
+| AS-06      | Web Response Time High            | L3 / `Data Center Simulation` | FR-03, FR-18, FR-21–FR-23, FR-27  | NFR-02                         | AC20 (Nên có)                          |
 | AS-07      | Database Unreachable              | L3 / `Data Center Simulation` | FR-04, FR-19, FR-21–FR-24, FR-27  | NFR-01–NFR-03                  | AC08, AC09, AC10, AC11, AC15           |
-| AS-08      | Database Connections High         | L3 / `Data Center Simulation` | FR-05, FR-19, FR-21–FR-23, FR-27  | NFR-02                         | AC21 (đề xuất)                         |
-| AS-09      | Prometheus Scrape Target Failure  | L4 / `role="monitoring"`      | FR-07, FR-20–FR-24, FR-27         | NFR-01, NFR-03, NFR-04, NFR-13 | AC19 (bắt buộc từ bản 0.3)             |
-| AS-10      | Alertmanager Notification Failure | L4 / `role="monitoring"`      | FR-08, FR-20, FR-21, FR-22, FR-27 | NFR-13                         | AC22 (đề xuất)                         |
+| AS-08      | Database Connections High         | L3 / `Data Center Simulation` | FR-05, FR-19, FR-21–FR-23, FR-27  | NFR-02                         | AC21 (Nên có), AC11 (IH-2)             |
+| AS-09      | Prometheus Scrape Target Failure  | L4 / `role="monitoring"`      | FR-07, FR-20–FR-24, FR-27         | NFR-01, NFR-03, NFR-04, NFR-13 | AC19, AC01, AC09 – AC11, AC15          |
+| AS-10      | Alertmanager Notification Failure | L4 / `role="monitoring"`      | FR-08, FR-20, FR-21, FR-22, FR-27 | NFR-13                         | AC22 (Nên có)                          |
 
 **Kiểm tra độ phủ:** 10/10 PRB và 10/10 AS đều có ít nhất một FR và một NFR.
 
@@ -306,6 +306,7 @@ Các yêu cầu chưa có AC trực tiếp. `acceptance_criteria_0.3.md` chưa �
 | 25/11/2026 | Rà soát lần 3 (đồng bộ với `acceptance_criteria_0.3.md`, QĐ-01, QĐ-02): thay tham chiếu AC 0.2 → AC 0.3; GĐ-04, GĐ-05 chuyển "Đã chốt nội bộ (Tuần 4)" (MySQL `mysqld_exporter` cổng `3306`; Telegram); mục 7 ghi rõ `baseline.md` là Single Source of Truth cho BL-01–BL-20, BL-13.x đã có giá trị Draft; NFR-03 mở rộng sang AS-09 (AC19); NFR-16 bổ sung cấu hình/dashboard Grafana; AC23, AC24 chuyển sang đề xuất bản 0.4; thêm P-21. |
 | 15/12/2026 | Tuần 7: thêm mục 5.5 FR-29 – FR-36 (chép từ `rd2-rd3-specification.md` v0.3, trạng thái Đề xuất); NFR-13 đổi từ "chỉ ghi giới hạn" sang có heartbeat (FR-29, Must), cột AC thêm AC25, AC26; P-03 chuyển Đã xử lý; mục 8.1, 8.2 thêm FR-29 – FR-36.                                                                                                                                                                                         |
 | 17/12/2026 | FR-30 thêm chỉ số kênh Telegram của bộ heartbeat; FR-33 thêm trường hợp sự cố khôi phục trước khi gửi tin (thống nhất với CR-7), theo review PR #62 và `rd2-rd3-specification.md` v0.5.                                                                                                                                                                                                                                                    |
+| 18/12/2026 | Mục 3.2: ICMP probe (AS-04) mang `environment="Server"` theo `baseline.md` mục 2.5; `Cloud Simulation` dành cho target thêm động qua `file_sd`. Mục 8.3: AS-04 về `Server`, cột AC theo tiêu chí nghiệm thu 0.4 (AC20 – AC22 chính thức mức Nên có).                                                                                                                                                                                       |
 
 ---
 
