@@ -5,9 +5,9 @@
 **Mã Jira:** SCRUM-27  
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 03/12/2026  
-**Ngày cập nhật:** 07/12/2026  
+**Ngày cập nhật:** 15/12/2026  
 **Người review:** Chờ review  
-**Trạng thái:** Draft – phiên bản 0.2
+**Trạng thái:** Draft – phiên bản 0.3
 
 ---
 
@@ -34,15 +34,15 @@ AC in đậm là tiêu chí kiểm tra trực tiếp vấn đề đó; các AC c
 
 ## 2. Phần mới theo phạm vi Tuần 5
 
-Các mục dưới đây có trong phạm vi (`scope-server-cloud-datacenter.md`) và danh sách chức năng nhưng **chưa có FR, AC**. FR và AC bổ sung ở Tuần 6.
+Các mục dưới đây có trong phạm vi (`scope-server-cloud-datacenter.md`) và danh sách chức năng. Cập nhật 15/12/2026: FR-29 – FR-36 đã chép vào `requirements-fr-nfr.md` mục 5.5 (Đề xuất); AC25 – AC31 là đề xuất trong `rd2-rd3-specification.md` v0.3, đưa vào tiêu chí nghiệm thu bản 0.4.
 
-| Nội dung                                                     | Danh sách chức năng | Đối tượng | FR                                               | AC                                         | Ghi chú                                                                         |
-| ------------------------------------------------------------ | ------------------- | --------- | ------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------- |
-| Cloud Simulation: target thêm/bớt động                       | STT 33              | OBJ-05    | Chưa có (FR-28 chỉ một phần)                     | Chưa có (AC17 chỉ thêm target, chưa có gỡ) | Cần AC cho cả trường hợp gỡ có chủ đích (P-26)                                  |
-| Data Center Simulation: nhãn site, rack và mô hình phụ thuộc | STT 34              | OBJ-06    | Chưa có (FR-09, FR-13 chỉ có nhãn `environment`) | Chưa có                                    |                                                                                 |
-| Bộ heartbeat                                                 | STT 31              | OBJ-04    | Chưa có                                          | Chưa có                                    | NFR-13 và AC16 đang coi việc máy giám sát ngừng hoạt động là giới hạn, phải sửa |
-| Dịch vụ tương quan cảnh báo                                  | STT 32              | OBJ-04    | Chưa có (FR-24 chỉ là inhibition)                | Chưa có                                    |                                                                                 |
-| Thực nghiệm giảm cảnh báo dư thừa                            | STT 35              | –         | Chưa có                                          | Chưa có                                    |                                                                                 |
+| Nội dung                                                     | Danh sách chức năng | Đối tượng | FR                                   | AC                                         | Ghi chú                                                                                                                            |
+| ------------------------------------------------------------ | ------------------- | --------- | ------------------------------------ | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Cloud Simulation: target thêm/bớt động                       | STT 33              | OBJ-05    | FR-28 (chỉ phần thêm)                | Chưa có (AC17 chỉ thêm target, chưa có gỡ) | Còn thiếu: FR và AC cho gỡ target có chủ đích (P-26). Làm ở AC 0.4                                                                 |
+| Data Center Simulation: nhãn site, rack và mô hình phụ thuộc | STT 34              | OBJ-06    | FR-09 (nhãn), FR-32 (`topology.yml`) | AC27 (đề xuất, gián tiếp qua R1 – R3)      | Còn thiếu: AC kiểm tra nhãn `site`, `rack` trên target. Làm ở AC 0.4                                                               |
+| Bộ heartbeat                                                 | STT 31              | OBJ-04    | FR-29, FR-30                         | AC25, AC26, AC30, AC31 (đề xuất)           | NFR-13 đã sửa (15/12). AC16 còn ghi máy giám sát ngừng là giới hạn, sửa ở AC 0.4. Khung VM1 16:00 – 23:00 (GĐ-18) đã tính vào AC26 |
+| Dịch vụ tương quan cảnh báo                                  | STT 32              | OBJ-04    | FR-31 – FR-35                        | AC27, AC28 (đề xuất)                       |                                                                                                                                    |
+| Thực nghiệm giảm cảnh báo dư thừa                            | STT 35              | –         | FR-36                                | AC29 (đề xuất, Nên có)                     | Chỉ so C2 với C3; chưa có AC so C0, C1. Xem lại ở AC 0.4                                                                           |
 
 ## 3. Yêu cầu Must chưa có AC bắt buộc kiểm tra trực tiếp
 
@@ -71,18 +71,18 @@ Các mục này xử lý trong tiêu chí nghiệm thu bản 0.4 (Tuần 6). Ph�
 | Vấn đề có tình huống cảnh báo                | 10/10                                                                                                                            |
 | Vấn đề có FR                                 | 10/10                                                                                                                            |
 | Vấn đề có AC bắt buộc                        | 7/10 (PRB06, 08, 10 chỉ có AC đề xuất, phù hợp vì cả ba là Nên có)                                                               |
-| Đặc trưng Cloud/Data Center Simulation có AC | 0/2                                                                                                                              |
-| Thành phần tự phát triển có FR và AC         | 0/3                                                                                                                              |
+| Đặc trưng Cloud/Data Center Simulation có AC | 0/2 (Data Center có AC27 gián tiếp, đề xuất)                                                                                     |
+| Thành phần tự phát triển có FR và AC         | FR 3/3, AC 3/3 (đều ở mức đề xuất)                                                                                               |
 | Test case                                    | Chưa đưa vào. Mã test case của Nhóm 4 (TC01–TC45) đang khác mã giữ chỗ trong tiêu chí nghiệm thu (TC01–TC22), cần chốt một hệ mã |
 
 ## 5. Việc tiếp theo
 
-| Việc                                                              | Người làm      | Hạn     |
-| ----------------------------------------------------------------- | -------------- | ------- |
-| Thêm FR cho STT 31–35 vào `requirements-fr-nfr.md`                | Nhóm 1         | Tuần 6  |
-| Tiêu chí nghiệm thu bản 0.4: AC cho STT 31–35 và các mục ở phần 3 | Nhóm 1         | Tuần 6  |
-| Chốt hệ mã test case                                              | Nhóm 1, Nhóm 4 | Tuần 6  |
-| Bản đầy đủ: thêm cột test case và kết quả                         | Nhóm 1         | Tuần 10 |
+| Việc                                                              | Người làm      | Hạn                                     |
+| ----------------------------------------------------------------- | -------------- | --------------------------------------- |
+| Thêm FR cho STT 31–35 vào `requirements-fr-nfr.md`                | Nhóm 1         | Xong 15/12 (thiếu FR gỡ target, STT 33) |
+| Tiêu chí nghiệm thu bản 0.4: AC cho STT 31–35 và các mục ở phần 3 | Nhóm 1         | 18/12 (SCRUM-79)                        |
+| Chốt hệ mã test case                                              | Nhóm 1, Nhóm 4 | 18/12 (SCRUM-79)                        |
+| Bản đầy đủ: thêm cột test case và kết quả                         | Nhóm 1         | Tuần 10                                 |
 
 ## 6. Lịch sử cập nhật
 
@@ -90,3 +90,4 @@ Các mục này xử lý trong tiêu chí nghiệm thu bản 0.4 (Tuần 6). Ph�
 | ---------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 03/12/2026 | 0.1       | Tạo ma trận bản tối thiểu: 10 vấn đề, phần mới theo phạm vi Tuần 5, các yêu cầu Must chưa có AC bắt buộc.                                                |
 | 07/12/2026 | 0.2       | Đổi mã vấn đề sang PRBxx và mức ưu tiên sang Bắt buộc/Nên có cho khớp `problem-survey.md`; dời tiêu chí nghiệm thu 0.4 và chốt mã test case sang Tuần 6. |
+| 15/12/2026 | 0.3       | Mục 2 điền FR-29 – FR-36 và AC25 – AC31 (đề xuất) cho STT 31 – 35, ghi phần còn thiếu; mục 4, mục 5 cập nhật theo.                                       |
