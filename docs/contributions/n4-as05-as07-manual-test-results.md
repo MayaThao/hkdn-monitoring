@@ -1,5 +1,6 @@
 # Tuần 7 – Kiểm thử thủ công AS-05 và AS-07
 
+**Người thực hiện:** Phan Khánh Du, Nhóm 4
 **Mục tiêu:** chạy mỗi tình huống 3 lượt (6 lượt tổng), đo thời gian phát hiện và thời gian tới Telegram, xác nhận khôi phục/Resolved, và ghi bug có thể tái hiện.
 **Trạng thái:** đã thực hiện 6 lượt (3 AS-05, 3 AS-07). Các ảnh mới ghi nhận ba lượt AS-07 ngày 18/12 có khôi phục TCP. Các ảnh không hiển thị Telegram; mốc UTC không gắn nhãn được giữ riêng, chưa dùng để xác nhận `X_*`.
 **Thời gian:** ISO 8601 UTC. Tất cả timestamp dưới đây được đọc từ ảnh; không nội suy mốc Telegram.
@@ -13,9 +14,9 @@
 
 Repository cấu hình Prometheus dùng scrape/evaluation interval 15 giây. Alertmanager trong repo có `group_wait: 30s`, `group_interval: 1m`, và `send_resolved: true`. Các giá trị này chỉ xác nhận cấu hình repo; trước khi đo, đối chiếu cấu hình đang chạy trên VM1 với repo và ghi mọi khác biệt.
 
-### Sai lệch inhibition cần xác minh trước ca có Host Down
+### Inhibition IH-1
 
-`docs/requirements/alert-scenarios.md` mục 8 mô tả IH-1: AS-04 cùng `host` chặn AS-05/AS-07/AS-09. `monitoring/alertmanager/alertmanager.yml` hiện chỉ có IH-2 (`severity="critical"` chặn `severity="warning"` theo `scenario`,`host`); không thấy IH-1. Ghi đây là sai lệch cấu hình repo cần xử lý/đối chiếu với VM1. Sáu lượt dưới đây chỉ dừng riêng Nginx hoặc MySQL, giữ VM2/VM3 hoạt động; nếu `HostDown` cùng host đang firing thì dừng lượt, ghi `Blocked`, xử lý trạng thái nền trước khi thử tiếp.
+IH-1 được bổ sung trên `main` trong PR [SCRUM-90 [N3-3C] Cấu hình và kiểm thử Alertmanager Inhibition #70](https://github.com/MayaThao/hkdn-monitoring/pull/70) và triển khai lên VM1 ngày 17/12. Quy tắc dùng HostDown AS-04 để inhibition các cảnh báo AS-05/AS-07/AS-09 cùng host. Ảnh AS-05 R2 có `HostDown (1 active)` đồng thời với `WebServiceDown`; không có dữ liệu Graph để xác định host của HostDown. Vì vậy R2 được ghi **Không kết luận**, do có phiên kiểm thử khác chạy chồng và có thể đã kích hoạt HostDown/inhibition.
 
 ## 2. Cách ghi nhận từng mốc
 
@@ -78,7 +79,7 @@ Các mốc dưới đây theo UTC. `Active Since` là thời điểm điều ki�
 | Lượt | INCIDENT_START_UTC / stop hoàn tất | Script thấy lỗi | Prometheus | Khôi phục | Trạng thái và minh chứng |
 |---|---|---|---|---|---|
 | R1 | `11:35:58Z` / `11:36:02Z` | `11:36:09Z` | WebServiceDown FIRING, Active Since `11:36:29.869Z` | Dịch vụ `11:37:58Z`, script `11:38:05Z`; ảnh 02 cho thấy inactive | Script chạy được. [01 FIRING](../../tests/evidence/W7-AS05-AS07/01_W7-AS05-R1-WebServiceDown-Firing.png), [02 khôi phục](../../tests/evidence/W7-AS05-AS07/02_W7-AS05-R1-Recovery-Resolved.png). |
-| R2 | `11:39:02Z` / `11:39:04Z` | `11:39:11Z` | WebServiceDown FIRING, Active Since `11:39:14.869Z` | Dịch vụ `11:40:57Z`, script `11:41:04Z`; ảnh 04 cho thấy inactive | Script chạy được. [03 FIRING](../../tests/evidence/W7-AS05-AS07/03_W7-AS05-R2-WebServiceDown-Firing.png), [04 khôi phục](../../tests/evidence/W7-AS05-AS07/04_W7-AS05-R2-Recovery-Resolved.png). HostDown cũng active trong ảnh 03, chưa xác định host. |
+| R2 | `11:39:02Z` / `11:39:04Z` | `11:39:11Z` | WebServiceDown FIRING, Active Since `11:39:14.869Z`; ảnh 03 đồng thời có `HostDown (1 active)`, host chưa xác định | Dịch vụ `11:40:57Z`, script `11:41:04Z`; ảnh 04 cho thấy inactive | **Không kết luận** – có phiên kiểm thử khác chạy chồng và HostDown hoạt động cùng lúc. Không thể xác định liệu IH-1 đã chặn WebServiceDown của R2. [03 FIRING](../../tests/evidence/W7-AS05-AS07/03_W7-AS05-R2-WebServiceDown-Firing.png), [04 khôi phục](../../tests/evidence/W7-AS05-AS07/04_W7-AS05-R2-Recovery-Resolved.png). |
 | R3 | `11:42:29Z` / `11:42:30Z` | `11:42:37Z` | WebServiceDown FIRING, Active Since `11:42:44.869Z` | Dịch vụ `11:46:56Z`, script `11:47:19Z`; ảnh 06 cho thấy inactive | Script chạy được. [05 FIRING](../../tests/evidence/W7-AS05-AS07/05_W7-AS05-R3-WebServiceDown-Firing.png), [06 khôi phục](../../tests/evidence/W7-AS05-AS07/06_W7-AS05-R3-Recovery-Resolved.png). |
 
 ### AS-07 – MySQL VM3
@@ -90,14 +91,12 @@ Các mốc dưới đây theo UTC. `Active Since` là thời điểm điều ki�
 | R3 | `12:12:35Z` / `12:12:43Z` | `12:12:42Z` | Ảnh 11 cho thấy FIRING, Active Since `12:13:00.763Z` | Script `12:14:53Z`; ảnh 12 cho thấy inactive | Script chạy được. [11 FIRING](../../tests/evidence/W7-AS05-AS07/11_W7-AS07-R3-Firing-Telegram.png), [12 khôi phục](../../tests/evidence/W7-AS05-AS07/12_W7-AS07-R3-Recovery-Resolved.png). |
 ## 6. Bug log
 
-### ISSUE-W7-01 – IH-1 chưa có trong Alertmanager repo (đã được ghi là việc cần làm Tuần 7)
+### ISSUE-W7-01 – IH-1 chưa có trong Alertmanager (Closed)
 
-- **Phát hiện:** so sánh `docs/requirements/alert-scenarios.md` mục 8 với `monitoring/alertmanager/alertmanager.yml`.
-- **Tái hiện:** áp dụng/kiểm tra cấu hình hiện tại; so danh sách `inhibit_rules` với IH-1 (source scenario AS-04, target AS-05/AS-07/AS-09, equal `host`).
-- **Kết quả mong đợi:** cấu hình có inhibition IH-1; khi HostDown và service alert cùng host firing, Telegram chỉ gửi HostDown.
-- **Kết quả thực tế trong repo:** chỉ thấy rule critical→warning theo `scenario`,`host`; không thấy rule source AS-04. Cần xác minh VM1 có chạy cấu hình khác không.
-- **Ảnh hưởng:** có thể gửi cảnh báo trùng khi cả HostDown và lỗi dịch vụ cùng firing. Không gây nhiễu phép đo sáu ca chỉ dừng service nếu VM vẫn UP.
-- **Trạng thái:** Open/đã biết – baseline BL-19 ghi IH-1 sẽ được thêm ở Tuần 7; chưa xác minh runtime VM1. Không coi đây là lỗi mới phát sinh trong sáu lượt test.
+- **Phát hiện ban đầu:** IH-1 chưa có trong cấu hình Alertmanager tại thời điểm rà soát ban đầu.
+- **Cập nhật:** IH-1 đã được thêm trên `main` qua PR [SCRUM-90 [N3-3C] Cấu hình và kiểm thử Alertmanager Inhibition #70](https://github.com/MayaThao/hkdn-monitoring/pull/70) và triển khai lên VM1 ngày 17/12.
+- **Kết quả mong đợi:** HostDown AS-04 inhibition các cảnh báo AS-05/AS-07/AS-09 cùng host.
+- **Trạng thái:** **Closed** – hoàn tất cấu hình và triển khai. AS-05 R2 vẫn để Không kết luận vì ảnh có HostDown active nhưng chưa xác định host và có phiên kiểm thử chạy chồng.
 
 ### BUG-W7-02 – Script không ghi các mốc Prometheus/Telegram
 
