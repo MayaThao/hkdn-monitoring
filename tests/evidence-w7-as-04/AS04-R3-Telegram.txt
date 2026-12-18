@@ -1,0 +1,39 @@
+Alerts Firing:
+
+Labels:
+- alertname = HostDown
+- environment = Server
+- host = vm-web
+- instance = 100.96.202.53
+- job = blackbox-icmp
+- rack = rack-02
+- role = webserver
+- scenario = AS-04
+- severity = critical
+- site = site-01
+StartsAt: 2026-12-18 13:17:43 +00:00
+Annotations:
+- description = ICMP probe to 100.96.202.53 has failed for more than 1 minute.
+- summary = Host vm-web is down
+Source
+[18/12/2026 8:22 CH] HKDN Monitoring Alert: [RESOLVED][CRITICAL] HostDown – vm-web
+
+Alerts Resolved:
+
+Labels:
+- alertname = HostDown
+- environment = Server
+- host = vm-web
+- instance = 100.96.202.53
+- job = blackbox-icmp
+- rack = rack-02
+- role = webserver
+- scenario = AS-04
+- severity = critical
+- site = site-01
+StartsAt: 2026-12-18 13:17:43 +00:00
+EndsAt: 2026-12-18 13:22:13 +00:00
+Annotations:
+- description = ICMP probe to 100.96.202.53 has failed for more than 1 minute.
+- summary = Host vm-web is down
+Source
