@@ -14,4 +14,7 @@ class Config:
         str(Path(__file__).with_name("incidents.jsonl")),
     )
 
+    TELEGRAM_BOT_TOKEN = os.getenv("CORRELATOR_TELEGRAM_BOT_TOKEN")
+    TELEGRAM_CHAT_ID = os.getenv("CORRELATOR_TELEGRAM_CHAT_ID")
+
     JSON_SORT_KEYS = False

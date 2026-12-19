@@ -66,7 +66,7 @@ def test_web_alert_joins_database_host_down_incident(topology):
     assert select_matching_incident(topology, (incident,), incoming) is incident
 
 
-def test_database_alert_matches_same_rack_only_before_exporter_notification(topology):
+def test_database_alert_matches_same_rack_only_before_exporter_assessment(topology):
     incident = open_incident("AS-09", "vm-web")
     incoming = {
         "scenario": "AS-07",
@@ -77,9 +77,8 @@ def test_database_alert_matches_same_rack_only_before_exporter_notification(topo
     # Trong cửa sổ gom, hai cảnh báo cùng rack được ghép.
     assert select_matching_incident(topology, (incident,), incoming) is incident
 
-    # Sau tin R5, lỗi Database không được giải thích bởi lỗi exporter.
-    incident.notification_sent = True
-    incident.notified_root_cause = {
+    # Lỗi Database không khớp R5 dù tin R5 vẫn chưa được gửi.
+    incident.root_cause = {
         "rule": "R5",
         "root_cause_type": "exporter",
         "root_cause": "vm-web",

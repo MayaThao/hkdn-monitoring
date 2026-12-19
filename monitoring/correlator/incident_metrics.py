@@ -13,12 +13,12 @@ class IncidentMetrics:
         )
         self.notifications_sent = Counter(
             "correlator_notifications_sent",
-            "Incident notifications sent successfully.",
+            "Correlator notifications sent successfully.",
             registry=registry,
         )
         self.notification_failures = Counter(
             "correlator_notification_failures",
-            "Failed incident notification attempts.",
+            "Correlator notifications lost after all delivery attempts.",
             registry=registry,
         )
         self.open_incidents = Gauge(

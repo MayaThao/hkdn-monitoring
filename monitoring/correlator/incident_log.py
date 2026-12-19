@@ -26,7 +26,7 @@ def append_incident_log(
                 "startsAt": alert.get("startsAt"),
                 "status": alert["status"],
             }
-            for alert in incident.alerts_for_correlation()
+            for alert in incident.alerts_with_current_status()
         ],
         "notification_times": list(notification_times),
         "notifications_sent": len(notification_times),

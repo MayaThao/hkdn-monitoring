@@ -30,7 +30,8 @@ def select_matching_incident(
     matches = _ranked_matches(topology, incidents, alert)
     return max(matches, key=lambda match: match[0])[1] if matches else None
 
-def _explained_by_reported_cause(
+
+def _explained_by_root_cause(
     topology: Topology,
     incoming: AlertLocation,
     cause: Mapping[str, object],
@@ -61,6 +62,7 @@ def _explained_by_reported_cause(
 
     return False
 
+
 def _ranked_matches(
     topology: Topology,
     incidents: tuple[Incident, ...],
@@ -75,9 +77,8 @@ def _ranked_matches(
     matches = []
 
     for incident in incidents:
-        if incident.notification_sent:
-            cause = incident.notified_root_cause or {}
-            if _explained_by_reported_cause(topology, incoming, cause):
+        if incident.root_cause is not None:
+            if _explained_by_root_cause(topology, incoming, incident.root_cause):
                 matches.append((3, incident))
             continue
         rank = 0

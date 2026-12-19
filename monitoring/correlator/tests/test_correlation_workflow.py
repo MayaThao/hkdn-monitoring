@@ -55,7 +55,7 @@ def test_workflow_sends_one_incident_and_one_recovery_and_logs_once(tmp_path):
     workflow.poll(now=160.0, timestamp="2026-12-15T10:01:00Z")
     workflow.record(late_alert, now=170.0, timestamp="2026-12-15T10:01:10Z")
     assert len(messages) == 1
-    assert messages[0].startswith("[CRITICAL] Sự cố vm-db")
+    assert messages[0].startswith("[FIRING][CRITICAL] Sự cố vm-db")
 
     workflow.record(
         {**host_down, "status": "resolved"},
@@ -70,7 +70,7 @@ def test_workflow_sends_one_incident_and_one_recovery_and_logs_once(tmp_path):
     workflow.record(resolved_late, now=191.0, timestamp="2026-12-15T10:01:31Z")
 
     assert len(messages) == 2
-    assert messages[1].startswith("[RESOLVED] Sự cố vm-db")
+    assert messages[1].startswith("[RESOLVED][CRITICAL] Sự cố vm-db")
 
     lines = log_path.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
@@ -163,7 +163,7 @@ def test_failed_notification_is_counted_when_incident_closes(
     if initial_attempts:
         workflow.poll(now=160.0, timestamp="2026-12-15T10:01:00Z")
         assert len(messages) == 1
-        assert messages[0].startswith("[WARNING]")
+        assert messages[0].startswith("[FIRING][WARNING]")
 
     resolved_timestamp = (
         "2026-12-15T10:00:30Z" if resolved_at == 130.0 else "2026-12-15T10:01:10Z"
@@ -180,6 +180,8 @@ def test_failed_notification_is_counted_when_incident_closes(
             timestamp="2026-12-15T10:03:00Z",
         )
         assert len(messages) == initial_attempts + combined_attempts
+        lost = registry.get_sample_value("correlator_notification_failures_total")
+        assert lost == (1 if combined_attempts == 4 else 0)
         if combined_attempts < 4:
             assert not log_path.exists()
 
@@ -192,7 +194,7 @@ def test_failed_notification_is_counted_when_incident_closes(
     assert len(messages) == initial_attempts + 4
     assert registry.get_sample_value(
         "correlator_notification_failures_total"
-    ) == initial_attempts + 4
+    ) == 1
     assert registry.get_sample_value("correlator_notifications_sent_total") == 0
 
     lines = log_path.read_text(encoding="utf-8").splitlines()
@@ -243,7 +245,7 @@ def test_incident_send_retries_with_backoff(tmp_path):
         assert len(attempts) == expected_attempts, f"Unexpected attempts at {now}"
 
     assert len(set(attempts)) == 1
-    assert registry.get_sample_value("correlator_notification_failures_total") == 3
+    assert registry.get_sample_value("correlator_notification_failures_total") == 0
     assert registry.get_sample_value("correlator_notifications_sent_total") == 1
 
 def test_recovery_replaces_unsent_incident_notification(tmp_path):
@@ -254,7 +256,7 @@ def test_recovery_replaces_unsent_incident_notification(tmp_path):
 
     def send(message):
         attempts.append(message)
-        return len(attempts) > 1
+        return len(attempts) > 2
 
     workflow = CorrelationWorkflow(
         CorrelationService(IncidentManager(lambda incidents, alert: ()), metrics),
@@ -279,23 +281,26 @@ def test_recovery_replaces_unsent_incident_notification(tmp_path):
     workflow.record(alert, now=100.0, timestamp="2026-12-16T10:00:00Z")
     workflow.poll(now=160.0, timestamp="2026-12-16T10:01:00Z")
     assert len(attempts) == 1
-    assert attempts[0].startswith("[CRITICAL]")
+    assert attempts[0].startswith("[FIRING][CRITICAL]")
+    workflow.poll(now=165.0, timestamp="2026-12-16T10:01:05Z")
+    assert attempts == [attempts[0], attempts[0]]
 
     workflow.record(
         {**alert, "status": "resolved"},
-        now=162.0,
-        timestamp="2026-12-16T10:01:02Z",
+        now=170.0,
+        timestamp="2026-12-16T10:01:10Z",
     )
-    assert len(attempts) == 2
-    combined = attempts[1]
+    assert len(attempts) == 3
+    combined = attempts[2]
+    assert combined.startswith("[RESOLVED][CRITICAL]")
     assert "đã xảy ra và tự khôi phục" in combined
     assert "Nguyên nhân gốc: Database trên vm-db" in combined
     assert "Ảnh hưởng: web" in combined
-    assert "1 phút 2 giây" in combined
+    assert "1 phút 10 giây" in combined
 
     workflow.poll(now=230.0, timestamp="2026-12-16T10:02:10Z")
-    assert len(attempts) == 2
-    assert registry.get_sample_value("correlator_notification_failures_total") == 1
+    assert len(attempts) == 3
+    assert registry.get_sample_value("correlator_notification_failures_total") == 0
     assert registry.get_sample_value("correlator_notifications_sent_total") == 1
     record = json.loads(log_path.read_text(encoding="utf-8"))
     assert record["rule"] == "R3"

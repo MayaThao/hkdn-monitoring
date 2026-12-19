@@ -1,8 +1,10 @@
 import json
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 
+from monitoring.correlator import telegram
 from monitoring.correlator.app import create_app
 from monitoring.correlator.correlation_setup import build_correlation_runtime
 from monitoring.correlator.rules import find_root_cause
@@ -87,8 +89,13 @@ def test_cr1_webhook_runs_workflow_and_records_recovery(tmp_path):
     assert b"correlator_notifications_sent_total 2.0" in exported
 
 
-@pytest.mark.parametrize("database_already_notified", [False, True])
-def test_web_alert_joins_database_and_exporter_incidents(tmp_path, database_already_notified):
+@pytest.mark.parametrize(
+    ("database_already_notified", "database_resolves_before_deadline"),
+    [(False, False), (False, True), (True, False)],
+)
+def test_web_alert_joins_database_and_exporter_incidents(
+    tmp_path, database_already_notified, database_resolves_before_deadline
+):
     correlator = Path(__file__).resolve().parents[1]
     fixtures = correlator / "tests" / "fixtures" / "alerts"
     topology = load_topology(correlator / "topology.yml")
@@ -152,6 +159,9 @@ def test_web_alert_joins_database_and_exporter_incidents(tmp_path, database_alre
     post(web)
     after_web = client.get("/metrics").data
     assert b"correlator_open_incidents 1.0" in after_web
+
+    if database_resolves_before_deadline:
+        post({**database, "status": "resolved"})
 
     if not database_already_notified:
         now = 159.9
@@ -399,3 +409,123 @@ def test_as07_exporter_warning_is_skipped_before_opening_incident(tmp_path, aler
     assert response.status_code == 200
     assert response.json["results"][0]["status"] == "located"
     assert b"correlator_open_incidents 1.0" in client.get("/metrics").data
+
+
+@pytest.mark.parametrize("failed_web_attempts", [2, 4], ids=["pending", "exhausted"])
+def test_cr10_database_opens_separately_when_web_delivery_fails(
+    tmp_path, failed_web_attempts
+):
+    correlator = Path(__file__).resolve().parents[1]
+    fixtures = correlator / "tests" / "fixtures" / "alerts"
+    database, web = json.loads(
+        (fixtures / "cr2-dung-mysql-web-loi.json").read_text(encoding="utf-8")
+    )
+    topology = load_topology(correlator / "topology.yml")
+    app = create_app(locate=topology.locate, skip_reason=topology.skip_reason)
+    client = app.test_client()
+    now = 0.0
+    web_attempts = []
+    delivered = []
+
+    def send(message):
+        if "Sự cố Web" in message.splitlines()[0]:
+            web_attempts.append(message)
+            if len(web_attempts) <= failed_web_attempts:
+                return False
+        delivered.append(message)
+        return True
+
+    runtime = build_correlation_runtime(
+        registry=app.extensions["correlator_registry"],
+        topology=topology,
+        resolve_root_cause=find_root_cause,
+        send_message=send,
+        log_path=tmp_path / "incidents.jsonl",
+        clock=lambda: now,
+    )
+    app.extensions["correlation_runtime"] = runtime
+
+    assert client.post("/webhook", json=web).status_code == 200
+    failed_at = [60.0, 65.0, 80.0, 125.0][:failed_web_attempts]
+    for now in failed_at:
+        runtime.poll()
+
+    now = failed_at[-1] + 5.0
+    response = client.post("/webhook", json=database)
+    assert response.status_code == 200
+    assert response.json["results"][0]["status"] == "located"
+    assert b"correlator_open_incidents 2.0" in client.get("/metrics").data
+
+    if failed_web_attempts == 2:
+        now = 80.0
+        runtime.poll()
+        assert delivered[0].startswith("[FIRING][CRITICAL] Sự cố Web – vm-web")
+
+    now = failed_at[-1] + 65.0
+    runtime.poll()
+    assert delivered[-1].startswith("[FIRING][CRITICAL] Sự cố Database – vm-db")
+    assert len(delivered) == (2 if failed_web_attempts == 2 else 1)
+    assert len(set(web_attempts)) == 1
+    assert all("vm-db" not in message for message in web_attempts)
+
+    metrics = client.get("/metrics").data
+    assert b'correlator_incidents_total{rule="R4"} 1.0' in metrics
+    assert b'correlator_incidents_total{rule="R3"} 1.0' in metrics
+    lost = 1 if failed_web_attempts == 4 else 0
+    assert f"correlator_notification_failures_total {lost}.0".encode() in metrics
+
+
+def test_cr9_raw_warning_is_sent_to_telegram_without_an_incident(tmp_path, monkeypatch):
+    correlator = Path(__file__).resolve().parents[1]
+    fixture = correlator / "tests" / "fixtures" / "alerts" / "cr2-dung-mysql.json"
+    critical = json.loads(fixture.read_text(encoding="utf-8"))[0]["alerts"][0]
+    warning = {
+        **critical,
+        "fingerprint": "mysql-exporter-warning",
+        "labels": {
+            **critical["labels"],
+            "alertname": "MySQLExporterCannotConnect",
+            "severity": "warning",
+        },
+        "annotations": {"description": "TCP 3306 vẫn mở <probe & exporter>"},
+    }
+    requests = []
+
+    def fake_urlopen(request, *, timeout):
+        requests.append((request, timeout))
+        return BytesIO(b'{"ok":true,"result":{"message_id":12}}')
+
+    monkeypatch.setattr(telegram, "urlopen", fake_urlopen)
+    log_path = tmp_path / "incidents.jsonl"
+    app = create_app(
+        config_override={
+            "INCIDENT_LOG_PATH": log_path,
+            "TELEGRAM_BOT_TOKEN": "test-token",
+            "TELEGRAM_CHAT_ID": "test-chat",
+        }
+    )
+    client = app.test_client()
+
+    response = client.post("/webhook", json={"version": "4", "alerts": [warning]})
+    assert response.status_code == 200
+    assert response.json["results"][0] == {
+        "index": 0,
+        "status": "skipped",
+        "skip_reason": "excluded_alert",
+        "raw": warning,
+    }
+    [(request, timeout)] = requests
+    assert request.get_method() == "POST"
+    assert request.full_url == "https://api.telegram.org/bottest-token/sendMessage"
+    assert timeout == 5
+    body = json.loads(request.data)
+    assert body["chat_id"] == "test-chat"
+    header, raw = body["text"].split("\n", 1)
+    assert header == "[FIRING][WARNING] MySQLExporterCannotConnect – vm-db"
+    assert json.loads(raw) == warning
+
+    metrics = client.get("/metrics").data
+    assert b"correlator_open_incidents 0.0" in metrics
+    assert b'correlator_incidents_total{rule=' not in metrics
+    assert b"correlator_notifications_sent_total 1.0" in metrics
+    assert not log_path.exists()

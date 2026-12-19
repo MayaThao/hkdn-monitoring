@@ -105,6 +105,7 @@ class CorrelationService:
                 )
                 continue
 
+            incident.root_cause = result
             self.record_assessment(result)
             assessments.append(
                 IncidentAssessment(incident=incident, root_cause=result)

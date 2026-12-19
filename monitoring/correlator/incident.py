@@ -12,7 +12,7 @@ class Incident:
     active_keys: set[AlertKey] = field(default_factory=set)
     correlation_started: bool = False
     notification_sent: bool = False
-    notified_root_cause: Mapping[str, object] | None = None
+    root_cause: Mapping[str, object] | None = None
 
     def add_firing(self, key: AlertKey, alert: Mapping[str, object]) -> None:
         self.alerts[key] = dict(alert)
@@ -22,7 +22,10 @@ class Incident:
         self.active_keys.discard(key)
 
     def alerts_for_correlation(self) -> list[dict[str, object]]:
-        """Return the incident alerts with their current lifecycle status."""
+        """Return the original firing snapshots, including alerts that resolved later."""
+        return [dict(alert) for alert in self.alerts.values()]
+
+    def alerts_with_current_status(self) -> list[dict[str, object]]:
         return [
             {
                 **alert,

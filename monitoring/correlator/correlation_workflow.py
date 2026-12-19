@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from itertools import count
 from pathlib import Path
 
 from monitoring.correlator.correlation_service import (
@@ -13,6 +14,7 @@ from monitoring.correlator.incident_log import append_incident_log
 from monitoring.correlator.incident_messages import (
     format_combined_recovery_message,
     format_incident_message,
+    format_passthrough_alert,
     format_recovery_message,
 )
 from monitoring.correlator.incident_notifier import IncidentNotifier
@@ -25,14 +27,13 @@ RETRY_DELAYS = (5.0, 15.0, 45.0)
 class IncidentHistory:
     opened_at: str
     opened_at_tick: float
-    root_cause: Mapping[str, object] | None = None
     notification_times: list[str] = field(default_factory=list)
     rebuilt_after_restart: bool = False
 
 
 @dataclass(frozen=True)
 class PendingNotification:
-    incident: Incident
+    incident: Incident | None
     message: str
     due_at: float
     attempt: int
@@ -58,6 +59,7 @@ class CorrelationWorkflow:
         self._pending_logs: dict[str, tuple[Incident, IncidentHistory]] = {}
         self._early_recoveries: dict[str, tuple[Incident, float, str]] = {}
         self._pending_notifications: dict[str, PendingNotification] = {}
+        self._passthrough_ids = count(1)
 
     def record(
         self,
@@ -91,6 +93,16 @@ class CorrelationWorkflow:
         self._deliver_due_notifications(now=now, timestamp=timestamp)
         return result
 
+    def forward_alert(
+        self, alert: Mapping[str, object], *, now: float, timestamp: str
+    ) -> None:
+        self._attempt_delivery(
+            f"passthrough-{next(self._passthrough_ids)}",
+            format_passthrough_alert(alert),
+            now=now,
+            timestamp=timestamp,
+        )
+
     def poll(self, *, now: float, timestamp: str) -> None:
         self._assess_due_incidents(now=now, timestamp=timestamp)
         self._deliver_due_notifications(now=now, timestamp=timestamp)
@@ -99,7 +111,6 @@ class CorrelationWorkflow:
         for assessment in self._service.correlate_due(now, self._resolver):
             incident = assessment.incident
             history = self._history[incident.incident_id]
-            history.root_cause = assessment.root_cause
 
             if assessment.root_cause.get("rule") is None:
                 continue
@@ -111,7 +122,11 @@ class CorrelationWorkflow:
                 rebuilt_after_restart=history.rebuilt_after_restart,
             )
             self._attempt_delivery(
-                incident, message, now=now, timestamp=timestamp
+                incident.incident_id,
+                message,
+                now=now,
+                timestamp=timestamp,
+                incident=incident,
             )
 
     def _deliver_due_notifications(self, *, now: float, timestamp: str) -> None:
@@ -122,43 +137,46 @@ class CorrelationWorkflow:
                 continue
 
             history = self._history[incident_id]
-            if history.root_cause is None:
+            if incident.root_cause is None:
                 try:
-                    # The original firing alerts are retained in the incident.
-                    history.root_cause = self._resolver(list(incident.alerts.values()))
+                    incident.root_cause = self._resolver(
+                        incident.alerts_for_correlation()
+                    )
                 except Exception:
                     logger.exception(
                         "Could not resolve closed incident %s", incident_id
                     )
                     continue
-                self._service.record_assessment(history.root_cause)
+                self._service.record_assessment(incident.root_cause)
 
             message = format_combined_recovery_message(
                 incident,
-                history.root_cause,
+                incident.root_cause,
                 opened_at=history.opened_at,
                 resolved_at=resolved_at,
                 duration_seconds=closed_at - history.opened_at_tick,
             )
             del self._early_recoveries[incident_id]
             self._attempt_delivery(
-                incident,
+                incident_id,
                 message,
                 now=now,
                 timestamp=timestamp,
+                incident=incident,
                 closes_incident=True,
             )
 
-        for incident_id, pending in list(self._pending_notifications.items()):
+        for notification_id, pending in list(self._pending_notifications.items()):
             if now < pending.due_at:
                 continue
 
-            del self._pending_notifications[incident_id]
+            del self._pending_notifications[notification_id]
             self._attempt_delivery(
-                pending.incident,
+                notification_id,
                 pending.message,
                 now=now,
                 timestamp=timestamp,
+                incident=pending.incident,
                 attempt=pending.attempt,
                 closes_incident=pending.closes_incident,
             )
@@ -167,31 +185,29 @@ class CorrelationWorkflow:
 
     def _attempt_delivery(
         self,
-        incident: Incident,
+        notification_id: str,
         message: str,
         *,
         now: float,
         timestamp: str,
+        incident: Incident | None = None,
         attempt: int = 1,
         closes_incident: bool = False,
     ) -> None:
-        incident_id = incident.incident_id
-        history = self._history[incident_id]
-
         if self._notifier.deliver(message):
-            history.notification_times.append(timestamp)
-            if not closes_incident:
-                incident.notification_sent = True
-                incident.notified_root_cause = history.root_cause
+            if incident is not None:
+                self._history[incident.incident_id].notification_times.append(timestamp)
+                if not closes_incident:
+                    incident.notification_sent = True
         else:
             logger.warning(
                 "Notification delivery failed for %s (attempt %s/%s)",
-                incident_id,
+                notification_id,
                 attempt,
                 len(RETRY_DELAYS) + 1,
             )
             if attempt <= len(RETRY_DELAYS):
-                self._pending_notifications[incident_id] = PendingNotification(
+                self._pending_notifications[notification_id] = PendingNotification(
                     incident=incident,
                     message=message,
                     due_at=now + RETRY_DELAYS[attempt - 1],
@@ -200,7 +216,10 @@ class CorrelationWorkflow:
                 )
                 return
 
-        if closes_incident:
+            self._notifier.record_exhausted_delivery()
+
+        if closes_incident and incident is not None:
+            incident_id = incident.incident_id
             self._pending_logs[incident_id] = (incident, self._history.pop(incident_id))
 
     def _finish(self, incident: Incident, *, now: float, timestamp: str) -> None:
@@ -214,14 +233,15 @@ class CorrelationWorkflow:
 
         message = format_recovery_message(
             incident,
-            history.root_cause or {},
+            incident.root_cause or {},
             duration_seconds=now - history.opened_at_tick,
         )
         self._attempt_delivery(
-            incident,
+            incident_id,
             message,
             now=now,
             timestamp=timestamp,
+            incident=incident,
             closes_incident=True,
         )
 
@@ -232,7 +252,7 @@ class CorrelationWorkflow:
                     self._log_path,
                     incident,
                     opened_at=history.opened_at,
-                    root_cause=history.root_cause or {},
+                    root_cause=incident.root_cause or {},
                     notification_times=history.notification_times,
                 )
             except OSError:

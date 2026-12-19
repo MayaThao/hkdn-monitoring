@@ -43,7 +43,7 @@ def test_service_deduplicates_and_returns_closed_incident_once():
     assert replay.status == "ignored"
     assert replay.closed_incident is None
 
-def test_resolver_runs_once_at_deadline_with_current_alert_status():
+def test_resolver_runs_once_at_deadline_with_original_firing_alerts():
     def select_first_open(incidents, alert):
         return incidents[0] if incidents else None
 
@@ -77,7 +77,8 @@ def test_resolver_runs_once_at_deadline_with_current_alert_status():
 
     assert len(assessments) == 1
     assert assessments[0].root_cause["rule"] == "R3"
-    assert calls == [{"AS-04": "resolved", "AS-07": "firing"}]
+    assert calls == [{"AS-04": "firing", "AS-07": "firing"}]
+    assert assessments[0].incident.root_cause == assessments[0].root_cause
 
     assert service.correlate_due(170.0, resolver) == []
     assert len(calls) == 1

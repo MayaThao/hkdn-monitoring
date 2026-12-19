@@ -37,7 +37,10 @@ def test_default_app_correlates_cr1_and_records_recovery(tmp_path, monkeypatch, 
 
     wrong_host = {**alert, "labels": {**alert["labels"], "scenario": "AS-05"}}
     assert post(wrong_host)["skip_reason"] == "host_mismatch"
-    assert b"correlator_open_incidents 0.0" in client.get("/metrics").data
+    metrics = client.get("/metrics").data
+    assert b"correlator_open_incidents 0.0" in metrics
+    assert b"correlator_notifications_sent_total 1.0" in metrics
+    assert "[FIRING][CRITICAL] HostDown – vm-db" in caplog.text
 
     assert post(alert)["status"] == "located"
     assert post(alert)["status"] == "located"
@@ -47,7 +50,7 @@ def test_default_app_correlates_cr1_and_records_recovery(tmp_path, monkeypatch, 
     app.extensions["correlation_runtime"].poll()
     metrics = client.get("/metrics").data
     assert b'correlator_incidents_total{rule="R2"} 1.0' in metrics
-    assert b"correlator_notifications_sent_total 1.0" in metrics
+    assert b"correlator_notifications_sent_total 2.0" in metrics
 
     resolved = {
         **alert,
@@ -58,10 +61,10 @@ def test_default_app_correlates_cr1_and_records_recovery(tmp_path, monkeypatch, 
     assert post(resolved)["status"] == "located"
     metrics = client.get("/metrics").data
     assert b"correlator_open_incidents 0.0" in metrics
-    assert b"correlator_notifications_sent_total 2.0" in metrics
+    assert b"correlator_notifications_sent_total 3.0" in metrics
     assert b"correlator_notification_failures_total 0.0" in metrics
-    assert "[CRITICAL] Sự cố vm-db" in caplog.text
-    assert "[RESOLVED] Sự cố vm-db" in caplog.text
+    assert "[FIRING][CRITICAL] Sự cố máy – vm-db" in caplog.text
+    assert "[RESOLVED][CRITICAL] Sự cố máy – vm-db" in caplog.text
 
     record = json.loads(log_path.read_text(encoding="utf-8"))
     assert record["root_cause"] == "vm-db"

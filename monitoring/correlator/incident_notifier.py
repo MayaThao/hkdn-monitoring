@@ -22,13 +22,14 @@ class IncidentNotifier:
         try:
             sent = self._send_message(message)
         except Exception as exc:
-            logger.warning("Incident notification failed: %s", type(exc).__name__)
-            self._metrics.notification_failures.inc()
+            logger.warning("Notification transport raised %s", type(exc).__name__)
             return False
 
         if not sent:
-            self._metrics.notification_failures.inc()
             return False
 
         self._metrics.notifications_sent.inc()
         return True
+
+    def record_exhausted_delivery(self) -> None:
+        self._metrics.notification_failures.inc()

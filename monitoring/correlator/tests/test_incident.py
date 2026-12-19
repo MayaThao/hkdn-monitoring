@@ -38,7 +38,7 @@ def test_empty_incident_is_not_resolved():
 
     assert not incident.is_resolved
 
-def test_correlation_snapshot_uses_current_status_without_changing_raw():
+def test_firing_snapshot_and_current_status_do_not_change_raw():
     incident = Incident(incident_id="incident-01", window_deadline=60.0)
     raw_host_down = {"scenario": "AS-04", "status": "firing"}
     incident.add_firing(
@@ -55,7 +55,12 @@ def test_correlation_snapshot_uses_current_status_without_changing_raw():
         alert["scenario"]: alert for alert in incident.alerts_for_correlation()
     }
 
-    assert snapshot["AS-04"]["status"] == "resolved"
+    assert snapshot["AS-04"]["status"] == "firing"
+    current = {
+        alert["scenario"]: alert for alert in incident.alerts_with_current_status()
+    }
+    assert current["AS-04"]["status"] == "resolved"
+    assert current["AS-07"]["status"] == "firing"
     assert snapshot["AS-07"]["status"] == "firing"
     assert snapshot["AS-04"]["raw"] == {"scenario": "AS-04", "status": "firing"}
     assert incident.alerts[FIRST_KEY]["status"] == "firing"

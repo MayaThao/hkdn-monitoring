@@ -44,6 +44,14 @@ class CorrelationRuntime:
             replay_until = self._replay_until
 
             for item in results:
+                if item.get("status") == "skipped":
+                    raw = item.get("raw")
+                    if isinstance(raw, Mapping) and raw.get("status") in (
+                        "firing", "resolved"
+                    ):
+                        self._workflow.forward_alert(raw, now=now, timestamp=timestamp)
+                    continue
+
                 if item.get("status") != "located":
                     continue
 

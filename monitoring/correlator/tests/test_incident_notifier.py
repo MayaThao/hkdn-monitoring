@@ -6,15 +6,11 @@ from monitoring.correlator.incident_notifier import IncidentNotifier
 
 
 @pytest.mark.parametrize(
-    ("outcome", "expected_sent", "expected_failures"),
-    [
-        ("success", 1, 0),
-        ("failure", 0, 1),
-        ("exception", 0, 1),
-    ],
+    ("outcome", "expected_sent"),
+    [("success", 1), ("failure", 0), ("exception", 0)],
 )
-def test_notifier_records_delivery_outcome(
-    outcome, expected_sent, expected_failures
+def test_notifier_records_attempts_without_counting_lost_messages(
+    outcome, expected_sent
 ):
     registry = CollectorRegistry()
     messages = []
@@ -34,4 +30,4 @@ def test_notifier_records_delivery_outcome(
     ) == expected_sent
     assert registry.get_sample_value(
         "correlator_notification_failures_total"
-    ) == expected_failures
+    ) == 0
