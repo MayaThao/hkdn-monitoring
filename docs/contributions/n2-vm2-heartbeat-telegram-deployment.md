@@ -241,6 +241,8 @@ File `heartbeat.env` phải được Git bỏ qua, trong khi file cấu hình m�
 | `heartbeat_last_check_timestamp_seconds` | Thời điểm kiểm tra Heartbeat gần nhất. |
 | `heartbeat_status` | Trạng thái kiểm tra: 1 là OK, 0 là STALE hoặc UNREACHABLE. |
 | `heartbeat_alerting_enabled` | Trạng thái cho phép gửi cảnh báo: 1 là bật, 0 là tắt. |
+| `heartbeat_telegram_up` | Kết quả kiểm tra Telegram bằng `getMe`: 1 là thành công, 0 là thất bại. |
+| `heartbeat_telegram_failures_total` | Tổng số lần gửi Telegram thất bại kể từ khi tiến trình Heartbeat khởi động. |
 
 Metrics Writer kiểm tra tính hợp lệ của dữ liệu trước khi ghi file. Quá trình ghi sử dụng file tạm và thao tác thay thế atomic nhằm tránh việc Node Exporter đọc dữ liệu chưa hoàn chỉnh.
 
@@ -487,7 +489,7 @@ Trong 5 lần quan sát metrics sau triển khai, heartbeat_status=1, heartbeat_
 cat /var/lib/heartbeat/metrics/heartbeat.prom
 ```
 
-File phải chứa đầy đủ ba metrics Heartbeat.
+Với RD-2 v0.7, file phải chứa đầy đủ năm metrics Heartbeat tại Mục V.1.
 
 ### 2. Kiểm tra Node Exporter
 
@@ -514,6 +516,14 @@ heartbeat_status{instance="100.96.202.53:9100"}
 heartbeat_alerting_enabled{instance="100.96.202.53:9100"}
 ```
 
+```promql
+heartbeat_telegram_up{instance="100.96.202.53:9100"}
+```
+
+```promql
+heartbeat_telegram_failures_total{instance="100.96.202.53:9100"}
+```
+
 Kiểm tra tuổi của metric:
 
 ```promql
@@ -522,7 +532,7 @@ time() - heartbeat_last_check_timestamp_seconds{instance="100.96.202.53:9100"}
 
 Tiêu chí kiểm tra:
 
-- Prometheus thu thập đầy đủ ba metrics.
+- Với RD-2 v0.7, Prometheus thu thập đầy đủ năm metrics Heartbeat.
 - Timestamp được cập nhật định kỳ.
 - Heartbeat Status bằng 1 khi trạng thái kiểm tra là OK.
 - Heartbeat Alerting Enabled phản ánh đúng lịch hoạt động hoặc override.
@@ -610,6 +620,24 @@ Kết quả đối chiếu giữa Node Exporter trên VM2 và Prometheus trên V
 - `heartbeat_alerting_enabled = 1` tại thời điểm kiểm tra trong khung giờ gửi cảnh báo.
 - `node_textfile_scrape_error = 0`.
 - Heartbeat Runner và Node Exporter đều hoạt động bình thường.
+
+### 8. Xác minh sau cập nhật RD-2 v0.7 trên VM2
+
+Ngày 19/12/2026, bộ mã Heartbeat từ commit `88bfe55` của PR #67 được kiểm thử trong thư mục riêng trên Ubuntu VM2 trước khi triển khai. Kết quả đạt **167/167 PASS**.
+
+Thư mục mã Heartbeat đang chạy được sao lưu tại `/var/backups/heartbeat-v07.A7uVuS/heartbeat`. Sau khi cập nhật các module Python tại `/opt/hkdn-monitoring` và khởi động lại `heartbeat-runner.service`, service ở trạng thái `active`. Đợt cập nhật sử dụng unit systemd, file cấu hình Telegram và Node Exporter hiện có.
+
+Lúc **16:57:18 ngày 19/12/2026 (UTC+7)**, `heartbeat.prom` được cập nhật và endpoint Node Exporter trên VM2 xuất đủ **5 metrics Heartbeat**. Tại thời điểm kiểm tra:
+
+| Chỉ số | Kết quả |
+|---|---:|
+| `heartbeat_status` | 1 |
+| `heartbeat_alerting_enabled` | 1 |
+| `heartbeat_telegram_up` | 1 |
+| `heartbeat_telegram_failures_total` | 0 |
+| `node_textfile_scrape_error` | 0 |
+
+`heartbeat_telegram_up = 1` xác nhận kiểm tra `getMe` thành công. Kết quả VM1 thu thập đủ 5 metrics và ảnh minh chứng tương ứng được theo dõi trong Task 2.
 
 ## VIII. VẬN HÀNH VÀ XỬ LÝ LỖI
 
