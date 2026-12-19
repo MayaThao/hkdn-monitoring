@@ -183,7 +183,11 @@ Get-Content $log |
     ConvertTo-Json -Depth 8
 ```
 
-Script smoke `verify_correlator_http_windows.py` được bàn giao riêng. Nếu có script, chạy `python -X utf8 <đường-dẫn-script>` từ gốc repo để khởi động Flask trên cổng localhost và lặp lại ca CR-1.
+### Smoke HTTP và cách tính thời gian gián đoạn
+
+Script `verify_correlator_http_windows.py` bàn giao ban đầu dùng để tái hiện smoke CR-1 của bản cũ. Khi chạy kịch bản này trên RD-3 v0.7, Correlator chuyển tiếp thêm một cảnh báo `host_mismatch` qua bộ gửi đã cấu hình. Vì vậy, với bộ gửi console, counter `correlator_notifications_sent_total` lần lượt là 1 sau tin chuyển tiếp, 2 sau tin R2 và 3 sau tin khôi phục. JSONL của incident vẫn ghi `notifications_sent: 2`, gồm tin R2 và tin khôi phục. Sau khi alert cuối resolved, `correlator_open_incidents` về 0 và có đúng một dòng JSONL.
+
+Thời gian gián đoạn trong tin khôi phục và tin gộp hiện được tính từ lúc Correlator nhận firing đầu tiên mở incident đến lúc nhận resolved cuối cùng đóng incident. Ví dụ, nếu `startsAt` và `endsAt` trong payload cách nhau 60 giây nhưng hai webhook đến cách nhau 30 giây, tin hiển thị gián đoạn 30 giây. Với ca tự khôi phục trong cửa sổ gom, giờ gửi tin có thể muộn hơn giờ đóng incident. Khoảng chờ gửi đó không cộng vào thời gian gián đoạn.
 
 ## 6. Đối chiếu với các PR liên quan
 
