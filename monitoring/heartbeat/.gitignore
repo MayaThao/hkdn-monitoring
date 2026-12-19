@@ -1,0 +1,11 @@
+# Local secret configuration
+.env
+.env.*
+*.env
+
+# Allow configuration template
+!heartbeat.env.example
+
+# Python generated files
+__pycache__/
+*.pyc
