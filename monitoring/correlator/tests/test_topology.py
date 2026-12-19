@@ -12,6 +12,7 @@ from topology import (
     SKIP_MISSING_SCENARIO,
     SKIP_OUT_OF_SCOPE,
     SKIP_UNKNOWN_HOST,
+    SKIP_HOST_MISMATCH,
     AlertLocation,
     TopologyError,
     load_topology,
@@ -152,9 +153,15 @@ def test_locate_returns_none_for_pass_through_alerts(topo, alert):
         ({"scenario": "AS-01", "host": "vm-db"}, SKIP_OUT_OF_SCOPE),
         ({"labels": {"alertname": "Watchdog", "host": "vm-monitoring", "scenario": "AS-10"}}, SKIP_OUT_OF_SCOPE),
         ({"scenario": "AS-07", "host": "vm3-database"}, SKIP_UNKNOWN_HOST),
+        ({"scenario": "AS-05", "host": "vm-db"}, SKIP_HOST_MISMATCH),        # Web không chạy trên vm-db
+        ({"scenario": "AS-07", "host": "vm-web"}, SKIP_HOST_MISMATCH),       # Database không chạy trên vm-web
+        ({"labels": {"scenario": "AS-07", "host": "vm-monitoring"}}, SKIP_HOST_MISMATCH),
+        ({"scenario": "AS-04", "host": "vm-monitoring"}, None),              # tầng host: mọi máy đều hợp lệ
+        ({"scenario": "AS-09", "host": "vm-db"}, None),                      # tầng exporter: mọi máy đều hợp lệ
     ],
     ids=["dung", "dung-labels", "thieu-host", "host-none", "thieu-ca-hai", "thieu-scenario",
-         "ngoai-pham-vi", "as10-monitoring", "host-tailscale"],
+         "ngoai-pham-vi", "as10-monitoring", "host-tailscale", "as05-tren-vm-db", "as07-tren-vm-web",
+         "as07-labels-vm-monitoring", "as04-vm-monitoring", "as09-vm-db"],
 )
 def test_skip_reason(topo, alert, reason):
     assert topo.skip_reason(alert) == reason

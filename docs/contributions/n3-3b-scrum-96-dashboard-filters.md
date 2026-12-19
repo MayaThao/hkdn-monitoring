@@ -51,7 +51,7 @@ Bố cục làm lại bằng panel **Canvas** (Grafana 13): nền tối, chữ m
 |---|---|---|
 | Số VM đang UP | Vòng cung, "UP / tổng" trong bộ lọc; vòng xanh khi đủ máy, đỏ khi có máy OFFLINE | `100 * count((max by (host) (up{job="node"}) == 1) and on (host) max by (host) (up{F})) + count(max by (host) (up{job="node"}) and on (host) max by (host) (up{F}))`, value mapping thành "u / t" |
 | Trạng thái máy chủ | 3 ô vm-monitoring, vm-web, vm-db: ● ONLINE / ● OFFLINE | `(max by (host) (up{job="node"}) and on (host) max by (host) (up{F})) or (max by (host) (up{job="node"}) * 0 + 2)` |
-| Trạng thái dịch vụ | 7 ô: Prometheus, Alertmanager, MySQL, Nginx, TCP 3306, Ping vm-db, Ping vm-web; ● UP / gạch đỏ DOWN | Mỗi dịch vụ: `(max (<metric>{job="<job>", F}) or (max (<metric>{job="<job>"}) * 0 + 2)) or vector(0)` |
+| Trạng thái dịch vụ | 7 ô: Prometheus, Alertmanager, MySQL, Nginx, TCP 3306, Ping vm-db, Ping vm-web; ● UP / gạch đỏ DOWN | Mỗi dịch vụ: `((max (<metric>{job="<job>"}) and on () max (up{job="<job>", F})) or (max (up{job="<job>", F}) * 0) or (max (up{job="<job>"}) * 0 + 2)) or vector(0)` (xem mục 9) |
 | Cảnh báo đang bật | Cảnh báo, Máy, Mức độ (bỏ cột Tình huống) | `ALERTS{alertstate="firing", alertname!="Watchdog", F}` |
 | **Máy chủ và dịch vụ theo bộ lọc** (mới) | Bảng Máy, Dịch vụ (job), Môi trường, Site, Rack, Trạng thái | `up{F}` |
 
@@ -87,3 +87,61 @@ Kiểm tra trên Grafana VM1 (`http://100.88.182.70:3000`), dữ liệu thật n
 - Logo dịch vụ phụ thuộc Internet phía trình duyệt (mục 5).
 - Mapping "u / t" của Số VM hỗ trợ tối đa 12 máy trong bộ lọc; thêm máy vượt mức này cần mở rộng mapping.
 - Job `blackbox` (Blackbox Exporter trên VM1) đang mang `environment="Server"`, chưa có trong bảng baseline mục 2.5; đề nghị Nhóm 1 bổ sung.
+
+## 9. Sửa sau review PR #66 (16/12/2026)
+
+Theo comment của Tuyền (15/12) và My (16/12) trên PR #66.
+
+**Lỗi:** ô MySQL (và các ô Blackbox) xác định "thuộc bộ lọc" bằng chính metric trạng thái (`mysql_up`, `probe_success`). Khi `mysqld_exporter` hoặc Blackbox Exporter mất scrape, metric này biến mất nên truy vấn rơi xuống `vector(0)` và ô hiện DOWN, kể cả khi bộ lọc không chứa dịch vụ đó (ví dụ Môi trường = Server). Kỳ vọng: "Ngoài bộ lọc".
+
+**Sửa:** xác định thuộc bộ lọc bằng nhãn của `up{job="<job>", F}` trước (series `up` luôn có khi Prometheus còn cấu hình target, kể cả lúc scrape lỗi), rồi mới lấy `mysql_up` hoặc `probe_success` để hiển thị trạng thái:
+
+```promql
+(max (mysql_up{job="mysql"}) and on () max (up{job="mysql", F}))   # thuộc bộ lọc, có số liệu → 1 / 0
+or (max (up{job="mysql", F}) * 0)                                   # thuộc bộ lọc, mất scrape → 0 (DOWN)
+or (max (up{job="mysql"}) * 0 + 2)                                  # không thuộc bộ lọc → 2 ("Ngoài bộ lọc")
+or vector(0)                                                        # không có target nào → DOWN
+```
+
+Áp dụng cùng cách cho `blackbox-tcp`, `blackbox-http` và `blackbox-icmp` (theo `host`), vì các ô này cũng mất `probe_success` khi Blackbox Exporter dừng. Ô Prometheus, Alertmanager dùng chính `up` nên không đổi kết quả.
+
+| Tình huống | Bộ lọc | Trước khi sửa | Sau khi sửa |
+|---|---|---|---|
+| `mysqld_exporter` mất scrape | Môi trường = Server | DOWN (sai) | Ngoài bộ lọc |
+| `mysqld_exporter` mất scrape | All hoặc Data Center Simulation | DOWN | DOWN |
+| Bình thường | Server | Ngoài bộ lọc | Ngoài bộ lọc |
+| Bình thường | All | UP | UP |
+
+**Kiểm chứng trên Prometheus VM1 (16/12/2026):** giả lập `mysql_up` biến mất bằng tên metric không tồn tại (`mysql_up_khong_co`), giữ nguyên phần xét `up{job="mysql"}`. Chỉ đọc, không dừng exporter.
+
+| Ảnh (`monitoring/evidence/2026-12-16/scrum-96-fix-mysql-out-of-filter/`) | Bộ lọc giả lập | Mong đợi | Thực tế |
+|---|---|---|---|
+| `01-mat-scrape-loc-server-ngoai-bo-loc.png` | `environment=~"Server"` | 2 (Ngoài bộ lọc) | 2 |
+| `02-mat-scrape-loc-all-down.png` | `environment=~".*"` (All) | 0 (DOWN) | 0 |
+
+Ca AS-10 bị ẩn khi lọc `rack-01` do rule thiếu `site`, `rack` thuộc SCRUM-89 (Đức), không sửa ở dashboard.
+
+## 10. Góp ý review PR #66: CPU và Disk khớp rule cảnh báo (16/12/2026)
+
+Theo góp ý "cho lần sau" của My trên PR #66, để giá trị trên dashboard đối chiếu được với cảnh báo:
+
+| Panel | Trước | Sau | Rule đối chiếu |
+|---|---|---|---|
+| CPU Usage, CPU Performance | `rate(node_cpu_seconds_total{mode="idle"}[5m])` | `[1m]` | AS-01 (`rate[1m]`) |
+| Disk Usage | Chỉ `mountpoint="/"` | `mountpoint=~"/\|/mnt/testfs"`, `fstype!~"tmpfs\|overlay\|squashfs\|rootfs"`, mỗi mountpoint một giá trị, tên hiển thị là mountpoint | AS-03 (PR #61) |
+
+- Máy không có `/mnt/testfs` chỉ hiện `/`; khi chạy thử AS-03 trên VM2 thấy được ổ `/mnt/testfs` đầy.
+- CPU với `[1m]` dao động nhiều hơn `[5m]` nhưng khớp giá trị lúc AS-01 bắn.
+- Panel Network vẫn dùng `[5m]` vì không có rule cảnh báo tương ứng.
+- Minh chứng `monitoring/evidence/2026-12-16/scrum-96-fix-mysql-out-of-filter/03-disk-mountpoint-cpu-rate-1m.png` (Máy chủ = vm-web, 17/12): Disk hiện tên mountpoint `/` (57.0 %; VM2 lúc chụp chưa gắn `/mnt/testfs`), CPU Usage và CPU Performance dùng `rate[1m]`.
+
+## 11. Ghi chú khi mở rộng target (review PR #73, 17/12/2026)
+
+Theo góp ý của Tuyền (N3-3A) và yêu cầu của My trên PR #73: hai điểm dưới đây **chưa gây sai** với cấu hình hiện tại (mỗi job một target cho mỗi dịch vụ, mỗi máy một device cho mỗi mountpoint), nhưng phải xử lý khi thêm target, ví dụ nhiều máy MySQL ở nhiều rack hoặc target `file_sd`.
+
+| # | Vấn đề | Truy vấn hiện tại | Cách xử lý khi thêm target |
+|---|---|---|---|
+| 1 | Lấy `max` của metric trạng thái trên **toàn bộ** target rồi mới so với bộ lọc: một target UP ở rack khác che mất target DOWN trong rack đang chọn | `max (mysql_up{job="mysql"}) and on () max (up{job="mysql", F})` | Lọc metric trạng thái theo đúng target thuộc bộ lọc **trước** khi `max`: `max (mysql_up{job="mysql"} and on (instance) up{job="mysql", F})`. Áp dụng tương tự cho `probe_success` của `blackbox-tcp`, `blackbox-http`, `blackbox-icmp` |
+| 2 | Disk tính `max` của avail và size theo mountpoint rồi mới chia: nếu một mountpoint có nhiều device, tỷ lệ lệch với cách AS-03 tính | `1 - max by (host, mountpoint) (avail) / max by (host, mountpoint) (size)` | Tính tỷ lệ trên **từng device** trước rồi mới gộp theo mountpoint: `100 * max by (host, mountpoint) (1 - avail / size)`, giữ đúng cách tính của rule AS-03 |
+
+Hai ca này N3-3A đã tái hiện bằng dữ liệu giả lập mở rộng. Khi có target mới (Cloud Simulation qua `file_sd`, PR #58), mở PR SCRUM-96 sửa truy vấn theo bảng trên kèm ảnh kiểm chứng.

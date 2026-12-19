@@ -24,7 +24,9 @@ groups:
           severity: warning
           scenario: AS-10
           host: vm-monitoring
-          environment: Server
+          site: site-01
+          rack: rack-01
+          role: monitoring
         annotations:
           summary: "Alertmanager Telegram notification failure"
           description: "Alertmanager recorded Telegram notification failures within the last 5 minutes."

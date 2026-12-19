@@ -50,6 +50,7 @@ __all__ = [
     "SKIP_MISSING_SCENARIO",
     "SKIP_OUT_OF_SCOPE",
     "SKIP_UNKNOWN_HOST",
+    "SKIP_HOST_MISMATCH",
 ]
 
 LAYER_HOST = "host"
@@ -63,6 +64,7 @@ SKIP_MISSING_HOST = "missing_host"          # thiếu nhãn host
 SKIP_MISSING_SCENARIO = "missing_scenario"  # thiếu nhãn scenario
 SKIP_OUT_OF_SCOPE = "out_of_scope"          # scenario không có trong scenario_layer
 SKIP_UNKNOWN_HOST = "unknown_host"          # host không có trong topology
+SKIP_HOST_MISMATCH = "host_mismatch"        # host khác máy chạy dịch vụ của scenario (nhãn sai)
 
 
 class TopologyError(ValueError):
@@ -185,7 +187,9 @@ class Topology:
         """Lý do cảnh báo **không** được tương quan; ``None`` nếu được tương quan.
 
         Trả về một trong: ``missing_host``, ``missing_scenario``, ``out_of_scope``,
-        ``unknown_host`` (xét theo thứ tự này). N3-3A dùng giá trị này để ghi log.
+        ``unknown_host``, ``host_mismatch`` (xét theo thứ tự này). N3-3A dùng giá trị này để ghi log.
+        ``host_mismatch``: scenario thuộc tầng ``service:<tên>`` nhưng ``host`` không phải máy chạy
+        dịch vụ đó (ví dụ AS-05 Web với host=vm-db), tức nhãn cảnh báo sai.
         """
         scenario, host = self._labels(alert)
         if not host:
@@ -196,6 +200,9 @@ class Topology:
             return SKIP_OUT_OF_SCOPE
         if not self.has_host(host):
             return SKIP_UNKNOWN_HOST
+        kind, _, service = self.scenario_layer[scenario].partition(":")
+        if kind == LAYER_SERVICE and self.host_of_service(service) != host:
+            return SKIP_HOST_MISMATCH
         return None
 
     def locate(self, alert: Mapping[str, Any]) -> Optional[AlertLocation]:

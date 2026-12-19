@@ -1,0 +1,51 @@
+[
+  {
+    "receiver": "correlator",
+    "status": "firing",
+    "alerts": [
+      {
+        "status": "firing",
+        "labels": {
+          "alertname": "ScrapeTargetFailure",
+          "environment": "Server",
+          "host": "vm-web",
+          "instance": "100.96.202.53:9100",
+          "job": "node",
+          "scenario": "AS-09",
+          "severity": "warning",
+          "site": "site-01",
+          "rack": "rack-02"
+        },
+        "annotations": {
+          "description": "Prometheus cannot scrape target 100.96.202.53:9100 (job: node) for more than 2 minutes.",
+          "summary": "Prometheus scrape failure on vm-web"
+        },
+        "startsAt": "2026-12-14T09:02:11.676Z",
+        "endsAt": "0001-01-01T00:00:00Z",
+        "generatorURL": "http://vm1-monitoring:9090/graph",
+        "fingerprint": "00000000005a1009"
+      }
+    ],
+    "groupLabels": {
+      "alertname": "ScrapeTargetFailure",
+      "host": "vm-web",
+      "severity": "warning"
+    },
+    "commonLabels": {
+      "alertname": "ScrapeTargetFailure",
+      "environment": "Server",
+      "host": "vm-web",
+      "instance": "100.96.202.53:9100",
+      "job": "node",
+      "scenario": "AS-09",
+      "severity": "warning",
+      "site": "site-01",
+      "rack": "rack-02"
+    },
+    "commonAnnotations": {},
+    "externalURL": "http://vm1-monitoring:9093",
+    "version": "4",
+    "groupKey": "{}:{alertname=\"ScrapeTargetFailure\", host=\"vm-web\"}",
+    "truncatedAlerts": 0
+  }
+]
