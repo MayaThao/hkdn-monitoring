@@ -262,8 +262,6 @@ class HeartbeatState:
         }
 
 def format_message(event: dict) -> str:
-    """Format a heartbeat event for Telegram delivery."""
-
     if not isinstance(event, dict):
         raise ValueError("Invalid heartbeat event")
 
@@ -271,33 +269,23 @@ def format_message(event: dict) -> str:
     status = event.get("status", "UNKNOWN")
     timestamp = event.get("timestamp", "Unknown")
     last_ok = event.get("last_ok") or "Chưa ghi nhận"
-    failure_count = event.get("failure_count", 0)
+    count = event.get("failure_count", 0)
     duration = event.get("duration_seconds")
 
     if duration is None:
         duration_text = "Chưa xác định"
     else:
-        minutes, seconds = divmod(
-            max(0, int(duration)), 60
-        )
+        minutes, seconds = divmod(max(0, int(duration)), 60)
+        duration_text = f"{minutes} phút {seconds} giây"
 
-        duration_text = (
-            f"{minutes} phút {seconds} giây"
-        )
-
-    error_descriptions = {
-        "UNREACHABLE": (
-            "Không kết nối được Alertmanager trên VM1"
-        ),
-        "STALE": (
-            "Watchdog không tồn tại hoặc đã quá hạn"
-        ),
+    descriptions = {
+        "UNREACHABLE": "Không kết nối được Alertmanager trên VM1",
+        "STALE": "Watchdog không tồn tại hoặc đã quá hạn",
     }
 
-    possible_causes = {
+    causes = {
         "UNREACHABLE": (
-            "VM1 ngừng, Alertmanager dừng "
-            "hoặc mất kết nối Tailscale"
+            "VM1 ngừng, Alertmanager dừng hoặc mất Tailscale"
         ),
         "STALE": (
             "Prometheus dừng, rule Watchdog lỗi "
@@ -305,59 +293,47 @@ def format_message(event: dict) -> str:
         ),
     }
 
-    error_description = error_descriptions.get(
-        status, status
-    )
+    firing = "[FIRING][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring"
+    resolved = "[RESOLVED][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring"
 
-    cause = possible_causes.get(
-        status, "Chưa xác định"
-    )
-
-    if event_type == "INCIDENT":
+    if event_type in ("INCIDENT", "REMINDER"):
         lines = [
-            "[HEARTBEAT] INCIDENT",
-            "[CRITICAL] Mất tín hiệu hệ thống giám sát",
-            f"Lỗi: {status} - {error_description}",
-            f"OK lần cuối: {last_ok}",
-            f"Số lần thất bại liên tiếp: {failure_count}",
-            f"Có thể do: {cause}",
+            firing,
+            f"Lỗi: {status} – {descriptions.get(status, status)}",
+            f"OK lần cuối: {last_ok} – đã thất bại {count} lần liên tiếp",
+            f"Có thể do: {causes.get(status, 'Chưa xác định')}",
         ]
 
-    elif event_type == "REMINDER":
-        lines = [
-            "[HEARTBEAT] REMINDER",
-            "Sự cố Heartbeat vẫn chưa được khôi phục",
-            f"Lỗi: {status} - {error_description}",
-            f"OK lần cuối: {last_ok}",
-            f"Số lần thất bại liên tiếp: {failure_count}",
-            f"Thời gian gián đoạn: {duration_text}",
-            f"Có thể do: {cause}",
-        ]
+        if event_type == "REMINDER":
+            lines.append("Nhắc lại: sự cố chưa khôi phục")
+
+        if event_type == "INCIDENT" and event.get("after_restart"):
+            lines.append("Heartbeat vừa khởi động lại")
 
     elif event_type == "RECOVERY":
         lines = [
-            "[HEARTBEAT] RECOVERY",
-            "Hệ thống giám sát đã khôi phục",
-            "Trạng thái: OK",
-            f"Thời gian gián đoạn: {duration_text}",
+            resolved,
+            f"Đã khôi phục lúc {timestamp} – gián đoạn {duration_text}",
         ]
 
     elif event_type == "SCHEDULE_END":
+        reasons = {
+            "OUTSIDE_SCHEDULE": "Hết khoảng gửi tin theo lịch",
+            "PAUSED": "pause-until có hiệu lực",
+            "ACTIVE_OVERRIDE_ENDED": "active-until kết thúc ngoài khung",
+        }
+
+        reason = event.get("end_reason", "OUTSIDE_SCHEDULE")
         lines = [
-            "[HEARTBEAT] SCHEDULE_END",
-            "Ngừng theo dõi theo lịch, sự cố chưa khôi phục",
+            firing,
+            "Ngừng theo dõi, sự cố chưa khôi phục",
+            f"Lý do: {reasons.get(reason, reason)}",
             f"OK lần cuối: {last_ok}",
             f"Thời gian gián đoạn: {duration_text}",
         ]
 
     else:
-        raise ValueError(
-            f"Unsupported heartbeat event: {event_type}"
-        )
+        raise ValueError(f"Unsupported heartbeat event: {event_type}")
 
-    lines.extend([
-        f"Thời điểm: {timestamp}",
-        "Gửi từ: heartbeat trên vm-web",
-    ])
-
+    lines.append("Gửi từ: heartbeat trên vm-web")
     return "\n".join(lines)

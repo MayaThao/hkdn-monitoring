@@ -175,6 +175,14 @@ class HeartbeatOverrides:
             active_until,
         )
 
+        if pause_until is not None and active_until is not None:
+            LOGGER.warning(
+                "Override conflict: pause-until=%s, active-until=%s; "
+                "pause-until takes precedence",
+                pause_until.isoformat(),
+                active_until.isoformat(),
+            )
+
         if pause_until is not None:
             return False, "PAUSED"
 

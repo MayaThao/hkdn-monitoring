@@ -7,6 +7,7 @@ Integrate heartbeat checking, incident state,
 daily schedule and temporary overrides.
 """
 
+import logging
 from datetime import datetime, timezone
 
 from monitoring.heartbeat.heartbeat_core import (
@@ -28,6 +29,9 @@ from monitoring.heartbeat.heartbeat_overrides import (
     DEFAULT_OVERRIDE_DIR,
     HeartbeatOverrides,
 )
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 class HeartbeatEngine:
@@ -57,6 +61,8 @@ class HeartbeatEngine:
                 "reminder_interval_seconds"
             ],
         )
+
+        self.startup_pending = True
 
         self.previous_alerting_enabled = False
         self.previous_reason = None
@@ -203,24 +209,32 @@ class HeartbeatEngine:
             )
 
         else:
-            # Send one final event when monitoring
-            # ends according to the schedule.
-            if (
-                self.previous_alerting_enabled
-                and self.state.incident_active
-                and reason == "OUTSIDE_SCHEDULE"
-            ):
-                if status == OK:
-                    event = self.state.process_result(
-                        status,
-                        now=now,
-                    )
-                else:
-                    event = self.state.build_event(
-                        "SCHEDULE_END",
-                        status,
-                        now,
-                    )
+            # RD-2 v0.6: finalize an open incident
+            # whenever the alerting window closes.
+            if self.previous_alerting_enabled:
+                end_reason = reason
+
+                if (
+                    reason == "OUTSIDE_SCHEDULE"
+                    and self.previous_reason == "FORCED_ACTIVE"
+                ):
+                    end_reason = "ACTIVE_OVERRIDE_ENDED"
+
+                LOGGER.info(
+                    "Heartbeat alerting ended: reason=%s",
+                    end_reason,
+                )
+
+                if self.state.incident_active:
+                    if status == OK and reason == "OUTSIDE_SCHEDULE":
+                        event = self.state.process_result(status, now=now)
+                    else:
+                        event = self.state.build_event(
+                            "SCHEDULE_END",
+                            status,
+                            now,
+                        )
+                        event["end_reason"] = end_reason
 
             self.state.reset_incident()
 
@@ -229,8 +243,15 @@ class HeartbeatEngine:
             if status == OK:
                 self.state.last_ok = now
 
-        # Format all heartbeat notification events.
+        # RD-2 v0.5: identify an incident after restart.
+        if status == OK:
+            self.startup_pending = False
+
         if event is not None:
+            if event["event"] == "INCIDENT":
+                event["after_restart"] = self.startup_pending
+                self.startup_pending = False
+
             event["message"] = format_message(event)
 
         self.previous_alerting_enabled = enabled

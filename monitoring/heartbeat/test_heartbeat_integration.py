@@ -107,7 +107,7 @@ class TestHeartbeatIntegration(unittest.TestCase):
         message = self.sender.call_args.args[0]
 
         self.assertIn(
-            "[HEARTBEAT] INCIDENT",
+            "[FIRING][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring",
             message,
         )
 
@@ -130,7 +130,7 @@ class TestHeartbeatIntegration(unittest.TestCase):
         message = self.sender.call_args.args[0]
 
         self.assertIn(
-            "[HEARTBEAT] INCIDENT",
+            "[FIRING][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring",
             message,
         )
 
@@ -209,7 +209,7 @@ class TestHeartbeatIntegration(unittest.TestCase):
         message = self.sender.call_args.args[0]
 
         self.assertIn(
-            "[HEARTBEAT] RECOVERY",
+            "[RESOLVED][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring",
             message,
         )
 
@@ -253,7 +253,7 @@ class TestHeartbeatIntegration(unittest.TestCase):
         message = self.sender.call_args.args[0]
 
         self.assertIn(
-            "[HEARTBEAT] SCHEDULE_END",
+            "[FIRING][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring",
             message,
         )
 
@@ -371,7 +371,7 @@ class TestHeartbeatIntegration(unittest.TestCase):
         message = self.sender.call_args.args[0]
 
         self.assertTrue(
-            message.startswith("[HEARTBEAT] RECOVERY")
+            message.startswith("[RESOLVED][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring")
         )
 
         for seconds in (120, 150):

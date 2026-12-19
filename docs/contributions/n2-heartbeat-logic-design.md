@@ -873,7 +873,7 @@ tích hợp Telegram và dữ liệu metrics.
 | 14 | `14-heartbeat-resource-warning-validation.png` | Kiểm tra ResourceWarning: 120/120 PASS |
 | 15 | `15-heartbeat-full-repository-pytest.png` | Kiểm thử toàn repository: 176/176 PASS |
 
-Tất cả 17 ảnh minh chứng được lưu tại thư mục
+Các ảnh minh chứng giai đoạn bổ sung được lưu tại thư mục
 infra/evidence/16-12-2026/ của repository.
 
 
@@ -1048,7 +1048,8 @@ Kết quả kiểm thử trên môi trường Windows:
   bao gồm 120 test Heartbeat và 56 test Correlator.
 - Không ghi nhận lỗi hồi quy trong phạm vi
   bộ kiểm thử hiện có của repository.
-- Tổng cộng 17 ảnh minh chứng kiểm thử.
+- Tổng cộng 17 ảnh minh chứng kiểm thử giai đoạn ban đầu.
+- Bổ sung 7 ảnh minh chứng cho RD-2 v0.7.
 
 Kết quả hiện tại là cơ sở để tiếp tục tích hợp
 Heartbeat trên môi trường máy ảo, kiểm thử Telegram,
@@ -1065,3 +1066,20 @@ Nội dung thiết kế, mã nguồn và tài liệu có sử dụng
 AI hỗ trợ. Người thực hiện chịu trách nhiệm rà soát,
 kiểm thử, xác nhận kết quả và hiểu rõ nội dung
 trước khi bàn giao.
+
+## Cập nhật theo RD-2 v0.7
+
+- Mẫu tin sử dụng `[FIRING][CRITICAL]` và `[RESOLVED][CRITICAL]` theo NFR-14.
+- Xử lý `pause-until`, xung đột `pause-until` và `active-until`, cùng dấu hiệu Heartbeat khởi động lại.
+- Bổ sung log thời điểm gọi Telegram và trường `date` từ phản hồi API.
+- Bổ sung `getMe` khi khởi động và mỗi 10 phút.
+- Bổ sung `heartbeat_telegram_up` và `heartbeat_telegram_failures_total`.
+- Bộ kiểm thử Heartbeat đạt 167/167 PASS.
+- Pytest toàn repository đạt 223/223 PASS.
+- Các file tích hợp Telegram, Runner, Metrics Writer và Telegram Health đã được tích hợp để kiểm thử v0.7.
+
+### Minh chứng bổ sung ngày 19/12/2026
+
+- Ảnh 20: kiểm thử Telegram Health và tích hợp v0.7.
+- Ảnh 21: toàn bộ unit test Heartbeat.
+- Ảnh 22: kiểm thử pytest toàn repository.

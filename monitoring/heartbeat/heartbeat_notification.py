@@ -76,8 +76,16 @@ class HeartbeatNotification:
 
             if (
                 event is None
-                or event["event"] not in ("SCHEDULE_END", "RECOVERY")
-                or result["alerting_reason"] != "OUTSIDE_SCHEDULE"
+                or not (
+                    event["event"] == "SCHEDULE_END"
+                    or (
+                        event["event"] == "RECOVERY"
+                        and result["alerting_reason"] == "OUTSIDE_SCHEDULE"
+                    )
+                )
+                or result["alerting_reason"] not in (
+                    "OUTSIDE_SCHEDULE", "PAUSED"
+                )
             ):
                 return None
 
@@ -126,6 +134,7 @@ class HeartbeatNotification:
             self.clear_pending()
             return None
 
+        LOGGER.info("Heartbeat Bot API call at %s", datetime.now(timezone.utc).isoformat())
         try:
             success = (
                 self.send_telegram(

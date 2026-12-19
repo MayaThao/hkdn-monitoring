@@ -341,9 +341,9 @@ class TestHeartbeatNotification(unittest.TestCase):
             )
 
 
-    def test_112_send_schedule_end_recovery_once(self):
+    def test_112_send_schedule_end_once(self):
         result = self.make_result(
-            "RECOVERY",
+            "SCHEDULE_END",
             enabled=False,
             reason="OUTSIDE_SCHEDULE",
             incident_active=False,
@@ -353,7 +353,7 @@ class TestHeartbeatNotification(unittest.TestCase):
 
         self.assertTrue(sent)
         self.sender.assert_called_once_with(
-            "[HEARTBEAT] RECOVERY"
+            "[HEARTBEAT] SCHEDULE_END"
         )
 
         self.assertIsNone(
@@ -365,11 +365,11 @@ class TestHeartbeatNotification(unittest.TestCase):
         self.assertIsNone(duplicate)
         self.assertEqual(self.sender.call_count, 1)
 
-    def test_113_no_retry_failed_schedule_end_recovery(self):
+    def test_113_no_retry_failed_final_notification(self):
         self.sender.return_value = False
 
         result = self.make_result(
-            "RECOVERY",
+            "SCHEDULE_END",
             enabled=False,
             reason="OUTSIDE_SCHEDULE",
             incident_active=False,
@@ -397,6 +397,79 @@ class TestHeartbeatNotification(unittest.TestCase):
         self.assertEqual(self.sender.call_count, 1)
 
         self.notification.process_result(result)
+        self.assertEqual(self.sender.call_count, 1)
+
+    def test_132_v05_pause_final_cancels_pending_incident(self):
+        self.sender.return_value = False
+
+        self.notification.process_result(
+            self.make_result("INCIDENT")
+        )
+
+        self.assertIsNotNone(
+            self.notification.pending_event
+        )
+
+        self.sender.return_value = True
+
+        result = self.make_result(
+            "SCHEDULE_END",
+            seconds=30,
+            enabled=False,
+            reason="PAUSED",
+            incident_active=False,
+        )
+
+        self.assertTrue(
+            self.notification.process_result(result)
+        )
+
+        self.assertEqual(self.sender.call_count, 2)
+
+        self.sender.assert_called_with(
+            "[HEARTBEAT] SCHEDULE_END"
+        )
+
+        self.assertIsNone(
+            self.notification.pending_event
+        )
+
+        self.notification.process_result(result)
+        self.assertEqual(self.sender.call_count, 2)
+
+    def test_133_v05_failed_pause_final_is_not_retried(self):
+        self.sender.return_value = False
+
+        result = self.make_result(
+            "SCHEDULE_END",
+            enabled=False,
+            reason="PAUSED",
+            incident_active=False,
+        )
+
+        self.assertFalse(
+            self.notification.process_result(result)
+        )
+
+        self.assertIsNone(
+            self.notification.pending_event
+        )
+
+        self.assertIsNone(
+            self.notification.next_retry_at
+        )
+
+        self.notification.process_result(result)
+
+        self.notification.process_result(
+            self.make_result(
+                seconds=30,
+                enabled=False,
+                reason="PAUSED",
+                incident_active=False,
+            )
+        )
+
         self.assertEqual(self.sender.call_count, 1)
 
 

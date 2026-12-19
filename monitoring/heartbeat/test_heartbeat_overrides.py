@@ -315,5 +315,111 @@ class TestHeartbeatOverrides(unittest.TestCase):
         )
 
 
+    def test_121_v05_override_conflict_warning(self):
+        self.write_override(
+            "pause-until",
+            "2026-12-15T20:00:00+07:00",
+        )
+
+        self.write_override(
+            "active-until",
+            "2026-12-16T02:00:00+07:00",
+        )
+
+        with self.assertLogs(
+            "monitoring.heartbeat.heartbeat_overrides",
+            level="WARNING",
+        ) as logs:
+            result = self.evaluate(
+                "2026-12-15T18:00:00+07:00"
+            )
+
+        self.assertEqual(result, (False, "PAUSED"))
+
+        self.assertEqual(len(logs.output), 1)
+
+        self.assertIn(
+            "Override conflict",
+            logs.output[0],
+        )
+
+        self.assertIn(
+            "pause-until takes precedence",
+            logs.output[0],
+        )
+
+    def test_122_v05_conflict_logged_every_cycle(self):
+        self.write_override(
+            "pause-until",
+            "2026-12-15T20:00:00+07:00",
+        )
+
+        self.write_override(
+            "active-until",
+            "2026-12-16T02:00:00+07:00",
+        )
+
+        timestamps = [
+            "2026-12-15T18:00:00+07:00",
+            "2026-12-15T18:00:30+07:00",
+            "2026-12-15T18:01:00+07:00",
+        ]
+
+        for timestamp in timestamps:
+            with self.subTest(timestamp=timestamp):
+                with self.assertLogs(
+                    "monitoring.heartbeat.heartbeat_overrides",
+                    level="WARNING",
+                ) as logs:
+                    result = self.evaluate(timestamp)
+
+                self.assertEqual(
+                    result,
+                    (False, "PAUSED"),
+                )
+
+                self.assertEqual(len(logs.output), 1)
+
+                self.assertIn(
+                    "Override conflict",
+                    logs.output[0],
+                )
+
+    def test_123_v05_conflict_ends_on_expiration(self):
+        self.write_override(
+            "pause-until",
+            "2026-12-15T20:00:00+07:00",
+        )
+
+        self.write_override(
+            "active-until",
+            "2026-12-16T02:00:00+07:00",
+        )
+
+        with self.assertLogs(
+            "monitoring.heartbeat.heartbeat_overrides",
+            level="WARNING",
+        ):
+            self.assertEqual(
+                self.evaluate(
+                    "2026-12-15T19:59:30+07:00"
+                ),
+                (False, "PAUSED"),
+            )
+
+        with self.assertNoLogs(
+            "monitoring.heartbeat.heartbeat_overrides",
+            level="WARNING",
+        ):
+            result = self.evaluate(
+                "2026-12-15T20:00:00+07:00"
+            )
+
+        self.assertEqual(
+            result,
+            (True, "FORCED_ACTIVE"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

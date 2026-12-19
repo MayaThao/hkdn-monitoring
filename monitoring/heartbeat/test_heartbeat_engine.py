@@ -122,7 +122,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
         self.assertTrue(
             result["event"]["message"].startswith(
-                "[HEARTBEAT] REMINDER"
+                "[FIRING][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring"
             )
         )
 
@@ -142,7 +142,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
         self.assertTrue(
             result["event"]["message"].startswith(
-                "[HEARTBEAT] RECOVERY"
+                "[RESOLVED][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring"
             )
         )
 
@@ -164,7 +164,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
         self.assertTrue(
             result["event"]["message"].startswith(
-                "[HEARTBEAT] SCHEDULE_END"
+                "[FIRING][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring"
             )
         )
 
@@ -290,7 +290,7 @@ class TestHeartbeatEngine(unittest.TestCase):
         message = result["event"]["message"]
 
         self.assertTrue(
-            message.startswith("[HEARTBEAT] INCIDENT")
+            message.startswith("[FIRING][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring")
         )
         self.assertIn("UNREACHABLE", message)
 
@@ -300,7 +300,7 @@ class TestHeartbeatEngine(unittest.TestCase):
         message = result["event"]["message"]
 
         self.assertTrue(
-            message.startswith("[HEARTBEAT] INCIDENT")
+            message.startswith("[FIRING][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring")
         )
         self.assertIn("STALE", message)
 
@@ -390,7 +390,7 @@ class TestHeartbeatEngine(unittest.TestCase):
         )
         self.assertTrue(
             result["event"]["message"].startswith(
-                "[HEARTBEAT] RECOVERY"
+                "[RESOLVED][CRITICAL] Mất tín hiệu hệ thống giám sát – vm-monitoring"
             )
         )
         self.assertFalse(result["incident_active"])
@@ -723,5 +723,265 @@ class TestHeartbeatEngine(unittest.TestCase):
         self.assertEqual(result["failure_count"], 0)
 
 
-    if __name__ == "__main__":
-        unittest.main()
+
+    def test_124_v05_reset_at_schedule_start(self):
+        start = datetime.fromisoformat(
+            "2026-12-15T16:10:00+07:00"
+        )
+
+        for i in range(5):
+            result = self.engine.process_result(
+                "UNREACHABLE",
+                start + timedelta(seconds=i * 30),
+            )
+
+            self.assertEqual(result["failure_count"], 0)
+            self.assertFalse(result["incident_active"])
+            self.assertIsNone(result["event"])
+
+        start = datetime.fromisoformat(
+            "2026-12-15T16:15:00+07:00"
+        )
+
+        for i in range(3):
+            result = self.engine.process_result(
+                "UNREACHABLE",
+                start + timedelta(seconds=i * 30),
+            )
+
+            self.assertEqual(
+                result["failure_count"], i + 1
+            )
+
+            if i < 2:
+                self.assertIsNone(result["event"])
+
+        self.assertEqual(
+            result["event"]["event"], "INCIDENT"
+        )
+
+    def test_125_v05_reset_after_pause_expiration(self):
+        self.process(
+            "UNREACHABLE",
+            "2026-12-15T18:00:00+07:00",
+        )
+
+        self.process(
+            "UNREACHABLE",
+            "2026-12-15T18:00:30+07:00",
+        )
+
+        self.write_override(
+            "pause-until",
+            "2026-12-15T18:30:00+07:00",
+            modified_at="2026-12-15T18:01:00+07:00",
+        )
+
+        result = self.process(
+            "UNREACHABLE",
+            "2026-12-15T18:01:00+07:00",
+        )
+
+        self.assertEqual(result["failure_count"], 0)
+        self.assertFalse(result["incident_active"])
+        self.assertIsNone(result["event"])
+
+        start = datetime.fromisoformat(
+            "2026-12-15T18:30:00+07:00"
+        )
+
+        for i in range(3):
+            result = self.engine.process_result(
+                "UNREACHABLE",
+                start + timedelta(seconds=i * 30),
+            )
+
+            self.assertEqual(
+                result["failure_count"], i + 1
+            )
+
+            if i < 2:
+                self.assertIsNone(result["event"])
+
+        self.assertEqual(
+            result["event"]["event"], "INCIDENT"
+        )
+
+    def test_126_v05_restart_resets_incident_state(self):
+        self.create_incident()
+
+        self.assertTrue(
+            self.engine.state.incident_active
+        )
+
+        self.engine = HeartbeatEngine(
+            override_dir=self.temp_dir.name
+        )
+
+        self.assertEqual(
+            self.engine.state.failure_count, 0
+        )
+
+        self.assertFalse(
+            self.engine.state.incident_active
+        )
+
+        start = datetime.fromisoformat(
+            "2026-12-15T18:05:00+07:00"
+        )
+
+        for i in range(3):
+            result = self.engine.process_result(
+                "UNREACHABLE",
+                start + timedelta(seconds=i * 30),
+            )
+
+            self.assertEqual(
+                result["failure_count"], i + 1
+            )
+
+            if i < 2:
+                self.assertIsNone(result["event"])
+                self.assertFalse(
+                    result["incident_active"]
+                )
+
+        self.assertEqual(
+            result["event"]["event"], "INCIDENT"
+        )
+
+    def test_127_v05_restart_incident_message(self):
+        result = self.create_incident()
+
+        self.assertTrue(
+            result["event"]["after_restart"]
+        )
+
+        note = (
+            "Heartbeat v\u1eeba kh\u1edfi "
+            "\u0111\u1ed9ng l\u1ea1i"
+        )
+
+        self.assertEqual(
+            result["event"]["message"].count(note),
+            1,
+        )
+
+    def test_128_v05_no_restart_note_after_ok(self):
+        self.process(
+            "OK",
+            "2026-12-15T17:59:30+07:00",
+        )
+
+        result = self.create_incident()
+
+        self.assertFalse(
+            result["event"]["after_restart"]
+        )
+
+        self.assertNotIn(
+            "Heartbeat v\u1eeba kh\u1edfi "
+            "\u0111\u1ed9ng l\u1ea1i",
+            result["event"]["message"],
+        )
+
+    def test_129_v05_pause_ends_open_incident(self):
+        self.create_incident()
+
+        self.write_override(
+            "pause-until",
+            "2026-12-15T18:30:00+07:00",
+            modified_at="2026-12-15T18:02:00+07:00",
+        )
+
+        with self.assertLogs(
+            "monitoring.heartbeat.heartbeat_engine",
+            level="INFO",
+        ) as logs:
+            result = self.process(
+                "UNREACHABLE",
+                "2026-12-15T18:02:00+07:00",
+            )
+
+        self.assertFalse(result["alerting_enabled"])
+        self.assertFalse(result["incident_active"])
+        self.assertEqual(result["failure_count"], 0)
+        self.assertEqual(result["event"]["event"], "SCHEDULE_END")
+        self.assertEqual(result["event"]["end_reason"], "PAUSED")
+        self.assertIn("pause-until", result["event"]["message"])
+        self.assertIn("reason=PAUSED", " ".join(logs.output))
+
+        result = self.process(
+            "UNREACHABLE",
+            "2026-12-15T18:02:30+07:00",
+        )
+
+        self.assertIsNone(result["event"])
+
+        result = self.process(
+            "OK",
+            "2026-12-15T18:30:00+07:00",
+        )
+
+        self.assertIsNone(result["event"])
+
+    def test_130_v05_active_expiration_ends_incident(self):
+        self.write_override(
+            "active-until",
+            "2026-12-15T23:30:00+07:00",
+        )
+
+        self.create_incident(
+            start="2026-12-15T23:10:00+07:00"
+        )
+
+        result = self.process(
+            "UNREACHABLE",
+            "2026-12-15T23:30:00+07:00",
+        )
+
+        self.assertFalse(result["alerting_enabled"])
+        self.assertFalse(result["incident_active"])
+        self.assertEqual(result["failure_count"], 0)
+
+        self.assertEqual(
+            result["event"]["event"],
+            "SCHEDULE_END",
+        )
+
+        self.assertEqual(
+            result["event"]["end_reason"],
+            "ACTIVE_OVERRIDE_ENDED",
+        )
+
+        self.assertIn(
+            "active-until",
+            result["event"]["message"],
+        )
+
+        result = self.process(
+            "OK",
+            "2026-12-15T23:30:30+07:00",
+        )
+
+        self.assertIsNone(result["event"])
+
+    def test_131_v05_no_end_event_without_incident(self):
+        self.process(
+            "UNREACHABLE",
+            "2026-12-15T22:49:30+07:00",
+        )
+
+        result = self.process(
+            "UNREACHABLE",
+            "2026-12-15T22:50:00+07:00",
+        )
+
+        self.assertFalse(result["alerting_enabled"])
+        self.assertFalse(result["incident_active"])
+        self.assertEqual(result["failure_count"], 0)
+        self.assertIsNone(result["event"])
+
+
+if __name__ == "__main__":
+    unittest.main()
