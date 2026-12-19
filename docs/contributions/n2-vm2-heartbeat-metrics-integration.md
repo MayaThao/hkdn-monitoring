@@ -897,6 +897,28 @@ Tham chiếu hình 34–37 thuộc thư mục `infra/evidence/week7-vm2-heartbea
 - Chưa thực hiện kiểm thử vận hành dài hạn hoặc kiểm thử sau khi khởi động lại VM2 trong phạm vi Task 2.
 - Các kết quả live tại Mục IX–XI được ghi nhận trước khi chuyển sang đường dẫn triển khai chuẩn; kết quả xác minh sau triển khai được trình bày riêng tại Mục XII.3.
 
+### 5. Xác minh bổ sung sau cập nhật RD-2 v0.7
+
+Ngày 19/12/2026, sau khi cập nhật Heartbeat trên VM2 theo commit `88bfe55`
+của PR #67, Node Exporter xuất đủ **5/5 metrics**. Phi xác nhận Prometheus
+VM1 cũng thu thập đủ **5/5 metrics**, timestamp tiếp tục cập nhật và
+labels khớp với target VM2.
+
+| Chỉ số | Kết quả tại lần kiểm tra ban đầu |
+|---|---:|
+| `heartbeat_telegram_up` | 1 |
+| `heartbeat_telegram_failures_total` | 0 |
+| `node_textfile_scrape_error` | 0 |
+
+Minh chứng VM2: [Ảnh 20](../../infra/evidence/week7-vm2-heartbeat-metrics/20-vm2-heartbeat-v07-five-metrics.png).
+Phi xác nhận kết quả Prometheus VM1 và phụ trách bổ sung minh chứng ở PR #74.
+
+Trong khoảng 17:07–17:14 ngày 19/12/2026 (UTC+7), journal VM2 ghi nhận
+10 lần service gửi `INCIDENT` thất bại với lỗi kết nối hoặc timeout,
+tương ứng với bộ đếm tăng từ 0 lên 10 trên Prometheus. Service ghi nhận
+gửi thành công trở lại lúc 17:14:37. Kết quả 5/5 ở trên xác nhận
+khả năng thu thập metrics. Journal ghi nhận riêng kết quả gửi Telegram.
+
 ## XIII. MÃ NGUỒN VÀ MINH CHỨNG
 
 ### 1. Mã nguồn liên quan
@@ -911,7 +933,7 @@ monitoring/heartbeat/
 
 Các module trên được sử dụng chung trong quá trình tích hợp Heartbeat của Task 1 và Task 2. Mã nguồn và file kiểm thử đã được đưa lên GitHub cùng Task 1 tại commit `7a9ee28`, nhánh `feat/week7-vm2-heartbeat-telegram`.
 
-Phần đóng góp riêng của Task 2 gồm tài liệu cấu hình, kết quả kiểm thử và 19 hình ảnh minh chứng. Task 2 sử dụng mã nguồn chung của Task 1, không bổ sung bản sao trùng lặp.
+Phần đóng góp riêng của Task 2 gồm tài liệu cấu hình, kết quả kiểm thử và 20 hình ảnh minh chứng. Task 2 sử dụng mã nguồn chung của Task 1, không bổ sung bản sao trùng lặp.
 
 Mã nguồn logic Heartbeat Engine và các thành phần xử lý liên quan được phối hợp tích hợp từ phần phát triển của thành viên phụ trách logic Heartbeat.
 
@@ -945,7 +967,9 @@ infra/evidence/week7-vm2-heartbeat-metrics/
 | 18 | `18-vm2-testfs-post-as03-recovery-verification.png` | Xác minh filesystem read-write, quyền ghi và Heartbeat metrics trên VM2 sau phục hồi. |
 | 19 | `19-vm1-testfs-post-as03-recovery-verification.png` | Xác minh 8/8 nội dung kiểm tra filesystem và Heartbeat metrics trên Prometheus VM1 sau phục hồi. |
 
-**Tổng số hình ảnh minh chứng: 19.**
+| 20 | `20-vm2-heartbeat-v07-five-metrics.png` | Endpoint Node Exporter VM2 xuất đủ 5 metrics Heartbeat v0.7. |
+
+**Tổng số hình ảnh minh chứng: 20.**
 
 ## XIV. KẾT LUẬN
 
@@ -953,7 +977,7 @@ Trong phạm vi Task 2 – Tích hợp Heartbeat Metrics với Node Exporter Tex
 
 Kết quả kiểm thử xác nhận Metrics Writer hoạt động đúng trong các trường hợp đã kiểm tra, bao gồm ghi và cập nhật dữ liệu, xử lý dữ liệu không hợp lệ, bảo vệ file metrics khi xảy ra lỗi và cập nhật theo các trạng thái Heartbeat.
 
-Node Exporter trên VM2 cung cấp đầy đủ ba Heartbeat metrics, đồng thời Prometheus trên VM1 có thể thu thập các metrics này cùng với các nhóm metrics hệ thống được kiểm tra.
+Đợt kiểm tra ban đầu ghi nhận ba metrics Heartbeat tại Node Exporter VM2 và Prometheus VM1. Sau khi cập nhật RD-2 v0.7, cả hai đầu đều được xác nhận có đủ 5/5 metrics theo Mục XII.5.
 
 Trong khoảng thời gian quan sát, chu kỳ cập nhật metrics trung bình đạt 30,38 giây tại VM2 và 30,43 giây khi quan sát thông qua Prometheus VM1, phù hợp với chu kỳ cấu hình 30 giây.
 
