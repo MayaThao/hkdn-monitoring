@@ -171,11 +171,14 @@ Bổ sung nhóm rule `heartbeat-alerts` vào file `monitoring/prometheus/alert_r
   - name: heartbeat-alerts
     rules:
       - alert: HeartbeatStale
-        expr: time() - heartbeat_last_check_timestamp_seconds > 90
+        expr: time() - max without (environment) (heartbeat_last_check_timestamp_seconds) > 90
         for: 1m
         labels:
           severity: warning
           role: monitoring
+          host: vm-web
+          site: site-01
+          rack: rack-02
         annotations:
           summary: "Heartbeat stale on {{ $labels.host }}"
           description: "Heartbeat on {{ $labels.host }} has not updated its timestamp for more than 90 seconds."
@@ -186,14 +189,14 @@ Bổ sung nhóm rule `heartbeat-alerts` vào file `monitoring/prometheus/alert_r
 Biểu thức:
 
 ```promql
-time() - heartbeat_last_check_timestamp_seconds > 90
+time() - max without (environment) (heartbeat_last_check_timestamp_seconds) > 90
 ```
 
 Trong đó:
 
 - `time()` trả về thời gian đánh giá hiện tại theo Unix timestamp.
 - `heartbeat_last_check_timestamp_seconds` là thời điểm Heartbeat cập nhật gần nhất.
-- Hiệu của hai giá trị biểu thị tuổi của dữ liệu Heartbeat.
+- max without (environment) loại bỏ environment khỏi kết quả biểu thức và chọn timestamp mới nhất giữa các series chỉ khác nhãn environment. Hiệu của hai giá trị biểu thị tuổi dữ liệu Heartbeat.
 - Khi tuổi dữ liệu vượt quá 90 giây, điều kiện cảnh báo được thỏa mãn.
 - Nếu điều kiện tiếp tục đúng trong 1 phút, cảnh báo chuyển sang Firing.
 
@@ -213,14 +216,14 @@ Ngưỡng này khác với ngưỡng 150 giây dùng để kiểm tra độ mớ
 | `host` | vm-web |
 | `site` | site-01 |
 | `rack` | rack-02 |
-| `environment` | Server |
+| `environment` | Không gắn vào alert |
 | `job` | node |
 
-Các labels nhận diện máy chủ được kế thừa từ metrics của Node Exporter.
+Labels host, site và rack được khai báo trong rule theo VM2. Labels job và instance được kế thừa từ metric. Metric gốc vẫn giữ environment=Server.
 
 Label `role` được ghi đè thành `monitoring` vì đây là cảnh báo liên quan đến chính hệ thống giám sát.
 
-Không bổ sung label `scenario` vì HeartbeatStale thuộc RD-2, không phải các kịch bản AS-01 đến AS-10.
+Không bổ sung scenario và environment theo quy ước cảnh báo tự giám sát tại mục 8.1 Alert Scenarios v0.3 (PR #80).
 
 ### 7.4. Định tuyến cảnh báo
 
@@ -933,6 +936,212 @@ Toàn bộ 29 ảnh được lưu tại `infra/evidence/17-12-2026/`, gồm 27 �
 
 ![Kiểm thử Incident và Recovery](../../infra/evidence/17-12-2026/29-heartbeat-isolated-incident-recovery-tests.png)
 
+### 16.8. Cập nhật labels theo RD-2 v0.7
+
+#### a. Chuẩn hóa Alert Rules
+
+- Watchdog: giữ vector(1), severity=none, host=vm-monitoring; bổ sung site=site-01, rack=rack-01 và role=monitoring.
+- Không gắn environment và scenario cho Watchdog.
+- Giữ nguyên routing null-receiver.
+- HeartbeatStale: host=vm-web, site=site-01, rack=rack-02, role=monitoring.
+- Đồng bộ AS-10 theo baseline origin/main.
+
+#### b. Kiểm thử candidate
+
+| Hạng mục | Kết quả |
+|---|---|
+| SHA256 Windows và VM1 | PASS |
+| Promtool check rules | SUCCESS - 17 rules |
+| HeartbeatStale unit test (9 TC) | SUCCESS |
+| AS-10 regression test (2 TC) | SUCCESS |
+| AS-10 test SHA256 Windows và VM1 | PASS |
+| Git diff --check | PASS |
+
+#### c. Xác minh dữ liệu thực tế
+
+- Prometheus thu thập thành công heartbeat_last_check_timestamp_seconds từ VM2.
+- Metric thực tế có environment=Server, role=webserver, host=vm-web, site=site-01 và rack=rack-02.
+- Timestamp age tại thời điểm kiểm tra: 29.33 giây, chưa vượt ngưỡng 90 giây.
+- Prometheus ghi nhận 11/11 scrape targets UP.
+- Tại lần kiểm tra ban đầu, Node Exporter VM2 cung cấp 3 metrics Heartbeat.
+- Sau khi VM2 được cập nhật lên RD-2 v0.7 theo commit 88bfe55, Node Exporter và Prometheus đều ghi nhận đầy đủ 5/5 metrics Heartbeat.
+- heartbeat_alerting_enabled = 1.
+- heartbeat_status = 1.
+- heartbeat_last_check_timestamp_seconds được cập nhật.
+- heartbeat_telegram_up = 1.
+- heartbeat_telegram_failures_total = 10 tại lần kiểm tra sau.
+- node_textfile_scrape_error = 0.
+- increase(heartbeat_telegram_failures_total[5m]) = 0 trong hai lần kiểm tra.
+
+Theo kết quả đối chiếu journal VM2 do thành viên phụ trách cung cấp, 10 lỗi tích lũy phát sinh khi gửi INCIDENT do lỗi kết nối hoặc timeout Telegram trong khoảng 17:07–17:14 ngày 19/12/2026. Telegram gửi thành công trở lại lúc 17:14:37.
+
+Journal VM1 ghi nhận ICMP, HTTP và kết nối Node Exporter tới VM2 gặp timeout từ khoảng 17:06. Thời điểm sự cố có tương quan với lỗi Telegram, nhưng chưa đủ bằng chứng xác định nguyên nhân gốc.
+
+#### d. Minh chứng bổ sung
+
+**Ảnh 30 - Watchdog Label Validation**
+
+![Watchdog Label Validation](../../infra/evidence/17-12-2026/30-heartbeat-v07-watchdog-label-validation.png)
+
+**Ảnh 31 - HeartbeatStale Promtool Test**
+
+![HeartbeatStale Promtool Test](../../infra/evidence/17-12-2026/31-heartbeat-v07-stale-label-promtool-test.png)
+
+**Ảnh 32 - Live Metric Labels**
+
+![Live Metric Labels](../../infra/evidence/17-12-2026/32-heartbeat-v07-live-metric-labels.png)
+
+**Ảnh 33 - Timestamp Freshness**
+
+![Timestamp Freshness](../../infra/evidence/17-12-2026/33-heartbeat-v07-timestamp-freshness.png)
+
+**Ảnh 34 - Target Regression**
+
+![Target Regression](../../infra/evidence/17-12-2026/34-heartbeat-v07-target-regression.png)
+
+**Ảnh 35 - RD-2 v0.7 Node Exporter Metrics**
+
+![Node Exporter Metrics](../../infra/evidence/17-12-2026/35-heartbeat-v07-node-exporter-metrics.png)
+
+**Ảnh 36 - RD-2 v0.7 Prometheus Metrics**
+
+![Prometheus Metrics](../../infra/evidence/17-12-2026/36-heartbeat-v07-prometheus-metrics.png)
+
+**Ảnh 37 - Telegram Health Validation**
+
+![Telegram Health Validation](../../infra/evidence/17-12-2026/37-heartbeat-v07-telegram-health-validation.png)
+
+**Ảnh 38 - VM2 Connectivity Correlation**
+
+![VM2 Connectivity Correlation](../../infra/evidence/17-12-2026/38-heartbeat-v07-vm2-connectivity-correlation.png)
+
+
+**Ảnh 39 - AS-10 Regression Validation**
+
+![AS-10 Regression Validation](../../infra/evidence/17-12-2026/39-heartbeat-v07-as10-regression-validation.png)
+
+Kiểm thử hồi quy sử dụng Unit Test AS-10 nguyên bản từ baseline origin/main (24903db).
+
+- Candidate Alert Rules: SUCCESS - 17 rules.
+- HeartbeatStale: 7 TC PASS.
+- AS-10: 2 TC PASS.
+- SHA256 Unit Test AS-10 trên Windows và VM1 trùng khớp.
+- Kiểm thử trong môi trường độc lập /tmp/hbtask2.
+- Không thay đổi cấu hình Prometheus live.
+
+
+#### e. Các vấn đề cần thống nhất
+
+- My đã xác nhận loại bỏ environment và scenario khỏi HeartbeatStale; giữ role=monitoring và host, site, rack của VM2.
+- Đã xác minh đầy đủ 5/5 metrics Heartbeat v0.7. Tiếp tục phối hợp xác định nguyên nhân gốc của sự cố kết nối VM2 và Telegram.
+- Candidate có 17 rules; cấu hình live được kiểm tra trước đó có 16 rules.
+- Chưa triển khai candidate lên VM1.
+
+#### f. Kiểm thử cuối cùng theo quy ước PR #80
+
+Ngày 19/12/2026, My xác nhận chuẩn hóa cảnh báo tự giám sát theo mục 8.1 Alert Scenarios v0.3.
+
+Biểu thức HeartbeatStale cuối cùng:
+
+    time() - max without (environment) (heartbeat_last_check_timestamp_seconds) > 90
+
+- Giữ ngưỡng 90 giây và for: 1m.
+- Không gắn environment và scenario vào alert.
+- Giữ role=monitoring, host=vm-web, site=site-01 và rack=rack-02.
+- Không thay đổi scrape config hoặc relabel config.
+- Metric gốc vẫn giữ environment=Server.
+- Đồng bộ origin/main và giữ nguyên AS-10.
+
+##### Kiểm tra SHA256
+
+| File hoặc phiên bản | SHA256 |
+|---|---|
+| Candidate trước cập nhật | EF9E5C616C33D9A80A75F2836CB495167BE73115F2D1228A2EFE8303327B9A2F |
+| Candidate cuối cùng | F9BE0A8170147B70771E25EDEE8E2D2F5CE2BFECDED83EFFFC427E0DAD8D8043 |
+| HeartbeatStale unit test | 91C9529A90E145D94ECD0E3F8180AA2DC644EC514CDA5DC724D922AF7D37780F |
+| AS-10 unit test | 12C3796959D1C76D8A0ACDDBB678639127EF262F050C5D214A54A4159E816541 |
+| Alert Rules live trước và sau kiểm thử | e944922b9174772842d69c9f0508f5a464c223a7210d659f1e12f6322ef207e4 |
+
+Ba file candidate và unit test có SHA256 trùng khớp giữa Windows và VM1.
+
+##### Kết quả kiểm thử
+
+| Hạng mục | Kết quả |
+|---|---|
+| Promtool check rules | SUCCESS - 17 rules |
+| HeartbeatStale unit test | 9/9 PASS |
+| AS-10 regression test | 2/2 PASS |
+| API Alert Validation | 5/5 PASS |
+| SHA256 Windows và VM1 | 3/3 PASS |
+| SHA256 Alert Rules live | Không thay đổi |
+| Dọn dẹp môi trường kiểm thử | PASS |
+
+TC07 xác nhận environment bị loại bỏ khỏi alert và role được ghi đè thành monitoring.
+
+TC08 xác nhận hai series stale chỉ khác environment tạo ra một cảnh báo.
+
+TC09 xác nhận timestamp mới nhất được sử dụng, không phát cảnh báo khi còn timestamp hợp lệ và metric gốc vẫn giữ environment.
+
+**Ảnh 40 - Environment Removal Unit Test**
+
+![Environment Removal Unit Test](../../infra/evidence/17-12-2026/40-heartbeat-v07-environment-removal-unit-test.png)
+
+##### Kiểm thử API trên VM1
+
+Sử dụng Prometheus độc lập tại 127.0.0.1:19090 và HTTP mock exporter tại 127.0.0.1:19100. Metric giả lập chứa environment=Server và timestamp cũ để kích hoạt HeartbeatStale.
+
+Kết quả truy vấn /api/v1/alerts:
+
+| Điều kiện | Kết quả |
+|---|---|
+| Chỉ có một HeartbeatStale alert | PASS |
+| Alert state firing | PASS |
+| Không có environment | PASS |
+| Không có scenario | PASS |
+| Các labels đúng quy ước | PASS |
+
+Đây là kiểm thử bằng metric giả lập trên VM1, không phải kích hoạt cảnh báo trên Prometheus live. Không gửi thông báo Telegram từ môi trường kiểm thử này.
+
+Hai tiến trình kiểm thử đã được dừng, các cổng được giải phóng và SHA256 Alert Rules live không thay đổi.
+
+**Ảnh 41 - API Alert Label Validation**
+
+![API Alert Label Validation](../../infra/evidence/17-12-2026/41-heartbeat-v07-api-alert-label-validation.png)
+
+##### Kiểm tra hồi quy hệ thống live
+
+Tại 20:07:13 ngày 19/12/2026 (UTC+7):
+
+- Prometheus thu thập đủ 5/5 metrics Heartbeat.
+- heartbeat_alerting_enabled = 1.
+- heartbeat_status = 1.
+- heartbeat_telegram_up = 1.
+- Timestamp age = 13.60 giây.
+- Cả năm metrics vẫn có environment=Server.
+- heartbeat_telegram_failures_total = 7.
+- Scrape targets: 9/11 UP; Node Exporter và MySQL Exporter của VM3 tạm thời DOWN.
+
+Kiểm tra lúc 20:09 xác nhận ping VM3 thành công 3/3, không mất gói. Các cổng 9100, 9104 và 3306 đều kết nối được. Hai exporter đã trở lại UP mà không cần can thiệp cấu hình hoặc restart dịch vụ trong đợt kiểm tra này. Chưa xác định nguyên nhân gốc.
+
+Tại 20:10:42, kiểm tra cuối cùng ghi nhận:
+
+| Hạng mục | Kết quả |
+|---|---|
+| Scrape targets | 11/11 UP |
+| Blackbox probes | 4/4 thành công |
+| Prometheus live | active |
+| SHA256 Alert Rules live | OK |
+| resets(heartbeat_telegram_failures_total[1h]) | 0 |
+
+Counter Telegram trước đó được ghi nhận là 10 và tại lần kiểm tra sau là 7. Truy vấn resets trong một giờ cuối không ghi nhận lần giảm counter nào. Chưa đủ bằng chứng xác định nguyên nhân chênh lệch này.
+
+**Ảnh 42 - Post-test Live Regression**
+
+![Post-test Live Regression](../../infra/evidence/17-12-2026/42-heartbeat-v07-post-test-live-regression.png)
+
+Candidate cuối cùng đã vượt qua các kiểm thử độc lập. Chưa triển khai candidate lên Prometheus live. Việc triển khai chính thức cần được phê duyệt sau review PR #74.
+
+
 ## 17. Hạn chế và công việc tiếp theo
 
 ### 17.1. Hạn chế
@@ -944,18 +1153,18 @@ Toàn bộ 29 ảnh được lưu tại `infra/evidence/17-12-2026/`, gồm 27 �
 - Kịch bản HB-5 đã được kiểm thử thực tế, nhưng các kịch bản HB-1, HB-2 và HB-3 chưa được thực hiện đầy đủ bằng cách tạo sự cố thật trong phạm vi nhiệm vụ này.
 - Kiểm thử HTTP API và Incident/Recovery bổ sung sử dụng môi trường giả lập, không thay thế toàn bộ nghiệm thu thực tế RD-2.
 - Kịch bản HB-4 và HB-6 chưa được nghiệm thu trong nhiệm vụ này.
-- Minh chứng Firing được xác nhận bằng truy vấn lịch sử và thông báo Telegram thay vì ảnh chụp trực tiếp trạng thái Firing.
-- Bản Heartbeat tích hợp mới trên VM2 chưa được triển khai chính thức.
+- Minh chứng Firing ban đầu dựa trên truy vấn lịch sử và Telegram. Kiểm thử bổ sung xác nhận trực tiếp trạng thái firing qua API Prometheus độc lập, chưa thay thế nghiệm thu live.
+- VM2 đã chạy Heartbeat RD-2 v0.7 theo commit 88bfe55. Candidate Alert Rules cuối cùng trên PR #74 chưa được triển khai live.
 - Alert Rule trên VM1 đã được rollback sau thử nghiệm.
 
 ### 17.2. Công việc tiếp theo
 
 - Rà soát mã nguồn, báo cáo và ảnh minh chứng.
-- Đồng bộ các cập nhật cần thiết từ nhánh main.
-- Tạo Pull Request cho SCRUM-102.
+- Tiếp tục theo dõi nhánh main; đã đồng bộ baseline 24903db.
+- Hoàn thiện và cập nhật Pull Request #74 cho SCRUM-102.
 - Tiếp nhận và xử lý phản hồi của người review.
 - Triển khai Alert Rule HeartbeatStale chính thức sau khi được phê duyệt.
-- Phối hợp với thành viên phụ trách VM2 triển khai bản Heartbeat đã kiểm thử.
+- Phối hợp với thành viên phụ trách VM2 rà soát code chung theo commit 88bfe55 và kết quả triển khai RD-2 v0.7.
 - Kiểm tra lại metrics, Alert Rules và trạng thái hệ thống sau triển khai chính thức.
 - Hỗ trợ Nhóm 4 thực hiện các kịch bản nghiệm thu RD-2 theo kế hoạch.
 
@@ -967,8 +1176,8 @@ Kịch bản HB-5 được kiểm thử thành công với đầy đủ các tr�
 
 Các kiểm thử tích hợp bổ sung xác nhận khả năng phân loại trạng thái OK, STALE và UNREACHABLE, đồng thời kiểm chứng logic Incident và Recovery của phiên bản Heartbeat mới.
 
-Quá trình kiểm tra hồi quy không ghi nhận lỗi tại các hạng mục được kiểm tra. Cấu hình VM1 được rollback thành công và xác nhận tính toàn vẹn bằng SHA256. Các dịch vụ Heartbeat Runner và Node Exporter trên VM2 tiếp tục hoạt động bình thường.
+Kiểm thử cuối cùng ghi nhận 9/9 HeartbeatStale unit test, 2/2 AS-10 regression test và 5/5 điều kiện API Validation đạt yêu cầu. Hệ thống live ghi nhận đủ 5/5 metrics Heartbeat, 11/11 scrape targets UP và 4/4 Blackbox probes thành công tại lần kiểm tra cuối. Hai exporter VM3 từng DOWN tạm thời nhưng đã phục hồi. SHA256 xác nhận Alert Rules live không thay đổi trong đợt kiểm thử bổ sung.
 
-Kết quả thực hiện được lưu cùng 29 ảnh minh chứng, phục vụ quá trình review và đối chiếu yêu cầu của dự án.
+Kết quả thực hiện được lưu cùng 42 ảnh minh chứng, phục vụ quá trình review và đối chiếu yêu cầu của dự án.
 
 Nhiệm vụ đã sẵn sàng chuyển sang giai đoạn review Pull Request. Việc triển khai chính thức sẽ được thực hiện sau khi có phê duyệt của trưởng nhóm.
