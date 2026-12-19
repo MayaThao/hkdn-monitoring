@@ -414,13 +414,11 @@ deploy() {
     STAGED_RULES=""
 
     if [[ "$targets_changed" -eq 1 ]]; then
-        mv -nT "$STAGED_TARGETS" "$LIVE_TARGETS"
-
-        if [[ -f "$STAGED_TARGETS" ]]; then
+        if mv -nT "$STAGED_TARGETS" "$LIVE_TARGETS" 2>/dev/null && [[ ! -e "$STAGED_TARGETS" ]]; then
+            info "File SD targets.yml initialized successfully."
+        else
             info "File SD targets.yml already exists. Preserving it."
             rm -f "$STAGED_TARGETS"
-        else
-            info "File SD targets.yml initialized successfully."
         fi
 
         STAGED_TARGETS=""
