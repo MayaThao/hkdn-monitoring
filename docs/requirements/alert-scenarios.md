@@ -478,18 +478,18 @@ Inhibition chạy trong Alertmanager trước khi route, nên ở kịch bản H
 | AS-09    | Prometheus Scrape Target Failure  | `up`                                      | PRB09         | Must     | Warning          | Đã đặc tả  |
 | AS-10    | Alertmanager Notification Failure | `alertmanager_notifications_failed_total` | PRB10         | Should   | Warning          | Đã đặc tả  |
 
-| Alert ID | Acceptance Criteria liên quan |
-| :------- | :---------------------------- |
-| AS-01    | AC04, AC09, AC10, AC15        |
-| AS-02    | AC05, AC09, AC10, AC15        |
-| AS-03    | AC06, AC09, AC10, AC15        |
-| AS-04    | AC03, AC09, AC10, AC11, AC15  |
-| AS-05    | AC07, AC09, AC10, AC11, AC15  |
-| AS-06    | Chưa có AC trực tiếp          |
-| AS-07    | AC08, AC09, AC10, AC11, AC15  |
-| AS-08    | Chưa có AC trực tiếp          |
-| AS-09    | Chưa có AC trực tiếp          |
-| AS-10    | Chưa có AC trực tiếp          |
+| Alert ID | Acceptance Criteria liên quan             |
+| :------- | :---------------------------------------- |
+| AS-01    | AC04, AC09, AC10, AC15                    |
+| AS-02    | AC05, AC09, AC10, AC15                    |
+| AS-03    | AC06, AC09, AC10, AC15                    |
+| AS-04    | AC03, AC09 – AC11, AC15, AC27             |
+| AS-05    | AC07, AC09 – AC11, AC15, AC27             |
+| AS-06    | AC20, AC09, AC10                          |
+| AS-07    | AC08, AC09 – AC11, AC15, AC27             |
+| AS-08    | AC21, AC09, AC10                          |
+| AS-09    | AC19, AC01, AC09 – AC11, AC14, AC15, AC27 |
+| AS-10    | AC22, AC16                                |
 
 Ghi chú:
 
@@ -497,12 +497,10 @@ Ghi chú:
 - Severity theo mục 9.3.
 - Không nên đồng nhất Priority của yêu cầu với Severity của Alert.
 - `probe_success` được sử dụng cho nhiều loại probe; cần phân biệt bằng `job`, `instance` và các Labels phù hợp.
-- AC09 và AC10 là các tiêu chí áp dụng chung cho notification và thông báo phục hồi.
-- AC11 áp dụng cho cơ chế hạn chế cảnh báo trùng lặp giữa Host và các dịch vụ phụ thuộc.
-- AC15 áp dụng cho các tình huống được quy định trong AC03–AC08.
-- AS-06, AS-08 và AS-10 chưa có Acceptance Criteria kiểm thử trực tiếp trong bản dự thảo hiện tại.
-- PRB09 được phân loại Must nhưng chưa có Acceptance Criteria trực tiếp. Cần xem xét bổ sung tiêu chí nghiệm thu cho AS-09 trước khi chốt phạm vi Prototype.
-- Bảng ánh xạ này là dự thảo và cần cập nhật khi Acceptance Criteria được thống nhất chính thức.
+- Bảng ánh xạ theo `acceptance_criteria.md` 0.4 mục 8.1. AC đầu tiên của mỗi dòng là tiêu chí trực tiếp của tình huống; các AC sau là tiêu chí dùng chung.
+- AC09 và AC10 áp dụng chung cho notification và thông báo phục hồi; AC15 cho các tình huống AC03 – AC08 và AS-09; AC27 cho tình huống đi qua dịch vụ tương quan (RD-3).
+- AC11 (IH-1) áp dụng cho AS-04, AS-05, AS-07, AS-09; không áp dụng cho AS-06, AS-08 (mục 8.1).
+- AS-06, AS-08, AS-10 có tiêu chí trực tiếp AC20, AC21, AC22 ở mức Nên có; AS-09 có AC19 mức Bắt buộc.
 
 ### 9.3. Đặc tả Alert Rule
 
@@ -693,6 +691,7 @@ Ghi chú:
 | 09/12/2026 | v0.2 (SCRUM-78): thêm đặc tả Alert Rule AS-01 – AS-10 (mục 9.3), điều kiện Resolved, chênh lệch với `main` (mục 9.4). Chốt quy tắc inhibition IH-1 cho FR-24 (mục 8). AS-07 đổi nguồn chính sang TCP probe. Cập nhật giả định và mục 10.                                                                                                                                                                                                                                                                                                                                                                     |
 | 09/12/2026 | v0.2 – rà soát 1 (review của 3C): thêm rule `MySQLExporterCannotConnect` và giới hạn của TCP probe cho AS-07; làm rõ AS-09 chưa giám sát Blackbox Exporter cho đến khi có job `blackbox`; ghi chênh lệch cấu hình VM1 với `main`; cập nhật mục 10 theo số đo 7 ngày.                                                                                                                                                                                                                                                                                                                                         |
 | 18/12/2026 | v0.3 (SCRUM-99): mục 8.1 theo cấu hình đã merge ở PR #70 – IH-1 thêm `role!="monitoring"`, IH-2 thêm `scenario=~"AS-.+"` ở source và target; thêm quy ước nhãn cảnh báo tự giám sát (không `scenario`, `role: monitoring`, không `environment`). Mục 9.3: AS-03 thêm `/mnt/testfs` và bộ lọc `fstype` như rule trên `main`; AS-10 bỏ `environment`, thêm `site`, `rack`, `role`. Mục 9.4: cả 8 chênh lệch đã xử lý. Theo review của Đức (3C) trên PR #80: mục 9.4 kiểm nhãn theo đặc tả từng cảnh báo; mục 10 cập nhật ICMP đã xác minh, job `blackbox`, `MySQLExporterCannotConnect`, AC cho AS-06 – AS-10. |
+| 20/12/2026 | v0.3 (SCRUM-99), theo review của Đức (3C) trên PR #80: mục 9.2 đồng bộ bảng AS ↔ AC với `acceptance_criteria.md` 0.4 mục 8.1 (AS-06 → AC20, AS-08 → AC21, AS-09 → AC19, AS-10 → AC22; thêm AC27 cho tình huống qua dịch vụ tương quan), sửa ghi chú dưới bảng cho khớp mục 10.                                                                                                                                                                                                                                                                                                                               |
 
 ---
 
