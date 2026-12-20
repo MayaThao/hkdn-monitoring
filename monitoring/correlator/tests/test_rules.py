@@ -29,10 +29,11 @@ def load(name):
 
 def a(scenario, host, status="firing", severity="critical", starts="2026-12-14T09:01:00Z", fp=None):
     """Cảnh báo đã chuẩn hóa theo hợp đồng với N3-3A."""
+    alertname = "MySQLUnavailable" if scenario == "AS-07" else scenario
     return {
         "fingerprint": fp or f"{scenario}-{host}",
         "status": status,
-        "alertname": scenario,
+        "alertname": alertname,
         "scenario": scenario,
         "severity": severity,
         "host": host,
@@ -42,7 +43,7 @@ def a(scenario, host, status="firing", severity="critical", starts="2026-12-14T0
         "endsAt": None,
         "labels": {},
         "annotations": {},
-        "raw": {"labels": {"alertname": scenario, "host": host}},
+        "raw": {"labels": {"alertname": alertname, "host": host}},
     }
 
 
@@ -277,7 +278,7 @@ def test_extended_topology_cache_service(topo):
 
 
 # ---------------------------------------------------------------------------
-# AS-07 warning MySQLExporterCannotConnect: không kết luận Database lỗi (đặc tả v0.3 mục 4.5)
+# AS-07 warning MySQLExporterCannotConnect: không kết luận Database lỗi (đặc tả v0.4 mục 4.5)
 # ---------------------------------------------------------------------------
 
 
@@ -291,7 +292,21 @@ def _exporter_warning(host="vm-db"):
 def test_excluded_reason_shared_function():
     assert excluded_reason(_exporter_warning()) == "excluded_alert"
     assert excluded_reason({"labels": {"alertname": "MySQLExporterCannotConnect"}}) == "excluded_alert"
-    assert excluded_reason(a("AS-07", "vm-db")) is None  # MySQLUnavailable / alert khác
+    assert excluded_reason(a("AS-07", "vm-db")) is None
+
+
+@pytest.mark.parametrize("alertname", ["OtherDatabaseAlert", None, ["MySQLUnavailable"]])
+def test_as07_without_mysql_unavailable_name_is_passed_through(topo, alertname):
+    labels = {"scenario": "AS-07", "host": "vm-db"}
+    if alertname is not None:
+        labels["alertname"] = alertname
+    alert = {"status": "firing", "labels": labels}
+
+    result = find_root_cause([alert], topo)
+
+    assert result["rule"] is None
+    assert result["merged_alerts"] == []
+    assert result["passthrough"] == [{"reason": "excluded_alert", "alert": alert}]
 
 
 def test_only_exporter_warning_gives_no_rule(topo):
@@ -304,7 +319,6 @@ def test_only_exporter_warning_gives_no_rule(topo):
 
 def test_exporter_warning_with_mysql_unavailable_uses_only_critical(topo):
     critical = a("AS-07", "vm-db", fp="mysql-unavailable")
-    critical["alertname"] = "MySQLUnavailable"
     r = find_root_cause([_exporter_warning(), critical], topo)
     assert r["rule"] == "R3" and r["root_cause"] == "db" and r["affected"] == ["web"]
     assert [m["fingerprint"] for m in r["merged_alerts"]] == ["mysql-unavailable"]

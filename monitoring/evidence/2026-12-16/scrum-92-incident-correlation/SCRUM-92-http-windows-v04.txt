@@ -1,0 +1,5 @@
+GET /health -> HTTP 200
+Duplicate firing -> 1 open incident. Invalid service host -> skipped.
+Background poller: R2 and 1 console notification after 60.5s, without another webhook.
+Late alert joined existing incident. After final resolved: 0 open, 2 console notifications, 1 JSONL record.
+{"incident_id": "incident-1", "opened_at": "2026-12-16T16:18:03.600527+00:00", "rule": "R2", "root_cause": "vm-db", "alerts": [{"fingerprint": "host-db", "scenario": "AS-04", "startsAt": "2026-12-16T16:18:03.592137+00:00", "status": "resolved"}, {"fingerprint": "exporter-db", "scenario": "AS-09", "startsAt": "2026-12-16T16:18:03.592137+00:00", "status": "resolved"}], "notification_times": ["2026-12-16T16:19:04.021467+00:00", "2026-12-16T16:19:04.119176+00:00"], "notifications_sent": 2}
