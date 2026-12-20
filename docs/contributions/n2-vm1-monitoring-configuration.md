@@ -735,3 +735,31 @@ Tổng số ảnh minh chứng SCRUM-82: 9 ảnh, gồm 7 ảnh kiểm thử ban
 - Nhánh else theo đề xuất review cũng có thể tiếp nhận lỗi mv khác ngoài trường hợp file đích đã tồn tại; các lỗi này chưa được kiểm thử riêng.
 - Không thay đổi cấu hình Prometheus live và chưa triển khai bản sửa chính thức.
 - Chờ trưởng nhóm review và merge PR #75 trước khi triển khai.
+
+### 11.8. Cập nhật theo review PR #75 ngày 20/12/2026
+
+Theo xác nhận của trưởng nhóm My, ảnh 08 cho thấy lệnh mv -nT trả mã thoát 0 trên GNU coreutils 9.7, Ubuntu package 9.7-3ubuntu2.1, khi file đích đã tồn tại.
+
+Lỗi mã thoát 1 không tái hiện trong môi trường kiểm thử VM1. Bản sửa script vẫn được giữ nguyên để tăng tính an toàn và khả năng tương thích.
+
+TC-07 được chạy lại lúc 16:41:21 ngày 20/12/2026 (UTC+7) trong môi trường cô lập /tmp/scrum82-tc07.9jtCUN.
+
+SHA256 targets.yml trước và sau cả ba lần deploy:
+
+`8acfaaa24a142f10a57ac9bcc65b5a2b2b294a6d0ad011e33d20f25749ad1c16`
+
+| Nội dung kiểm thử | Kết quả |
+|---|---|
+| Deploy lần 1 | PASS |
+| Deploy lần 2 | PASS |
+| Deploy lần 3 | PASS |
+| SHA256 targets.yml không đổi | PASS |
+| Metadata targets.yml không đổi | PASS |
+| Cấu hình Prometheus live không đổi | PASS |
+| Prometheus active | PASS |
+
+Đã thay thế ảnh 09 bằng ảnh hiển thị đầy đủ kết quả ba lần deploy và SHA256 trước/sau.
+
+Minh chứng: [TC-07 retest ngày 20/12/2026](../../infra/evidence/17-12-2026/09-file-sd-tc07-coreutils-9.7-retest.png).
+
+Kết quả: 3/3 PASS trong môi trường cô lập với cấu hình đã đồng nhất. Không triển khai bản sửa lên Prometheus live. Giữ nguyên mã nguồn và các ảnh minh chứng 01-08.
