@@ -1,0 +1,37 @@
+rule_files:
+  - ../alert_rules.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: AS-10 notification failure with correct labels
+    interval: 15s
+    input_series:
+      - series: 'alertmanager_notifications_failed_total{integration="telegram",job="alertmanager",instance="localhost:9093"}'
+        values: '0+1x20'
+
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AlertmanagerTelegramNotificationFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              scenario: AS-10
+              host: vm-monitoring
+              site: site-01
+              rack: rack-01
+              role: monitoring
+            exp_annotations:
+              summary: "Alertmanager Telegram notification failure"
+              description: "Alertmanager recorded Telegram notification failures within the last 5 minutes."
+
+  - name: AS-10 no notification failure
+    interval: 15s
+    input_series:
+      - series: 'alertmanager_notifications_failed_total{integration="telegram",job="alertmanager",instance="localhost:9093"}'
+        values: '5+0x20'
+
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AlertmanagerTelegramNotificationFailure
+        exp_alerts: []
