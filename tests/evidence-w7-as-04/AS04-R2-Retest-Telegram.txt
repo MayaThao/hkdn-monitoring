@@ -1,3 +1,5 @@
+[18/12/2026 8:42 CH] HKDN Monitoring Alert: [FIRING][CRITICAL] HostDown – vm-web
+
 **Alerts Firing:**\
 \
 **Labels:**\
