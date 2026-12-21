@@ -32,7 +32,7 @@ Các mục tiêu cụ thể:
 
 - `docs/design/rd2-rd3-specification.md` – Đặc tả RD-2 và RD-3, phiên bản v0.2 được đối chiếu trên nhánh main tại thời điểm rà soát.
 - Mã nguồn Heartbeat Engine và Heartbeat Notification do thành viên phụ trách logic Heartbeat của Nhóm 2 phát triển.
-- Mã nguồn logic Heartbeat tại commit `99d066d` thuộc PR #67.
+- Mã nguồn logic Heartbeat thuộc PR #67. Phiên bản kiểm thử cuối cùng là RD-2 v0.7 tại commit `88bfe55`.
 - Tài liệu triển khai Heartbeat và tích hợp Telegram trên VM2 thuộc Task 1: `docs/contributions/n2-vm2-heartbeat-telegram-deployment.md`.
 
 ### 2. Yêu cầu metrics theo RD-2
@@ -230,7 +230,7 @@ Hàm hỗ trợ truyền đường dẫn đầu ra riêng để phục vụ ki�
 Metrics Writer thực hiện các kiểm tra:
 
 - Dữ liệu đầu vào phải có kiểu dictionary.
-- Phải có đầy đủ ba metrics được định nghĩa trong mã nguồn.
+- Phiên bản kiểm thử ban đầu gồm ba metrics Heartbeat. Phiên bản RD-2 v0.7 gồm năm metrics, bổ sung `heartbeat_telegram_up` và `heartbeat_telegram_failures_total`.
 - Giá trị metrics phải thuộc kiểu `int` hoặc `float`, không chấp nhận kiểu boolean.
 - Không chấp nhận giá trị NaN hoặc Infinity.
 - Timestamp không được âm.
@@ -339,7 +339,7 @@ Trong mã nguồn hiện tại, xử lý thông báo được thực hiện trư
 
 ### 1. Môi trường kiểm thử cô lập
 
-Mã nguồn tích hợp được chuẩn bị từ bản logic Heartbeat tại commit `99d066d` của PR #67, kết hợp với các module do VM2 phụ trách.
+Mã nguồn tích hợp ban đầu được chuẩn bị từ commit `99d066d` của PR #67, kết hợp với các module do VM2 phụ trách. Phiên bản kiểm thử cuối cùng sử dụng RD-2 v0.7 tại commit `88bfe55`, kết quả xác minh được trình bày tại Mục XII.5.
 
 Cấu trúc thư mục kiểm thử cô lập:
 
@@ -395,7 +395,7 @@ Thực hiện ghi file metrics lần đầu, sau đó cập nhật dữ liệu t
 | Nội dung | Kết quả |
 |---|---|
 | Tạo file metrics | PASS |
-| Đầy đủ ba metrics | PASS |
+| Đầy đủ ba metrics tại lần kiểm thử ban đầu | PASS |
 | Timestamp được cập nhật | PASS |
 | Khoảng cách timestamp | Khoảng 1,013 giây |
 | Quyền file | 0644 |
