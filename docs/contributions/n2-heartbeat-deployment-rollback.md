@@ -10,7 +10,7 @@
 | Nhiệm vụ | Task 3 - Hoàn thiện tài liệu cấu hình, triển khai và rollback Heartbeat |
 | Người thực hiện | Chung Tiểu Phi |
 | Ngày bắt đầu | 17/12/2026 |
-| Ngày cập nhật | 19/12/2026 |
+| Ngày cập nhật | 21/12/2026 |
 | Đặc tả tham chiếu | RD-2 v0.7 |
 | Máy chủ phụ trách | VM1 - Monitoring Server |
 | Thành phần phối hợp | Heartbeat Runner trên VM2 |
@@ -87,16 +87,35 @@ RD-2 v0.2 đến Draft v0.4.
 
 Ngày 19/12/2026, Task 3 được đồng bộ với main
 tại commit 24903db. PR #62 đã được merge và
-đặc tả RD-2/RD-3 hiện là Draft v0.7.
+đặc tả RD-2/RD-3 tại thời điểm đó là Draft v0.7.
 
-Các tham số BL-22.x vẫn mang trạng thái Draft
-theo đặc tả. Không xem việc merge tài liệu là
-phê duyệt toàn bộ tham số để nghiệm thu chính thức.
+Các tham số BL-22.x vẫn cần được đối chiếu với
+baseline và đặc tả được phê duyệt trước nghiệm thu.
 
-PR #67, #74, #75, #77 và #80 vẫn đang mở tại
-thời điểm rà soát. Các kết quả từ những PR này
-được tham chiếu theo commit cụ thể, không mặc định
-là cấu hình đã merge hoặc đã triển khai live.
+Tại thời điểm rà soát ngày 21/12/2026:
+
+| Pull Request | Trạng thái ghi nhận |
+|---|---|
+| PR #67 | Đã merge |
+| PR #74 | Đã merge |
+| PR #75 | Đã merge |
+| PR #77 | Đang review |
+| PR #80 | Đã merge |
+| PR #76 | Đang cập nhật theo góp ý |
+
+PR #74 đã được merge tại commit 386aa88.
+Cấu hình Alert Rules trên VM1 đã được đối chiếu
+với repository và xác nhận trùng khớp ngày 21/12/2026.
+
+PR #75 đã được merge tại commit f363bd5.
+Quy trình triển khai Prometheus sử dụng script
+setup-monitoring.sh làm phương án chuẩn.
+
+Việc merge Pull Request không đồng nghĩa toàn bộ
+tham số Draft hoặc hệ thống đã được nghiệm thu.
+
+Các kết quả kiểm thử lịch sử tiếp tục được tham
+chiếu theo phiên bản và commit tương ứng.
 
 ## 4. Kiến trúc hệ thống Heartbeat
 
@@ -245,35 +264,58 @@ các lỗi giao thức HTTP.
 
 ### 5.5. Khung giờ hoạt động
 
-| Tham số | Giá trị hiện tại |
-|---|---|
-| Múi giờ | Asia/Ho_Chi_Minh |
-| Khung hoạt động VM1 | 16:00 - 23:00 |
-| Thời gian chờ đầu khung | 15 phút |
-| Thời gian ngừng gửi cuối khung | 10 phút |
-| Khoảng gửi cảnh báo | 16:15 - 22:50 |
+Theo thông báo của trưởng nhóm ngày 21/12/2026,
+khung giờ vận hành và kiểm thử được điều chỉnh như sau:
+
+| Nội dung | Khung giờ cũ | Khung giờ mới |
+|---|---|---|
+| Vận hành VM1 | 16:00 - 23:00 | 15:00 - 00:00 |
+| Phiên đo kiểm thử | 16:15 - 22:50 | 15:15 - 23:50 |
+| Gửi thông báo Heartbeat | 16:15 - 22:50 | 15:15 - 23:50 |
+
+Múi giờ sử dụng: Asia/Ho_Chi_Minh.
+
+Thời gian chờ đầu khung là 15 phút và thời gian
+ngừng gửi trước cuối khung là 10 phút.
+
+Các phiên đo, triển khai và thay đổi Firewall
+phải thực hiện trong khung 15:15 - 23:50,
+có thông báo trước và không trùng phiên đo
+của Nhóm 4.
+
+Cần phân biệt quy định vận hành mới với cấu hình
+Heartbeat hiện có trong repository và trên VM2.
+
+Cấu hình tham chiếu tại mục 6 vẫn phản ánh
+phiên bản mã nguồn đã được ghi nhận trước khi
+điều chỉnh khung giờ.
+
+Việc cập nhật config.json và xác minh hành vi
+qua ranh giới 00:00 cần được phối hợp với
+thành viên phụ trách triển khai VM2.
 
 Heartbeat tiếp tục kiểm tra API và cập nhật
 metrics ngoài khoảng gửi cảnh báo.
 
-Khi kết thúc khung giờ lúc 22:50, nếu sự cố
-chưa khôi phục thì xử lý SCHEDULE_END.
+Theo hành vi tham chiếu tại commit 88bfe55,
+nếu lần kiểm tra tại ranh giới cuối khung trả về
+OK và sự cố vẫn đang mở thì gửi RECOVERY một lần
+trước khi reset.
 
-Theo hành vi triển khai tại commit 88bfe55,
-nếu lần kiểm tra tại thời điểm kết thúc
-khung giờ trả về OK và sự cố vẫn đang mở,
-gửi RECOVERY một lần trước khi reset.
+Nếu sự cố vẫn tồn tại thì phát sinh SCHEDULE_END.
 
-Nếu sự cố vẫn tồn tại, phát sinh SCHEDULE_END.
-Không tiếp tục retry thông báo thông thường
-ngoài khoảng gửi tin.
+Hành vi tại ranh giới cuối khung đã được kiểm thử
+theo cấu hình tham chiếu tại test_103 và test_114.
 
-Hành vi RECOVERY tại ranh giới cuối khung
-được kiểm thử tại test_103 và test_114.
-Đây là hành vi của mã nguồn tham chiếu,
-không phải thay đổi mới đối với đặc tả RD-2.
+Không xem kết quả kiểm thử theo khung giờ cũ
+là minh chứng đã kiểm thử thành công khung giờ mới.
 
 ### 5.6. Ngoại lệ lịch hoạt động
+
+> Lưu ý: giới hạn thời gian của các file ngoại lệ dưới đây
+> phản ánh mã nguồn tham chiếu theo khung giờ cũ.
+> Cần phối hợp kiểm tra lại khi chuyển thời điểm kết thúc
+> vận hành sang 00:00.
 
 | File | Chức năng | Giới hạn |
 |---|---|---|
@@ -303,65 +345,31 @@ test_121, test_122 và test_123.
 
 ### 5.7. Gửi thông báo Telegram
 
-Thông báo Heartbeat có tiền tố [HEARTBEAT]
-để phân biệt với Alertmanager.
+Heartbeat gửi thông báo trực tiếp với tiền tố [HEARTBEAT].
+Chi tiết cấu hình Telegram và triển khai VM2
+tham chiếu [SCRUM-104 - PR #77](https://github.com/MayaThao/hkdn-monitoring/pull/77).
 
-Module Notification quản lý sự kiện đang chờ,
-hạn chế gửi lại sự kiện đã thành công và
-thử gửi lại sau 30 giây khi phù hợp.
-
-Các thông báo cuối khung giờ chỉ được
-thử gửi một lần.
-
-Lỗi gửi Telegram được ghi log.
-
-Theo RD-2 v0.7, Telegram Health gọi getMe khi
-khởi động và định kỳ mỗi 10 phút, không gửi tin
-trong quá trình kiểm tra này.
-
-heartbeat_telegram_up phản ánh kết quả kiểm tra
-getMe gần nhất. Chỉ số bằng 1 khi kiểm tra
-thành công và bằng 0 khi kiểm tra thất bại.
-
-heartbeat_telegram_failures_total tăng một lần
-cho mỗi lần sendMessage thất bại. getMe thất bại
-hoặc gửi tin thành công không làm tăng bộ đếm.
-
-Bộ đếm có thể reset khi tiến trình khởi động lại.
-Không sử dụng giá trị tuyệt đối của bộ đếm để
-kết luận số lỗi mới trong một khoảng thời gian.
-
-Token Telegram được nạp qua EnvironmentFile
-của systemd. Khi đổi token cần restart dịch vụ.
-Không lưu token trong repository hoặc ảnh minh chứng.
-
-Không sử dụng AS-10 của Alertmanager để
-khẳng định lỗi gửi Telegram trực tiếp
-của Heartbeat đã được phát hiện.
+Telegram Health kiểm tra getMe khi khởi động và mỗi 600 giây.
+getMe thành công không bảo đảm sendMessage thành công.
+Không sử dụng AS-10 thay cho Telegram Health.
 
 ### 5.8. Dữ liệu metrics
 
-| Metric | Kiểu | Ý nghĩa |
-|---|---|---|
-| heartbeat_last_check_timestamp_seconds | Gauge | Timestamp lần kiểm tra gần nhất |
-| heartbeat_status | Gauge | 1 = OK, 0 = lỗi |
-| heartbeat_alerting_enabled | Gauge | 1 = cho phép gửi tin, 0 = không cho phép |
-| heartbeat_telegram_up | Gauge | 1 = getMe thành công, 0 = thất bại |
-| heartbeat_telegram_failures_total | Counter | Tổng số lần sendMessage thất bại |
+Runner tổng hợp năm metrics theo RD-2 v0.7 và ghi qua
+Node Exporter Textfile Collector trên VM2.
+Prometheus VM1 thu thập dữ liệu từ Node Exporter.
 
-Heartbeat Engine cung cấp ba metrics trạng thái.
-Telegram Health cung cấp hai metrics Telegram.
-
-Runner tổng hợp năm metrics và chuyển cho
-Metrics Writer trên VM2 để Node Exporter
-Textfile Collector cung cấp dữ liệu.
-
-Prometheus trên VM1 thu thập metrics thông qua
-Node Exporter trên VM2.
+Danh sách metrics xem mục 9.1.
+Chi tiết tích hợp và kiểm thử xem [SCRUM-102 - PR #74](https://github.com/MayaThao/hkdn-monitoring/pull/74).
 
 ## 6. Hướng dẫn cấu hình Heartbeat
 
 ### 6.1. File cấu hình
+
+> Đây là cấu hình tham chiếu theo phiên bản mã nguồn
+> trước khi thay đổi khung giờ ngày 21/12/2026.
+> Không phải xác nhận rằng cấu hình VM2 đã được cập nhật
+> sang khung vận hành mới.
 
 File cấu hình trong repository:
 
@@ -390,6 +398,10 @@ Nội dung cấu hình hiện tại:
 ```
 
 ### 6.2. Giải thích các tham số
+
+> Các giá trị trong bảng mô tả cấu hình tham chiếu
+> tại mục 6.1. Khung giờ vận hành mới được trình bày
+> tại mục 5.5 và cần được xác minh sau khi triển khai.
 
 | Tham số | Giá trị | Ý nghĩa |
 |---|---|---|
@@ -500,67 +512,17 @@ cần phối hợp với thành viên phụ trách VM2.
 
 ### 6.5. Cấu hình bảo mật Telegram
 
-- Không lưu Bot Token trực tiếp trong config.json.
-- Không đưa Bot Token lên GitHub.
-- Không hiển thị Bot Token trong ảnh minh chứng.
-- File chứa thông tin bí mật cần giới hạn
-  quyền truy cập phù hợp, theo RD-2 là 600.
-- Sử dụng Bot và nhóm Telegram đã thống nhất
-  với các thành viên liên quan.
-- Thông báo trực tiếp của Heartbeat sử dụng
-  tiền tố [HEARTBEAT].
+Cấu hình Telegram, EnvironmentFile, systemd và quyền truy cập
+trên VM2 tham chiếu [SCRUM-104 - PR #77](https://github.com/MayaThao/hkdn-monitoring/pull/77).
 
-Theo tài liệu SCRUM-104, PR #77, commit 0e8c148,
-các đường dẫn triển khai trên VM2 gồm:
+Yêu cầu vận hành:
 
-| Thành phần | Đường dẫn hoặc giá trị |
-|---|---|
-| Thư mục mã nguồn | /opt/hkdn-monitoring |
-| File bí mật | /etc/heartbeat/heartbeat.env |
-| Chủ sở hữu file bí mật | root:root |
-| Quyền file bí mật | 600 |
-| Quyền thư mục /etc/heartbeat | 700 |
-| Thư mục metrics | /var/lib/heartbeat/metrics |
-| File metrics | /var/lib/heartbeat/metrics/heartbeat.prom |
-| Thư mục overrides | /var/lib/heartbeat/overrides |
-| Service | heartbeat-runner.service |
-
-File EnvironmentFile cung cấp hai biến:
-
-- TELEGRAM_BOT_TOKEN
-- TELEGRAM_CHAT_ID
-
-Không đưa giá trị thực của các biến này vào
-tài liệu, repository hoặc ảnh minh chứng.
-
-Cấu hình systemd tham chiếu tại PR #77:
-
-| Thuộc tính | Giá trị |
-|---|---|
-| Type | simple |
-| User | suong |
-| Group | suong |
-| WorkingDirectory | /opt/hkdn-monitoring |
-| EnvironmentFile | /etc/heartbeat/heartbeat.env |
-| PYTHONPATH | /opt/hkdn-monitoring |
-| PYTHONDONTWRITEBYTECODE | 1 |
-| ExecStart | /usr/bin/python3 -B -m monitoring.heartbeat.heartbeat_runner |
-| Restart | on-failure |
-| RestartSec | 10 |
-| NoNewPrivileges | true |
-| PrivateTmp | true |
-| StandardOutput | journal |
-| StandardError | journal |
-| WantedBy | multi-user.target |
-
-Khi thay đổi token, cần restart heartbeat-runner
-để systemd nạp lại EnvironmentFile.
-
-Telegram Health kiểm tra getMe khi khởi động
-và định kỳ 600 giây. Kiểm tra này không gửi tin.
-
-Mọi thay đổi service, quyền truy cập và secret
-trên VM2 phải phối hợp với Sương.
+- Không lưu Bot Token trong repository hoặc ảnh minh chứng.
+- File /etc/heartbeat/heartbeat.env thuộc root:root, quyền 600.
+- Thư mục /etc/heartbeat có quyền 700.
+- Restart heartbeat-runner khi thay đổi token.
+- Sử dụng Bot và nhóm Telegram đã thống nhất.
+- Phối hợp với Sương trước khi thay đổi service hoặc secret.
 
 ### 6.6. Đồng bộ cấu hình giữa VM1 và VM2
 
@@ -834,10 +796,18 @@ Không sử dụng git reset --hard
 Commit 22616b4 của PR #74 là baseline candidate
 đã được kiểm thử trong SCRUM-102.
 
-Không mặc định commit này đã có trong main.
-Nếu PR chưa merge, chỉ sử dụng candidate trong
-môi trường kiểm thử được phép và tách biệt
-với cấu hình đang vận hành.
+PR #74 đã được merge vào main tại merge commit:
+
+386aa888fd20d5f251d8cf1b2c35fa2116183d11
+
+Việc merge mã nguồn không đồng nghĩa Alert Rules
+đã được áp dụng vào Prometheus live trên VM1.
+
+Trước khi triển khai, cần xác nhận commit hiện tại
+chứa các thay đổi đã được phê duyệt và kiểm thử lại.
+
+Tại thời điểm rà soát ngày 20/12/2026,
+Alert Rules mới chưa được triển khai live.
 
 ### 8.4. Kiểm tra mã nguồn Alert Rule
 
@@ -925,142 +895,175 @@ chỉ để bổ sung một rule mới.
 
 ### 8.6. Bảo vệ cấu hình đang vận hành
 
-Không ghi đè prometheus.yml khi chỉ
-triển khai Alert Rule HeartbeatStale.
+PR #75 đã được merge vào main tại commit f363bd5.
 
-Giữ nguyên các file rules bổ sung đang được
-tham chiếu trong cấu hình thực tế.
+Script triển khai chuẩn:
 
-Không thay đổi Alertmanager nếu tuyến gửi
-HeartbeatStale hiện tại đã phù hợp.
+[scripts/setup-monitoring.sh](../../scripts/setup-monitoring.sh)
 
-Không thay đổi targets.yml vận hành.
+Script kiểm tra sự đồng nhất giữa Alert Rules trong repository
+và Alert Rules đang vận hành trên VM1.
 
-File SD là dữ liệu vận hành cần được bảo toàn.
-Không ghi đè hoặc xóa targets.yml khi triển khai
-và rollback riêng Alert Rules.
+Nếu hai file khác nhau, cả chế độ --check và --deploy đều dừng
+tại bước kiểm tra đồng nhất. Không vô hiệu hóa bước bảo vệ này
+để ép triển khai cấu hình.
 
-Script setup-monitoring.sh có cơ chế
-kiểm tra đồng nhất Alert Rules trước khi deploy.
+Khi cần cập nhật riêng Alert Rules đã được phê duyệt,
+thực hiện quy trình có kiểm soát tại mục 11.9.
 
-Do đó, khi Alert Rules trên VM1 khác repository,
-không bỏ qua hoặc vô hiệu hóa bước kiểm tra
-chỉ để triển khai HeartbeatStale.
+Không chỉnh sửa scrape config hoặc Alertmanager ngoài phạm vi
+công việc đã được thống nhất.
 
-Việc cập nhật Alert Rules cần được thực hiện
-theo quy trình có kiểm soát và được
-trưởng nhóm thống nhất.
+File SD targets.yml là dữ liệu vận hành.
+
+Script chỉ khởi tạo targets.yml khi file chưa tồn tại;
+giữ nguyên file đang vận hành trong quá trình triển khai
+và rollback.
+
+Không ghi đè hoặc xóa các target động.
 
 ### 8.7. Trình tự triển khai chính thức
 
-1. Kiểm tra đầy đủ các điều kiện triển khai.
-2. Xác nhận mã nguồn và commit được phê duyệt.
-3. Ghi nhận trạng thái hệ thống trước triển khai.
-4. Sao lưu Alert Rules và ghi nhận SHA256.
-5. Chuẩn bị file Alert Rules ứng viên.
-6. Kiểm tra file ứng viên bằng promtool.
-7. Đối chiếu các thay đổi và bảo vệ rules hiện có.
-8. Áp dụng file đã được kiểm tra.
-9. Kiểm tra toàn bộ cấu hình Prometheus.
-10. Reload Prometheus.
-11. Kiểm tra kết quả reload.
-12. Kiểm tra Alert Rule HeartbeatStale.
-13. Kiểm tra metrics Heartbeat và hồi quy.
-14. Ghi nhận kết quả triển khai.
+Sử dụng setup-monitoring.sh theo phương thức chuẩn
+được thống nhất tại PR #75.
 
-Quy trình sao lưu, kiểm tra ứng viên,
-áp dụng cấu hình và rollback chi tiết
-được trình bày tại mục 11 và mục 12.
+Tài liệu tham chiếu:
+
+- [Cấu hình Monitoring VM1](n2-vm1-monitoring-configuration.md).
+- [Script triển khai chuẩn](../../scripts/setup-monitoring.sh).
+- [PR #75](https://github.com/MayaThao/hkdn-monitoring/pull/75).
+
+Các bước thực hiện:
+
+1. Thông báo nhóm và thống nhất phiên triển khai.
+2. Xác nhận commit được phê duyệt và baseline repository.
+3. Ghi nhận trạng thái Prometheus, targets và Alert Rules.
+4. Kiểm tra SHA256 và đối chiếu cấu hình repository/live.
+5. Chạy script ở chế độ kiểm tra.
+6. Chỉ triển khai nếu cần thiết và tất cả điều kiện đều đạt.
+7. Kiểm tra lại cấu hình, dịch vụ, targets và metrics.
+8. Lưu kết quả triển khai và thông tin backup.
+
+Kiểm tra trên VM1 từ thư mục repository đã được xác minh:
+
+```bash
+sudo bash scripts/setup-monitoring.sh --check
+```
+
+Chỉ chạy chế độ triển khai sau khi --check thành công,
+đã được phê duyệt và có thay đổi cần áp dụng:
+
+```bash
+sudo bash scripts/setup-monitoring.sh --deploy
+```
+
+Nếu không có thay đổi cấu hình và targets.yml đã tồn tại,
+script có thể kết thúc mà không cần triển khai lại.
+
+Nếu Alert Rules khác nhau, dừng và đối chiếu thay đổi.
+Không bỏ qua check_rule_sync.
+
+Việc đồng bộ riêng Alert Rules phải theo mục 11.9
+trước khi quay lại quy trình triển khai chuẩn.
+
+Ngày 21/12/2026, Alert Rules live đã được xác minh trùng
+với origin/main. Không cần chạy lại --deploy chỉ để
+bổ sung minh chứng SCRUM-103.
 
 ### 8.8. Kiểm tra sau khi áp dụng cấu hình
 
-Sau khi file Alert Rules đã được cập nhật
-theo quy trình sao lưu và kiểm tra:
+Sau khi triển khai, kiểm tra:
 
 ```bash
-sudo promtool check rules   /etc/prometheus/alert_rules.yml
-
-sudo promtool check config   /etc/prometheus/prometheus.yml
-```
-
-Chỉ reload khi các bước kiểm tra thành công:
-
-```bash
-sudo systemctl reload prometheus
-
 systemctl is-active prometheus
 
-sudo journalctl -u prometheus   --since "5 minutes ago" --no-pager
+sudo promtool check config /etc/prometheus/prometheus.yml
+
+sudo promtool check rules /etc/prometheus/alert_rules.yml
+
+sudo journalctl -u prometheus --since "5 minutes ago" --no-pager
 ```
 
-Kiểm tra kết quả reload trên Prometheus:
+Đối chiếu kết quả trên Prometheus:
 
 ```promql
 prometheus_config_last_reload_successful
 ```
 
-Kết quả mong đợi là 1.
-
-Cần đối chiếu thêm thời điểm reload
-để xác nhận đây là kết quả của lần
-cập nhật cấu hình vừa thực hiện.
-
 ```promql
 prometheus_config_last_reload_success_timestamp_seconds
 ```
 
-Nếu kiểm tra cấu hình, reload hoặc
-kiểm tra hồi quy thất bại, thực hiện
-rollback theo mục 12.
+Cần đối chiếu cùng thời điểm triển khai và nhật ký service.
+
+Phân biệt hai trường hợp:
+
+- Script setup-monitoring.sh restart Prometheus khi thực sự
+  triển khai thay đổi.
+- Quy trình cập nhật riêng Alert Rules sử dụng reload sau khi
+  hoàn thành các bước kiểm tra.
+
+Không reload hoặc restart thêm chỉ để chụp minh chứng.
+
+Kiểm tra HeartbeatStale trong trang Rules và API Prometheus,
+đồng thời xác nhận các rule khác không bị ảnh hưởng.
+
+Kiểm tra targets, probe_success, mysql_up và metrics Heartbeat
+theo baseline tại thời điểm triển khai.
+
+Chi tiết kiểm thử tham chiếu
+[Báo cáo tích hợp Heartbeat trên VM1](n2-heartbeat-prometheus-integration.md).
+
+Nếu phát hiện lỗi sau triển khai, xử lý theo mục 12.
 
 ### 8.9. Trạng thái triển khai
 
-SCRUM-102 đã thực hiện triển khai thử nghiệm
-HeartbeatStale trên VM1 và rollback thành công.
+Kết quả thử nghiệm và rollback lịch sử của SCRUM-102
+được trình bày trong
+[Báo cáo tích hợp Heartbeat trên VM1](n2-heartbeat-prometheus-integration.md).
 
-Kết quả sau rollback:
+Đợt kiểm thử ngày 19/12/2026 đã xác minh candidate RD-2 v0.7
+trong môi trường cô lập. Kết quả đó không đồng nghĩa với việc
+candidate đã được áp dụng live tại thời điểm kiểm thử.
 
-- Prometheus active.
-- 21/21 Alert Rules healthy.
-- 11/11 scrape targets UP.
-- SHA256 của Alert Rules khớp bản sao lưu.
+PR #74 đã được merge vào main ngày 20/12/2026.
 
-Đây là số liệu tại thời điểm thử nghiệm,
-không phải tiêu chí số lượng cố định
-cho những lần triển khai tiếp theo.
+PR #75 về quy trình triển khai Prometheus và bảo vệ dữ liệu
+File SD cũng đã được merge vào main.
 
-Kết quả trên là thử nghiệm lịch sử của SCRUM-102.
-
-Kết quả bổ sung ngày 19/12/2026 theo RD-2 v0.7:
+Ngày 21/12/2026, lúc 16:16:16, thực hiện xác minh lại
+cấu hình live trên VM1.
 
 | Hạng mục | Kết quả |
 |---|---|
-| Alert Rules live | 16 rules |
-| Alert Rules candidate | 17 rules |
-| HeartbeatStale unit tests | 9/9 PASS |
-| AS-10 regression tests | 2/2 PASS |
-| Kiểm tra API alert cô lập | 5/5 PASS |
-| Metrics Heartbeat live | 5/5 |
-| Scrape targets cuối đợt kiểm tra | 11/11 UP |
-| Blackbox probe cuối đợt kiểm tra | 4/4 thành công |
-| SHA256 Alert Rules live | Không thay đổi |
+| Repository baseline | fdfb03d |
+| PR #74 merge commit | 386aa88 |
+| Alert Rules source commit | 22616b4 |
+| PR #75 merge commit | f363bd5 |
+| Prometheus service | active |
+| Promtool check config | SUCCESS |
+| Alert Rules hợp lệ | 17 |
+| Repository và live Alert Rules | Trùng khớp |
+| HeartbeatStale | Đã được Prometheus nạp |
+| Rule health | ok |
+| Rule state | inactive |
+| Last error | Không có |
 
-Candidate được kiểm tra trên Prometheus cô lập,
-không áp dụng vào Prometheus live trên VM1.
+SHA256 của Alert Rules trong repository và trên VM1:
 
-HeartbeatStale firing trong môi trường cô lập
-không có nhãn environment hoặc scenario.
+`f9be0a8170147b70771e25edee8e2d2f5ce2bfecded83efffc427e0dad8d8043`
 
-Trong quá trình kiểm tra live có thời điểm
-hai scrape targets VM3 bị DOWN. Lần kiểm tra
-sau xác nhận cả 11 targets đã UP trở lại.
-Chưa xác định nguyên nhân gốc của gián đoạn.
+Kết quả xác nhận VM1 đang vận hành Alert Rules phù hợp
+với phiên bản đã được merge vào repository.
 
-Task 3 tài liệu hóa quy trình triển khai,
-không tự động áp dụng cấu hình mới lên VM1.
+Không thực hiện chép lại Alert Rules, reload hoặc restart
+Prometheus trong phiên xác minh này vì cấu hình đã đồng nhất.
 
-Việc triển khai chính thức chỉ được thực hiện
-sau khi các điều kiện phê duyệt được đáp ứng.
+Phiên xác minh không thực hiện lại kịch bản HB-5 hoặc kiểm thử
+Telegram Firing/Resolved. Do đó, không sử dụng kết quả này
+để thay thế các minh chứng kiểm thử chức năng trước đó.
+
+Xem mục 14.5 để đối chiếu minh chứng live bổ sung.
 
 ## 9. Hướng dẫn kiểm tra metrics Heartbeat
 
@@ -1068,302 +1071,146 @@ sau khi các điều kiện phê duyệt được đáp ứng.
 
 | Metric | Kiểu | Ý nghĩa |
 |---|---|---|
-| heartbeat_last_check_timestamp_seconds | Gauge | Thời điểm kiểm tra gần nhất theo Unix timestamp |
+| heartbeat_last_check_timestamp_seconds | Gauge | Timestamp lần kiểm tra gần nhất |
 | heartbeat_status | Gauge | 1 = OK, 0 = lỗi |
-| heartbeat_alerting_enabled | Gauge | 1 = cho phép gửi cảnh báo, 0 = không cho phép |
-| heartbeat_telegram_up | Gauge | 1 = getMe thành công, 0 = thất bại |
-| heartbeat_telegram_failures_total | Counter | Tổng số lần gửi Telegram thất bại |
+| heartbeat_alerting_enabled | Gauge | 1 = cho phép gửi tin, 0 = không |
+| heartbeat_telegram_up | Gauge | Kết quả getMe gần nhất |
+| heartbeat_telegram_failures_total | Counter | Số lần sendMessage thất bại |
 
-Runner tại commit 88bfe55 tổng hợp đủ năm
-metrics và ghi file thông qua Metrics Writer.
-
-Ba metrics trạng thái được cập nhật theo
-chu kỳ kiểm tra Heartbeat.
-
-Hai metrics Telegram được xuất cùng chu kỳ,
-nhưng getMe chỉ được kiểm tra khi khởi động
-và định kỳ 600 giây.
-
-Bộ đếm lỗi chỉ tăng khi thao tác gửi Telegram
-trả về thất bại, không tăng do getMe thất bại.
-
-Chu kỳ cấu hình hiện tại là 30 giây.
+Chu kỳ Heartbeat là 30 giây; chu kỳ getMe là 600 giây.
+Chi tiết kiểm thử metrics xem [SCRUM-102 - PR #74](https://github.com/MayaThao/hkdn-monitoring/pull/74).
 
 ### 9.2. Kiểm tra metrics tại VM2
 
-Phối hợp với thành viên phụ trách VM2
-để kiểm tra Heartbeat Runner và Node Exporter.
+Quy trình kiểm tra heartbeat-runner, Node Exporter và file
+/var/lib/heartbeat/metrics/heartbeat.prom tham chiếu [SCRUM-104 - PR #77](https://github.com/MayaThao/hkdn-monitoring/pull/77).
 
-Thực hiện trên VM2:
-
-```bash
-systemctl is-active heartbeat-runner
-
-systemctl is-active prometheus-node-exporter
-
-sudo cat /var/lib/heartbeat/metrics/heartbeat.prom
-```
-
-Tên service và đường dẫn trên đã được đối chiếu
-với SCRUM-104, PR #77, commit 0e8c148.
-
-VM2 sử dụng heartbeat-runner.service và file
-/var/lib/heartbeat/metrics/heartbeat.prom.
-
-Mọi thao tác thay đổi service trên VM2
-phải phối hợp với thành viên phụ trách.
-
-Kiểm tra metrics thông qua Node Exporter:
-
-```bash
-curl -fsS --max-time 5   http://localhost:9100/metrics   | grep '^heartbeat_'
-```
-
-Kết quả cần có đủ năm metrics.
-
-Kiểm tra thêm node_textfile_scrape_error
-thông qua Node Exporter. Giá trị mong đợi là 0.
-
-heartbeat_telegram_up bằng 1 xác nhận lần
-kiểm tra getMe gần nhất thành công, không
-khẳng định mọi lần gửi Telegram đều thành công.
-
-Không hiển thị thông tin Bot Token
-hoặc các dữ liệu bí mật trong minh chứng.
+Yêu cầu: đủ năm metrics và node_textfile_scrape_error = 0.
+Phối hợp với thành viên phụ trách VM2 khi xử lý sự cố.
 
 ### 9.3. Kiểm tra kết nối từ VM1
 
-Thực hiện trên VM1:
+Kiểm tra kết nối VM1 đến Node Exporter VM2 tại
+100.96.202.53:9100 theo [SCRUM-102 - PR #74](https://github.com/MayaThao/hkdn-monitoring/pull/74).
 
-```bash
-nc -zv 100.96.202.53 9100
-
-curl -fsS --max-time 5   http://100.96.202.53:9100/metrics   | grep '^heartbeat_'
-```
-
-Nếu Node Exporter cung cấp đủ năm metrics
-thì tiếp tục kiểm tra trên Prometheus.
-
-Kiểm tra lỗi Textfile Collector từ VM1:
-
-```bash
-curl -fsS --max-time 5 http://100.96.202.53:9100/metrics | grep '^node_textfile_scrape_error '
-```
-
-Giá trị mong đợi là 0.
-
-Nếu không có metrics, kiểm tra kết nối,
-Heartbeat Runner, file textfile và
-cấu hình Node Exporter trên VM2.
+Xác nhận đủ năm metrics và node_textfile_scrape_error = 0
+trước khi kiểm tra dữ liệu trên Prometheus.
 
 ### 9.4. Kiểm tra trên Prometheus
 
-Truy cập giao diện Prometheus:
+Truy cập Prometheus tại http://100.88.182.70:9090.
 
-`http://100.88.182.70:9090`
+Thực hiện các truy vấn kiểm tra target, metrics và tuổi
+timestamp theo [SCRUM-102 - PR #74](https://github.com/MayaThao/hkdn-monitoring/pull/74).
 
-Thực hiện các truy vấn PromQL sau.
-
-Kiểm tra trạng thái Node Exporter VM2:
-
-```promql
-up{job="node",host="vm-web"}
-```
-
-Kết quả mong đợi khi VM2 hoạt động là 1.
-
-Kiểm tra timestamp:
-
-```promql
-heartbeat_last_check_timestamp_seconds{host="vm-web"}
-```
-
-Kiểm tra trạng thái Heartbeat:
-
-```promql
-heartbeat_status{host="vm-web"}
-```
-
-Kiểm tra trạng thái cho phép cảnh báo:
-
-```promql
-heartbeat_alerting_enabled{host="vm-web"}
-```
-
-Kiểm tra tuổi của timestamp:
-
-```promql
-time() - heartbeat_last_check_timestamp_seconds{host="vm-web"}
-```
-
-Giá trị tuổi timestamp cần phù hợp
-với chu kỳ kiểm tra, thời gian xử lý
-và chu kỳ scrape của Prometheus.
+Yêu cầu: target VM2 hoạt động và dữ liệu Heartbeat
+được thu thập đúng chu kỳ.
 
 ### 9.4.1. Kiểm tra Telegram Health
 
-Kiểm tra kết quả getMe gần nhất:
+Kiểm tra heartbeat_telegram_up, heartbeat_telegram_failures_total
+và node_textfile_scrape_error theo [SCRUM-102 - PR #74](https://github.com/MayaThao/hkdn-monitoring/pull/74) và [SCRUM-104 - PR #77](https://github.com/MayaThao/hkdn-monitoring/pull/77).
 
-```promql
-heartbeat_telegram_up{host="vm-web"}
-```
+Sử dụng increase để kiểm tra mức tăng counter và resets
+để nhận diện counter reset.
 
-Kiểm tra bộ đếm lỗi gửi Telegram:
-
-```promql
-heartbeat_telegram_failures_total{host="vm-web"}
-```
-
-Kiểm tra mức tăng trong 5 phút:
-
-```promql
-increase(heartbeat_telegram_failures_total{host="vm-web"}[5m])
-```
-
-Kiểm tra reset bộ đếm trong một giờ:
-
-```promql
-resets(heartbeat_telegram_failures_total{host="vm-web"}[1h])
-```
-
-Kiểm tra Textfile Collector:
-
-```promql
-node_textfile_scrape_error{host="vm-web"}
-```
-
-Nguyên tắc đánh giá:
-
-- telegram_up bằng 1: getMe gần nhất thành công.
-- telegram_up bằng 0: getMe thất bại hoặc
-  chưa có lần kiểm tra thành công.
-- failures_total là bộ đếm tích lũy trong
-  vòng đời tiến trình.
-- increase bằng 0: không quan sát thấy mức
-  tăng bộ đếm trong khoảng dữ liệu kiểm tra.
-- resets giúp nhận diện sự giảm của counter
-  trong khoảng thời gian truy vấn.
-
-Không xem failures_total lớn hơn 0 là bằng
-chứng Telegram đang lỗi tại thời điểm hiện tại.
-
-Không xem getMe thành công là bằng chứng
-sendMessage chắc chắn thành công.
-
-Không tạo Alert Rule mới cho hai metrics
-Telegram. AS-10 chỉ giám sát receiver của
-Alertmanager, không thay thế Telegram Health.
+getMe thành công không bảo đảm gửi tin thành công.
+Không dùng giá trị counter tuyệt đối để kết luận lỗi hiện tại.
+Không bổ sung Alert Rule Telegram ngoài phạm vi đã duyệt.
 
 ### 9.5. Kiểm tra timestamp cập nhật định kỳ
 
-Trên VM1, đọc metrics tại hai thời điểm
-cách nhau 35 giây:
+Kiểm tra timestamp tại hai thời điểm cách nhau khoảng 35 giây
+để đối chiếu sự thay đổi của timestamp. Kết quả kiểm thử tích hợp tham chiếu [SCRUM-102 - PR #74](https://github.com/MayaThao/hkdn-monitoring/pull/74).
 
-```bash
-for i in 1 2; do
-    date -Is
+Yêu cầu: đủ năm metrics, timestamp tăng, các gauge trạng thái
+nằm trong tập giá trị 0 hoặc 1 và counter không âm.
 
-    curl -fsS --max-time 5       http://100.96.202.53:9100/metrics       | grep '^heartbeat_'
-
-    if [ "$i" -eq 1 ]; then
-        sleep 35
-    fi
-done
-```
-
-Kết quả mong đợi:
-
-- Có đủ năm metrics tại cả hai thời điểm.
-- Timestamp lần sau lớn hơn timestamp lần trước.
-- heartbeat_status có giá trị 0 hoặc 1.
-- heartbeat_alerting_enabled có giá trị 0 hoặc 1.
-- heartbeat_telegram_up có giá trị 0 hoặc 1.
-- heartbeat_telegram_failures_total không âm.
-- Bộ đếm có thể reset khi tiến trình khởi động lại.
-
-Nếu timestamp không tăng, kiểm tra
-Heartbeat Runner và thực hiện thêm
-các lần đo để xác định nguyên nhân.
-
-Không chỉ dựa vào trạng thái service active
-để kết luận chương trình hoạt động đúng.
-
-Khoảng lấy mẫu 35 giây là phép kiểm tra
-tham chiếu, không phải giới hạn tuyệt đối
-của thời gian cập nhật timestamp.
-
-Cần xét thời gian gọi API, getMe, gửi tin,
-xử lý chương trình và chu kỳ scrape.
+Khoảng 35 giây chỉ là tham chiếu, cần xét thời gian xử lý
+và chu kỳ scrape. Service active không đủ để xác nhận
+Heartbeat đang hoạt động đúng.
 
 ### 9.6. Kiểm tra theo khung giờ
 
+Theo quy định vận hành ngày 21/12/2026,
+khung gửi thông báo thông thường là 15:15 - 23:50.
+
+Sau khi cấu hình Heartbeat được cập nhật và
+triển khai đúng quy định mới, kết quả mong đợi
+như sau:
+
 | Điều kiện | heartbeat_alerting_enabled |
 |---|---|
-| Trong khung 16:15 - 22:50, không có ngoại lệ | 1 |
-| Ngoài khung gửi cảnh báo | 0 |
+| Trong khung 15:15 - 23:50, không có ngoại lệ | 1 |
+| Ngoài khung gửi thông báo | 0 |
 | pause-until hợp lệ | 0 |
 | active-until hợp lệ, không có pause-until | 1 |
-| Cả pause-until và active-until cùng có hiệu lực | 0 |
+| Cả hai ngoại lệ cùng có hiệu lực | 0 |
 
-Khoảng gửi cảnh báo thông thường bắt đầu
-lúc 16:15 và kết thúc khi đến 22:50.
+Ngoài khung gửi thông báo, Heartbeat vẫn tiếp tục
+kiểm tra API và cập nhật metrics.
 
-Ngoài khung gửi cảnh báo, Heartbeat vẫn
-tiếp tục kiểm tra API và cập nhật metrics.
+Telegram Health hoạt động độc lập với trạng thái
+cho phép gửi thông báo.
 
-Telegram Health tiếp tục hoạt động độc lập
-với trạng thái cho phép gửi cảnh báo.
+Nếu cả hai ngoại lệ có hiệu lực, pause-until
+được ưu tiên.
 
-Khi hai ngoại lệ cùng có hiệu lực, pause-until
-được ưu tiên và Runner ghi nhận cảnh báo
-xung đột theo từng chu kỳ.
+Chi tiết triển khai và kiểm thử trên VM2
+tham chiếu [SCRUM-104 - PR #77](https://github.com/MayaThao/hkdn-monitoring/pull/77).
 
-heartbeat_status bằng 0 ngoài khung
-không đồng nghĩa hệ thống phải gửi
-thông báo INCIDENT.
+Các kết quả kiểm thử theo khung giờ cũ
+16:15 - 22:50 được giữ làm minh chứng lịch sử.
+
+SCRUM-103 chưa thực hiện thay đổi cấu hình lịch
+trên VM2 hoặc kiểm thử lại toàn bộ hành vi
+theo khung giờ mới.
 
 ### 9.7. Kiểm tra labels
 
-Metrics được thu thập từ Node Exporter VM2
-cần có các labels phù hợp với cấu hình
-Prometheus được phê duyệt.
+Labels của metrics nguồn Heartbeat được xác định theo cấu hình
+scrape Node Exporter VM2.
 
 | Label | Giá trị tham chiếu |
 |---|---|
 | job | node |
-| instance | 100.96.202.53:9100 (quan sát thực tế ngày 19/12/2026) |
+| instance | 100.96.202.53:9100 |
 | host | vm-web |
 | site | site-01 |
 | rack | rack-02 |
 | environment | Server |
 | role | webserver |
 
-Giá trị instance phụ thuộc cấu hình Prometheus
-đang vận hành. vm2-webserver là tên tham chiếu
-trong quy ước nhận diện target trước đó.
+Kết quả kiểm tra metrics nguồn tham chiếu
+[Báo cáo SCRUM-102](n2-heartbeat-prometheus-integration.md).
 
-Kết quả SCRUM-102 ngày 19/12/2026 xác nhận
-cả năm metrics nguồn có environment=Server,
-role=webserver và host=vm-web.
+Ngày 21/12/2026, xác minh trực tiếp HeartbeatStale trong
+Prometheus Rules và API `/api/v1/rules`.
 
-Theo candidate tại commit 22616b4,
-HeartbeatStale đặt role thành monitoring
-và loại bỏ environment bằng biểu thức
-max without (environment).
+Kết quả labels của Alert Rule đang được nạp:
 
-Không gắn scenario vào HeartbeatStale.
-Các labels nhận diện target còn lại được
-giữ theo kết quả biểu thức và labels của rule.
+| Label | Giá trị |
+|---|---|
+| host | vm-web |
+| site | site-01 |
+| rack | rack-02 |
+| role | monitoring |
+| severity | warning |
 
-Không thay đổi scrape config hoặc relabeling
-để loại bỏ environment trên metrics nguồn.
+Không có label environment hoặc scenario trong labels cấu hình
+của HeartbeatStale.
 
-Candidate đã được kiểm tra API cô lập,
-chưa được áp dụng vào Prometheus live
-trong đợt kiểm tra v0.7.
+Biểu thức `max without (environment)` loại bỏ environment
+khỏi kết quả đánh giá của rule. Metrics nguồn không bị thay đổi
+scrape config hoặc relabeling.
 
-Không gắn scenario vào scrape target
-chỉ để nhận diện Heartbeat.
+PR #74 đã merge và Alert Rules live khớp với nội dung
+trong origin/main tại baseline fdfb03d.
+
+HeartbeatStale có health=ok và state=inactive tại thời điểm
+xác minh. Không thực hiện mô phỏng Firing trong lần kiểm tra này.
+
+Minh chứng được bổ sung tại mục 14.5.
 
 ### 9.8. Xử lý khi không có metrics
 
@@ -1442,15 +1289,15 @@ kiểm thử liên tục hoặc nghiệm thu HB-12.
 
 ### 10.1. Nội dung Alert Rule
 
-Phiên bản candidate tham chiếu: SCRUM-102,
-commit 22616b4, PR #74.
+Phiên bản Alert Rule chính thức được xác minh trên VM1
+ngày 21/12/2026:
 
-Phiên bản d870426 là baseline lịch sử
-trước khi cập nhật RD-2 v0.7.
+- PR tích hợp: #74, đã merge.
+- Merge commit: 386aa88.
+- Commit nội dung Alert Rules: 22616b4.
+- Repository baseline: fdfb03d.
 
-Candidate được chuẩn hóa theo xác nhận
-của trưởng nhóm My ngày 19/12/2026
-và quy ước tự giám sát tại PR #80.
+Nội dung HeartbeatStale:
 
 ```yaml
 - name: heartbeat-alerts
@@ -1469,21 +1316,30 @@ và quy ước tự giám sát tại PR #80.
         description: "Heartbeat on {{ $labels.host }} has not updated its timestamp for more than 90 seconds."
 ```
 
-Rule phát hiện Heartbeat ngừng cập nhật
-timestamp trong khi Prometheus vẫn
-thu thập được metric.
+File Alert Rules trong repository và file live
+`/etc/prometheus/alert_rules.yml` có cùng SHA256:
 
-max without (environment) loại bỏ nhãn
-environment khỏi kết quả biểu thức.
+`f9be0a8170147b70771e25edee8e2d2f5ce2bfecded83efffc427e0dad8d8043`
 
-Nếu nhiều chuỗi chỉ khác nhau về environment,
-biểu thức sử dụng timestamp lớn nhất.
+Promtool xác nhận 17 rules hợp lệ.
 
-Metrics nguồn vẫn giữ environment=Server.
-Không thay đổi scrape config hoặc relabeling.
+HeartbeatStale đã được Prometheus nạp, có health=ok,
+state=inactive và không có lỗi đánh giá tại thời điểm kiểm tra.
 
-Không gắn environment hoặc scenario
-cho Alert Rule HeartbeatStale.
+Biểu thức giữ nguyên timestamp lớn nhất giữa các chuỗi
+chỉ khác nhau về environment và loại bỏ label environment
+khỏi kết quả biểu thức.
+
+Không gắn thêm environment hoặc scenario cho HeartbeatStale.
+
+Metrics nguồn của VM2 vẫn giữ các labels phục vụ nhận diện
+target theo cấu hình giám sát hiện hành.
+
+Phiên kiểm tra này chỉ xác nhận trạng thái cấu hình và
+Alert Rule đang vận hành, không thực hiện lại HB-5.
+
+Kết quả kiểm thử lịch sử được tham chiếu tại
+[Báo cáo SCRUM-102](n2-heartbeat-prometheus-integration.md).
 
 ### 10.2. Điều kiện cảnh báo
 
@@ -1722,37 +1578,14 @@ chỉ để chờ chụp ảnh minh chứng.
 
 ### 10.6. Phân biệt thông báo Telegram
 
-| Đặc điểm | Heartbeat trực tiếp | HeartbeatStale |
-|---|---|---|
-| Nguồn phát hiện | Heartbeat trên VM2 | Prometheus trên VM1 |
-| Đối tượng giám sát | Hệ thống monitoring VM1 | Heartbeat Runner VM2 |
-| Đường gửi | Telegram Bot API trực tiếp | Qua Alertmanager |
-| Nhận diện | Tiền tố HEARTBEAT | Alertname HeartbeatStale |
-| Trạng thái | INCIDENT, REMINDER, RECOVERY, SCHEDULE_END | Firing, Resolved |
+Heartbeat trực tiếp gửi thông báo từ VM2 với tiền tố
+[HEARTBEAT]; HeartbeatStale được gửi từ VM1 qua Alertmanager.
 
-Cần đối chiếu định tuyến Alertmanager
-để bảo đảm HeartbeatStale không bị
-chặn nhầm bởi inhibition hoặc route
-không phù hợp.
+Chi tiết phân biệt thông báo và kiểm thử xem [SCRUM-102 - PR #74](https://github.com/MayaThao/hkdn-monitoring/pull/74) và [SCRUM-104 - PR #77](https://github.com/MayaThao/hkdn-monitoring/pull/77).
 
-Không thay đổi cấu hình định tuyến
-khi chưa thống nhất với thành viên
-phụ trách Alertmanager.
-
-Theo trao đổi với thành viên phụ trách
-Alert Rules và quy ước PR #80,
-HeartbeatStale sử dụng role: monitoring
-và không gắn scenario.
-
-Cấu hình này phù hợp phạm vi loại trừ
-cảnh báo tự giám sát khỏi inhibition
-IH-1 và IH-2 theo quy ước tham chiếu.
-
-Không xem đối chiếu labels là kết quả
-kiểm thử định tuyến Telegram thực tế.
-
-Không thay đổi Alertmanager routing
-hoặc inhibition trong SCRUM-103.
+HeartbeatStale sử dụng role: monitoring, không gắn scenario.
+Không thay đổi routing hoặc inhibition trong SCRUM-103.
+Đối chiếu labels không thay thế kiểm thử định tuyến thực tế.
 
 ### 10.7. Giới hạn của HeartbeatStale
 
@@ -1901,26 +1734,45 @@ không liên quan.
 
 ### 11.1. Mục đích
 
-Sao lưu cấu hình trước khi triển khai
-để có thể khôi phục hệ thống nếu xảy ra
-lỗi cú pháp, lỗi reload hoặc lỗi hồi quy.
+Chuẩn hóa quy trình sao lưu và triển khai Prometheus,
+đảm bảo an toàn cho Alert Rules và dữ liệu File SD.
 
-Quy trình phải bảo vệ các Alert Rules,
-cấu hình Prometheus và dữ liệu vận hành
-không thuộc phạm vi Heartbeat.
+PR #75 đã được merge ngày 20/12/2026.
 
-Quy trình trong mục 11 là hướng dẫn triển khai
-riêng Alert Rules khi được nhóm phê duyệt.
+Quy trình chuẩn sử dụng:
 
-Candidate RD-2 v0.7 tham chiếu PR #74,
-commit 22616b4, bao gồm chuẩn hóa Watchdog
-và bổ sung HeartbeatStale.
+```bash
+sudo bash scripts/setup-monitoring.sh --check
+```
 
-Không mặc định candidate đã được merge
-hoặc được phép triển khai lên VM1.
+```bash
+sudo bash scripts/setup-monitoring.sh --deploy
+```
 
-SCRUM-103 chỉ cập nhật tài liệu,
-không thực hiện triển khai live.
+Hai lệnh trên chỉ sử dụng sau khi xác minh đúng repository,
+commit và điều kiện triển khai.
+
+Script kiểm tra các file nguồn, cấu hình thực tế, sự đồng nhất
+của Alert Rules, labels và File SD.
+
+Khi cần triển khai thay đổi, script tạo backup, chuẩn bị file,
+kiểm tra bằng promtool và thực hiện rollback khi gặp lỗi trong
+giai đoạn áp dụng.
+
+Nếu không có thay đổi cần triển khai, script có thể kết thúc
+mà không tạo bản backup mới.
+
+Đối với trường hợp Alert Rules trong repository khác live,
+script dừng tại bước check_rule_sync.
+
+Khi đó, cần phối hợp với người phụ trách Alert Rules để
+kiểm tra khác biệt và thống nhất phương án đồng bộ riêng.
+
+Các mục 11.2 đến 11.9 mô tả quy trình bổ sung dành cho
+trường hợp cập nhật Alert Rules riêng đã được phê duyệt.
+
+Không sử dụng quy trình thủ công như phương án thay thế
+mặc định cho setup-monitoring.sh.
 
 ### 11.2. Phạm vi sao lưu
 
@@ -2224,123 +2076,94 @@ Mã lớn hơn 1 cần được xử lý trước khi tiếp tục.
 
 ### 11.9. Áp dụng cấu hình có kiểm soát
 
-Trước khi áp dụng, xác nhận file live
-chưa thay đổi kể từ lúc sao lưu:
+#### A. Phương thức triển khai chuẩn
 
-```bash
-sudo cmp   /etc/prometheus/alert_rules.yml   "$BACKUP_DIR/alert_rules.yml.before"
-```
+Nếu repository và Alert Rules live đã đồng nhất, sử dụng
+setup-monitoring.sh theo mục 8.7.
 
-Nếu cmp trả mã khác 0, dừng triển khai.
+Script thực hiện kiểm tra, sao lưu khi có thay đổi,
+chuẩn bị cấu hình, áp dụng và restart Prometheus.
 
-Cần đối chiếu thay đổi mới và tạo
-bản sao lưu phù hợp trước khi tiếp tục.
+Không chép tay prometheus.yml hoặc targets.yml để thay thế
+quy trình chuẩn.
 
-Sử dụng file tạm cùng thư mục với
-Alert Rules đang vận hành.
+#### B. Trường hợp cập nhật riêng Alert Rules
+
+Chỉ áp dụng khi nội dung Alert Rules đã được phê duyệt
+nhưng khác cấu hình live, khiến check_rule_sync dừng triển khai.
+
+Điều kiện thực hiện:
+
+- Được người phụ trách Alert Rules và trưởng nhóm thống nhất.
+- Đã sao lưu và kiểm tra SHA256 theo mục 11.2 đến 11.7.
+- Đã chuẩn bị và kiểm thử candidate theo mục 11.8.
+- Thực hiện trong khung giờ 15:15 - 23:50.
+- Không trùng phiên đo của Nhóm 4.
+- Có phương án rollback sẵn sàng.
+
+Xác nhận các biến BACKUP_DIR và CANDIDATE trỏ tới bản sao lưu
+và file ứng viên đúng phiên triển khai.
 
 ```bash
 LIVE_RULES="/etc/prometheus/alert_rules.yml"
 
-STAGED_RULES=$(sudo mktemp   /etc/prometheus/.alert_rules.yml.XXXXXX)
+sudo cmp "$LIVE_RULES" "$BACKUP_DIR/alert_rules.yml.before"
+sudo promtool check rules "$CANDIDATE"
+sudo sha256sum "$CANDIDATE"
 ```
 
-Chuẩn bị nội dung và giữ quyền truy cập:
+Nếu bất kỳ kiểm tra nào thất bại, dừng triển khai.
+
+Đối chiếu hash candidate với phiên bản đã được kiểm thử
+và phê duyệt.
+
+Chuẩn bị file staging trong cùng thư mục đích.
+Kiểm tra nội dung, quyền truy cập và hash của file staging.
+
+Chỉ thay thế file live khi đã xác nhận:
+
+- File đang vận hành không thay đổi kể từ lúc sao lưu.
+- File staging khớp candidate đã được kiểm thử.
+- Không có thay đổi đồng thời trong phạm vi triển khai.
+
+Sau khi áp dụng Alert Rules, kiểm tra:
 
 ```bash
-sudo cp "$CANDIDATE" "$STAGED_RULES"
+sudo promtool check rules /etc/prometheus/alert_rules.yml
 
-sudo chown --reference="$LIVE_RULES"   "$STAGED_RULES"
-
-sudo chmod --reference="$LIVE_RULES"   "$STAGED_RULES"
-
-sudo promtool check rules "$STAGED_RULES"
+sudo promtool check config /etc/prometheus/prometheus.yml
 ```
 
-Sau khi tất cả lệnh trên thành công,
-đối chiếu file live lần cuối và áp dụng:
+Nếu kiểm tra thất bại, thực hiện rollback trước khi reload.
 
-```bash
-sudo cmp   "$LIVE_RULES"   "$BACKUP_DIR/alert_rules.yml.before"   && sudo mv -T "$STAGED_RULES" "$LIVE_RULES"
-```
-
-Nếu có lỗi, không reload Prometheus.
-
-Kiểm tra toàn bộ cấu hình sau khi áp dụng:
-
-```bash
-sudo promtool check rules "$LIVE_RULES"
-
-sudo promtool check config   /etc/prometheus/prometheus.yml
-```
-
-Nếu bất kỳ bước kiểm tra nào thất bại,
-thực hiện rollback theo mục 12.
-
-Chỉ reload khi tất cả kiểm tra thành công:
+Khi mọi kiểm tra thành công:
 
 ```bash
 sudo systemctl reload prometheus
-
 systemctl is-active prometheus
 ```
 
-Kiểm tra log và kết quả reload:
+Kiểm tra kết quả reload, nhật ký service và các rule
+thực sự được Prometheus nạp theo mục 8.8.
 
-```bash
-sudo journalctl -u prometheus   --since "5 minutes ago" --no-pager
-```
-
-Trên Prometheus, kiểm tra:
-
-```promql
-prometheus_config_last_reload_successful
-```
-
-```promql
-prometheus_config_last_reload_success_timestamp_seconds
-```
-
-Xác nhận reload thành công và thời điểm
-reload tương ứng với lần triển khai này.
-
-Trước khi thay thế file live, cần xác minh
-SHA256 của file staging khớp candidate đã
-kiểm thử. Dừng triển khai nếu không khớp.
-
-File staging phải nằm cùng thư mục đích
-để sử dụng thao tác đổi tên file tại chỗ.
-
-Không sử dụng staging như một cơ chế
-khóa chống mọi thay đổi đồng thời.
-
-Ngay trước khi áp dụng, cần xác nhận lại
-nội dung file live và quyền triển khai.
-
-Sau khi áp dụng thành công, lưu hash
-candidate đã cài đặt:
+Ghi lại hash phiên bản đã cài đặt:
 
 ```bash
 sudo sha256sum "$LIVE_RULES" \
     | sudo tee "$BACKUP_DIR/alert_rules.installed.sha256"
 ```
 
-Hash này hỗ trợ nhận diện phiên bản
-đã triển khai trước khi rollback.
+Sau khi đồng bộ Alert Rules thành công, có thể xác minh
+lại bằng setup-monitoring.sh --check.
 
-Nếu reload thất bại, không kết luận
-cấu hình đã được áp dụng thành công
-chỉ vì service vẫn active.
+Không mặc định thực hiện thêm --deploy nếu hệ thống đã
+đúng cấu hình và không còn thay đổi cần áp dụng.
 
-Cần kiểm tra log, metric reload và
-trạng thái rules thực tế.
+Quy trình cập nhật riêng này không thay đổi prometheus.yml
+hoặc targets.yml.
 
-Quy trình này sử dụng reload Prometheus,
-không mặc định restart toàn bộ service.
-
-Các bước staging tăng cường là hướng dẫn
-an toàn, chưa được kiểm thử lại toàn bộ
-trên VM1 trong phạm vi SCRUM-103.
+Không thực hiện lại quy trình trên trong phiên xác minh
+ngày 21/12/2026 vì SHA256 repository/live đã trùng khớp.
 
 ### 11.10. Điều kiện xác nhận triển khai thành công
 
@@ -2368,18 +2191,48 @@ bản sao lưu để phục vụ bảo trì.
 
 ### 11.11. Bảo vệ File SD
 
-Quy trình triển khai riêng Alert Rules không
-thay đổi prometheus.yml hoặc targets.yml.
+Theo PR #75, setup-monitoring.sh giữ nguyên targets.yml
+đang vận hành và chỉ khởi tạo khi file chưa tồn tại.
 
-Bản sao lưu File SD chỉ dùng để đối chiếu.
+Rollback tự động của script không ghi đè hoặc xóa
+targets.yml đang vận hành.
 
-Không ghi đè hoặc xóa target động đang vận hành.
-Nếu phát hiện thay đổi đồng thời, cần phối hợp
-với người phụ trách trước khi tiếp tục.
+Khi cập nhật riêng Alert Rules, không sửa prometheus.yml
+hoặc targets.yml.
 
-Quy trình này sử dụng reload Prometheus
-và không yêu cầu chạy setup-monitoring.sh.
+Bản sao lưu File SD chỉ dùng để đối chiếu, không mặc định
+khôi phục đè lên dữ liệu target động.
+
+Chi tiết tham chiếu
+[Cấu hình Monitoring VM1](n2-vm1-monitoring-configuration.md).
+
 ## 12. Quy trình rollback
+
+### 12.0. Phân biệt phương thức rollback
+
+| Trường hợp | Phương án |
+|---|---|
+| Lỗi trong giai đoạn áp dụng bằng setup-monitoring.sh --deploy | Script thực hiện quy trình rollback tự động |
+| Lỗi khi cập nhật riêng Alert Rules | Rollback có kiểm soát theo mục 12.1 đến 12.7 |
+| Phát hiện lỗi sau khi script đã kết thúc | Xác minh nguyên nhân và khôi phục theo bản backup phù hợp |
+| Chỉ thực hiện --check hoặc xác minh cấu hình live | Không cần rollback nếu không có thay đổi |
+
+Script không cung cấp tham số --rollback độc lập.
+
+Rollback tự động của script khôi phục prometheus.yml và
+alert_rules.yml theo trạng thái backup, sau đó kiểm tra cấu hình
+và dịch vụ.
+
+Không khôi phục đè hoặc xóa targets.yml đang vận hành.
+
+Kết quả rollback vẫn phải được xác minh bằng trạng thái
+Prometheus, Alert Rules và scrape targets.
+
+Không kết luận rollback thành công chỉ dựa trên thông báo
+kết thúc của script.
+
+Ngày 21/12/2026 chỉ thực hiện xác minh cấu hình live,
+không áp dụng thay đổi và không thực hiện rollback mới.
 
 ### 12.1. Điều kiện thực hiện rollback
 
@@ -3393,6 +3246,47 @@ Không tính đây là 66 ảnh mới của SCRUM-103.
 Việc kiểm kê xác nhận file tồn tại tại commit
 tham chiếu, không thay thế kiểm tra trực quan.
 
+### 14.5. Minh chứng xác minh live sau khi PR #74 merge
+
+Ngày kiểm tra: 21/12/2026.
+
+Máy chủ: VM1 Monitoring.
+
+Phiên xác minh được thực hiện trong khung giờ kiểm tra
+15:15 - 23:50 theo thông báo mới của trưởng nhóm.
+
+#### Ảnh bổ sung 01 – Commit, SHA256 và cấu hình live
+
+![Xác minh Heartbeat trên VM1](../../infra/evidence/21-12-2026/SCRUM-103/01-heartbeat-live-deployment-validation.png)
+
+Kết quả:
+
+- PR #74 đã merge.
+- Alert Rules source commit là 22616b4.
+- SHA256 repository và live trùng khớp.
+- Prometheus active.
+- Promtool xác nhận 17 rules hợp lệ.
+
+#### Ảnh bổ sung 02 – HeartbeatStale trên Prometheus Rules
+
+![HeartbeatStale live rule](../../infra/evidence/21-12-2026/SCRUM-103/02-heartbeat-stale-live-rule.png)
+
+Kết quả:
+
+- Rule group: heartbeat-alerts.
+- Alert: HeartbeatStale.
+- Evaluation interval: 15 giây.
+- Ngưỡng timestamp: 90 giây.
+- Duration: 1 phút.
+- Rule health: OK.
+- Role: monitoring.
+- Không có environment hoặc scenario trong labels cấu hình.
+- Không có lỗi đánh giá.
+
+Hai ảnh trên xác nhận trạng thái triển khai live.
+Không sử dụng chúng để chứng minh đã kiểm thử lại Firing,
+Resolved hoặc rollback trong phiên kiểm tra ngày 21/12/2026.
+
 ## 15. Xử lý các lỗi thường gặp
 
 ### 15.1. Không truy cập được Alertmanager API
@@ -3470,32 +3364,16 @@ không tạo ra cảnh báo mới.
 
 ### 15.6. Không nhận được Telegram
 
-Cần xác định nguồn thông báo:
+Xác định nguồn thông báo trước khi xử lý:
 
-- Heartbeat gửi trực tiếp từ VM2.
-- Alertmanager gửi cảnh báo từ VM1.
+- Heartbeat VM2: kiểm tra Sender, journal, Telegram Health,
+  lịch hoạt động và ngoại lệ theo [SCRUM-104 - PR #77](https://github.com/MayaThao/hkdn-monitoring/pull/77).
+- Alertmanager VM1: kiểm tra route, receiver, inhibition
+  và notification theo [SCRUM-102 - PR #74](https://github.com/MayaThao/hkdn-monitoring/pull/74).
 
-Đối với Heartbeat, kiểm tra cấu hình
-Telegram Sender, kết nối, nhật ký lỗi,
-khung giờ và ngoại lệ đang áp dụng.
-
-Kiểm tra heartbeat_telegram_up,
-heartbeat_telegram_failures_total và
-node_textfile_scrape_error.
-
-getMe thành công không bảo đảm sendMessage
-thành công. Kiểm tra nhật ký và mức tăng
-bộ đếm lỗi gửi để xác định tình trạng thực tế.
-
-AS-10 giám sát receiver của Alertmanager,
-không thay thế Telegram Health của Heartbeat.
-
-Đối với Alertmanager, kiểm tra route,
-receiver, inhibition và các chỉ số
-liên quan đến notification.
-
-Không ghi hoặc chia sẻ Bot Token
-trong nhật ký kiểm tra và ảnh minh chứng.
+getMe thành công không bảo đảm sendMessage thành công.
+AS-10 không thay thế Telegram Health.
+Không công khai Bot Token trong quá trình xử lý.
 
 ### 15.7. Reload Prometheus thất bại
 
@@ -3622,24 +3500,34 @@ không phải ngưỡng nghiệm thu mới.
 
 ### 16.6. Trạng thái triển khai chính thức
 
-Tại thời điểm lập tài liệu:
+Trạng thái tại ngày 21/12/2026:
 
-- PR #62 đã merge vào main; đặc tả hiện là Draft v0.7.
-- PR #67 đang review.
-- PR #74 đang review.
-- HeartbeatStale đã được kiểm thử thử nghiệm
-  và rollback khỏi cấu hình live VM1.
-- Thành viên phụ trách VM2 đã báo cáo triển khai
-  Heartbeat v0.7 theo baseline 88bfe55.
-- VM1 đã xác nhận đủ năm metrics Heartbeat.
-- Candidate Alert Rules 22616b4 đã kiểm thử
-  cô lập, chưa triển khai vào VM1 live.
-- PR #77 và PR #80 là nguồn tham chiếu phối hợp,
-  không mặc định đã được merge hoặc nghiệm thu.
+- PR #67 về logic Heartbeat đã được merge.
+- PR #74 về tích hợp Heartbeat trên VM1 đã được merge.
+- PR #75 về quy trình triển khai Prometheus đã được merge.
+- PR #80 về chuẩn hóa triển khai và Alert Scenarios đã được merge.
+- PR #77 về triển khai Heartbeat và Telegram trên VM2
+  vẫn đang review.
 
-Các trạng thái trên cần cập nhật lại
-theo GitHub và tình trạng hệ thống
-trước khi chốt báo cáo.
+Alert Rules live trên VM1 đã được xác minh trùng khớp
+với repository tại baseline fdfb03d.
+
+HeartbeatStale được Prometheus nạp và có health=ok.
+
+Không phát sinh yêu cầu triển khai lại Alert Rules
+chỉ để hoàn thiện SCRUM-103.
+
+Kết quả kiểm thử Firing/Resolved và rollback lịch sử
+được tham chiếu từ SCRUM-102 và SCRUM-104.
+
+Phiên xác minh ngày 21/12/2026 không thực hiện lại
+các kịch bản gây sự cố hoặc rollback thực tế.
+
+SCRUM-103 cập nhật tài liệu triển khai và rollback,
+không triển khai thay đổi cấu hình bổ sung trên VM1.
+
+Chi tiết trạng thái live và minh chứng xem mục 8.9
+và mục 14.5.
 
 ## 17. Checklist triển khai và nghiệm thu
 
