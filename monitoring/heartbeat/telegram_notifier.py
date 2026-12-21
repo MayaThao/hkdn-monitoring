@@ -6,6 +6,8 @@ import logging
 import os
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
+from http.client import HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +45,7 @@ def send_telegram(message: str) -> bool:
             method="POST",
         )
 
+        logger.info("Telegram sendMessage called at %s", datetime.now(timezone.utc).isoformat())
         with urllib.request.urlopen(
             request,
             timeout=TELEGRAM_TIMEOUT,
@@ -55,7 +58,9 @@ def send_telegram(message: str) -> bool:
             result = json.loads(response.read().decode("utf-8"))
 
             if isinstance(result, dict) and result.get("ok") is True:
-                logger.info("Telegram notification sent successfully.")
+                message_result = result.get("result")
+                telegram_date = message_result.get("date") if isinstance(message_result, dict) else None
+                logger.info("Telegram response date: %s", telegram_date)
                 return True
 
             logger.error("Telegram API rejected the notification.")
@@ -74,7 +79,7 @@ def send_telegram(message: str) -> bool:
     except (ValueError, UnicodeError):
         logger.error("Invalid Telegram request or response.")
 
-    except OSError:
+    except (OSError, HTTPException):
         logger.error("Telegram network operation failed.")
 
     return False

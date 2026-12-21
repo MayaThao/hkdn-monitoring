@@ -10,6 +10,7 @@ from monitoring.heartbeat.heartbeat_notification import (
 )
 from monitoring.heartbeat.telegram_notifier import send_telegram
 from monitoring.heartbeat.metrics_writer import write_metrics
+from monitoring.heartbeat.telegram_health import TelegramHealth
 
 
 LOGGER = logging.getLogger("heartbeat.runner")
@@ -25,12 +26,17 @@ def handle_shutdown(signum, frame):
     stop_event.set()
 
 
-def run_cycle_once(engine, notification):
+def run_cycle_once(engine, notification, health=None):
     """Execute one complete heartbeat cycle."""
 
-    result = engine.run_cycle()
+    if health is not None:
+        health.poll()
 
+    result = engine.run_cycle()
     notification.process_result(result)
+
+    if health is not None:
+        result["metrics"].update(health.metrics())
 
     if not write_metrics(result["metrics"]):
         LOGGER.error("Unable to update Heartbeat metrics.")
@@ -54,9 +60,17 @@ def main():
         override_dir=OVERRIDE_DIR,
     )
 
-    notification = HeartbeatNotification(
-        send_telegram=send_telegram,
-    )
+    health = TelegramHealth()
+
+    def tracked_send(message):
+        success = False
+        try:
+            success = send_telegram(message) is True
+            return success
+        finally:
+            health.record_send(success)
+
+    notification = HeartbeatNotification(send_telegram=tracked_send)
 
     interval = engine.config["check_interval_seconds"]
 
@@ -70,6 +84,7 @@ def main():
             result = run_cycle_once(
                 engine,
                 notification,
+                health,
             )
 
             LOGGER.info(

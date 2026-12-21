@@ -558,3 +558,208 @@ Danh mục minh chứng hiện tại bao gồm ảnh trạng thái dịch vụ P
 Các kết quả như 10/10 targets UP và truy vấn `node-file-sd` được giữ lại dưới dạng minh chứng lịch sử, không sử dụng để xác nhận phiên bản cập nhật PR #56. Ảnh 15 được phân loại là ảnh Targets cũ; ảnh 28a là ảnh trước triển khai. Ảnh Targets sau triển khai chưa được bổ sung và chỉ được chụp sau khi PR được merge, cấu hình được triển khai thực tế và các target được kiểm tra lại trên VM1.
 
 Những nội dung còn lại tập trung vào việc hoàn tất review, triển khai phiên bản cuối cùng, bổ sung ảnh minh chứng sau triển khai và xác nhận kết quả kiểm thử. Đây là các bước cần thiết để bảo đảm báo cáo phản ánh đúng trạng thái thực tế của hệ thống, đồng thời đáp ứng yêu cầu rà soát và nghiệm thu của nhóm.
+
+---
+
+## 11. Cập nhật sau review ngày 17/12/2026
+
+### 11.1. Yêu cầu cập nhật
+
+Theo góp ý của trưởng nhóm, file `/etc/prometheus/file_sd/targets.yml` trên VM1 được xác định là dữ liệu vận hành.
+
+Các target Cloud Simulation được thêm và gỡ thông qua script quản lý target động của Sương. Script `setup-monitoring.sh` chỉ được khởi tạo file targets.yml khi chưa tồn tại, không ghi đè khi nội dung khác repository.
+
+Logic đối chiếu `prometheus.yml` và `alert_rules.yml` với repository được giữ nguyên.
+
+### 11.2. Nội dung điều chỉnh
+
+- Chỉ khởi tạo targets.yml khi file chưa tồn tại.
+- Không ghi đè targets.yml đang vận hành.
+- Ưu tiên kiểm tra dữ liệu File SD trên live.
+- Chỉ tạo file staging targets khi cần khởi tạo.
+- Sử dụng `mv -nT` để tránh ghi đè file đã tồn tại.
+- Tiếp tục sao lưu targets phục vụ đối chiếu.
+- Không ghi đè hoặc xóa targets trong quá trình rollback.
+- Giữ nguyên logic đối chiếu Prometheus và Alert Rules.
+- Bổ sung `return 0` vào hàm `cleanup()` để khắc phục lỗi mã thoát sau khi triển khai thành công.
+
+### 11.3. Môi trường kiểm thử
+
+Kiểm thử được thực hiện trên VM1 trong thư mục `/tmp/scrum-82-file-sd-test/`.
+
+Sử dụng Bash, Python, PyYAML và promtool thực tế. Các thao tác systemctl được giả lập để tránh restart dịch vụ Prometheus đang vận hành.
+
+Hai target Cloud Simulation giả lập:
+
+- cloud-test-01: 192.0.2.10:9100
+- cloud-test-02: 192.0.2.20:9100
+
+Không thay đổi cấu hình trong `/etc/prometheus` và không triển khai bản sửa lên hệ thống thực tế.
+
+### 11.4. Kết quả kiểm thử
+
+| ID | Nội dung kiểm thử | Kết quả |
+|---|---|---|
+| TC-01 | Khởi tạo targets.yml khi chưa tồn tại | PASS |
+| TC-02 | Giữ nguyên targets khác repository | PASS |
+| TC-03 | Deploy cấu hình mới nhưng bảo vệ targets | PASS |
+| TC-04 | Rollback và bảo vệ target động mới phát sinh | PASS |
+| TC-05 | Từ chối targets.yml không hợp lệ | PASS |
+| TC-06 | Từ chối alert_rules.yml khác repository | PASS |
+| TC-07 | Deploy lặp lại ba lần | PASS |
+
+Kết quả ghi nhận: 7/7 trường hợp kiểm thử, kèm 7 ảnh minh chứng.
+
+TC-07 xác nhận nội dung cấu hình, Alert Rules, SHA256 và metadata của targets không thay đổi sau ba lần triển khai liên tiếp.
+
+Prometheus thực tế vẫn ở trạng thái active.
+
+### 11.5. Minh chứng kiểm thử
+
+Thư mục: `infra/evidence/17-12-2026/`
+
+| ID | Minh chứng |
+|---|---|
+| TC-01 | [Khởi tạo targets](../../infra/evidence/17-12-2026/01-initialize-missing-targets.png) |
+| TC-02 | [Bảo vệ targets động](../../infra/evidence/17-12-2026/02-preserve-dynamic-targets.png) |
+| TC-03 | [Deploy cấu hình mới](../../infra/evidence/17-12-2026/03-deploy-config-preserve-targets.png) |
+| TC-04 | [Rollback và bảo vệ targets](../../infra/evidence/17-12-2026/04-rollback-preserve-dynamic-targets.png) |
+| TC-05 | [Từ chối YAML không hợp lệ](../../infra/evidence/17-12-2026/05-reject-invalid-targets.png) |
+| TC-06 | [Từ chối Alert Rules khác repository](../../infra/evidence/17-12-2026/06-reject-alert-rules-mismatch.png) |
+| TC-07 | [Triển khai lặp lại](../../infra/evidence/17-12-2026/07-repeated-deployment-preserve-targets.png) |
+
+### 11.6. Đánh giá và trạng thái
+
+PR #56 đã được merge vào main.
+
+Bản sửa bổ sung ngày 17/12/2026 đáp ứng yêu cầu bảo vệ dữ liệu vận hành File SD, đồng thời giữ nguyên cơ chế đối chiếu cấu hình.
+
+Việc kiểm thử được thực hiện trong môi trường cô lập, không thay thế kiểm tra sau triển khai trên hệ thống thực tế.
+
+Trường hợp file targets xuất hiện đồng thời trong lúc deploy chưa được kiểm thử riêng.
+
+Bản sửa bổ sung chưa được merge và chưa được triển khai chính thức lên VM1. Cần gửi PR để trưởng nhóm review trước khi áp dụng.
+
+### 11.7. Cập nhật theo review PR #75 ngày 19/12/2026
+
+#### 11.7.1. Điều chỉnh khả năng tương thích coreutils
+
+Theo góp ý của trưởng nhóm My tại PR #75, lệnh mv -nT có thể trả mã thoát 1 khi file đích đã tồn tại trên GNU coreutils 9.x. Với set -e, cách gọi trực tiếp có thể kích hoạt rollback không cần thiết.
+
+Cập nhật scripts/setup-monitoring.sh bằng cách đưa mv -nT vào điều kiện if, đồng thời kiểm tra file staging sau khi thực hiện lệnh.
+
+```bash
+if mv -nT "$STAGED_TARGETS" "$LIVE_TARGETS" 2>/dev/null && [[ ! -e "$STAGED_TARGETS" ]]; then
+    info "File SD targets.yml initialized successfully."
+else
+    info "File SD targets.yml already exists. Preserving it."
+    rm -f "$STAGED_TARGETS"
+fi
+```
+
+Bản sửa giữ nguyên cơ chế bảo vệ targets, đối chiếu cấu hình, sao lưu và rollback hiện có.
+
+#### 11.7.2. Phiên bản công cụ trên VM1
+
+| Công cụ | Phiên bản |
+|---|---|
+| GNU coreutils (mv --version) | 9.7 |
+| Ubuntu package | 9.7-3ubuntu2.1 |
+| Promtool | 2.53.5+ds1 |
+| PyYAML | 6.0.3 |
+
+SHA256 của script sau khi sửa, đã đối chiếu giữa Windows và VM1:
+
+```text
+629362996c90f3e8a19bffc0260f82dc01bd52c9ef2966509972987fb0347402
+```
+
+Kiểm tra cú pháp bash -n: PASS.
+
+#### 11.7.3. Kiểm thử tương thích mv -nT
+
+Kiểm thử bằng file tạm trong môi trường cô lập trên VM1.
+
+| Nội dung | Kết quả |
+|---|---|
+| Bảo vệ nội dung file đích hiện có | PASS |
+| SHA256 trước và sau giống nhau | PASS |
+| Dọn dẹp file staging | PASS |
+| Tiếp tục thực thi với set -e | PASS |
+
+Kết quả SHA256 của file đích trước và sau kiểm thử:
+
+```text
+823aac22276ed8e8f9d62d36a53dd75c2561a78e02681ea600f34319460fd1a8
+```
+
+#### 11.7.4. Chạy lại TC-07 sau khi sửa
+
+Thời điểm: 21:52:12 ngày 19/12/2026 (UTC+7).
+
+Môi trường kiểm thử: /tmp/scrum82-tc07.1W2hat.
+
+Sử dụng bản sao script và cấu hình repository, promtool thực tế và systemctl giả lập. Các đường dẫn cấu hình được chuyển sang thư mục kiểm thử cô lập.
+
+| Nội dung kiểm thử | Kết quả |
+|---|---|
+| Deploy lần 1 | PASS |
+| Deploy lần 2 | PASS |
+| Deploy lần 3 | PASS |
+| SHA256 prometheus.yml không đổi | PASS |
+| SHA256 alert_rules.yml không đổi | PASS |
+| SHA256 targets.yml không đổi | PASS |
+| Metadata targets.yml không đổi | PASS |
+| SHA256 ba file cấu hình live không đổi | PASS |
+| Prometheus live active | PASS |
+
+Kết quả TC-07 sau khi sửa: 3/3 lần deploy thành công.
+
+#### 11.7.5. Minh chứng bổ sung
+
+| ID | Minh chứng |
+|---|---|
+| 08 | [Kiểm thử tương thích GNU coreutils 9.7](../../infra/evidence/17-12-2026/08-file-sd-coreutils-9.7-mv-compatibility.png) |
+| 09 | [Chạy lại TC-07 sau khi sửa](../../infra/evidence/17-12-2026/09-file-sd-tc07-coreutils-9.7-retest.png) |
+
+Tổng số ảnh minh chứng SCRUM-82: 9 ảnh, gồm 7 ảnh kiểm thử ban đầu và 2 ảnh bổ sung sau review.
+
+#### 11.7.6. Đánh giá và giới hạn kiểm thử
+
+- Đã cập nhật mã nguồn theo yêu cầu review của My.
+- Đã ghi nhận phiên bản GNU coreutils trên VM1.
+- Đã chạy lại TC-07 thành công và bổ sung minh chứng.
+- Kết quả 7/7 trường hợp kiểm thử ban đầu được giữ dưới dạng kết quả lịch sử; lần cập nhật này chạy lại TC-07 và kiểm thử tương thích mv.
+- TC-07 xác nhận tính lặp lại khi cấu hình đã đồng nhất.
+- Kiểm thử mv xác nhận khả năng bảo vệ file đích đã tồn tại, nhưng chưa mô phỏng toàn bộ tình huống tạo file đồng thời trong quá trình deploy.
+- Nhánh else theo đề xuất review cũng có thể tiếp nhận lỗi mv khác ngoài trường hợp file đích đã tồn tại; các lỗi này chưa được kiểm thử riêng.
+- Không thay đổi cấu hình Prometheus live và chưa triển khai bản sửa chính thức.
+- Chờ trưởng nhóm review và merge PR #75 trước khi triển khai.
+
+### 11.8. Cập nhật theo review PR #75 ngày 20/12/2026
+
+Theo xác nhận của trưởng nhóm My, ảnh 08 cho thấy lệnh mv -nT trả mã thoát 0 trên GNU coreutils 9.7, Ubuntu package 9.7-3ubuntu2.1, khi file đích đã tồn tại.
+
+Lỗi mã thoát 1 không tái hiện trong môi trường kiểm thử VM1. Bản sửa script vẫn được giữ nguyên để tăng tính an toàn và khả năng tương thích.
+
+TC-07 được chạy lại lúc 16:41:21 ngày 20/12/2026 (UTC+7) trong môi trường cô lập /tmp/scrum82-tc07.9jtCUN.
+
+SHA256 targets.yml trước và sau cả ba lần deploy:
+
+`8acfaaa24a142f10a57ac9bcc65b5a2b2b294a6d0ad011e33d20f25749ad1c16`
+
+| Nội dung kiểm thử | Kết quả |
+|---|---|
+| Deploy lần 1 | PASS |
+| Deploy lần 2 | PASS |
+| Deploy lần 3 | PASS |
+| SHA256 targets.yml không đổi | PASS |
+| Metadata targets.yml không đổi | PASS |
+| Cấu hình Prometheus live không đổi | PASS |
+| Prometheus active | PASS |
+
+Đã thay thế ảnh 09 bằng ảnh hiển thị đầy đủ kết quả ba lần deploy và SHA256 trước/sau.
+
+Minh chứng: [TC-07 retest ngày 20/12/2026](../../infra/evidence/17-12-2026/09-file-sd-tc07-coreutils-9.7-retest.png).
+
+Kết quả: 3/3 PASS trong môi trường cô lập với cấu hình đã đồng nhất. Không triển khai bản sửa lên Prometheus live. Giữ nguyên mã nguồn và các ảnh minh chứng 01-08.

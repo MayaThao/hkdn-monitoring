@@ -23,6 +23,8 @@ class TestMetricsWriter(unittest.TestCase):
             "heartbeat_last_check_timestamp_seconds": 1797357298.48,
             "heartbeat_status": 1,
             "heartbeat_alerting_enabled": 1,
+            "heartbeat_telegram_up": 1,
+            "heartbeat_telegram_failures_total": 0,
         }
 
     def test_mw01_valid_metrics(self):
@@ -37,6 +39,10 @@ class TestMetricsWriter(unittest.TestCase):
             "heartbeat_status 1\n"
             "# TYPE heartbeat_alerting_enabled gauge\n"
             "heartbeat_alerting_enabled 1\n"
+            "# TYPE heartbeat_telegram_up gauge\n"
+            "heartbeat_telegram_up 1\n"
+            "# TYPE heartbeat_telegram_failures_total counter\n"
+            "heartbeat_telegram_failures_total 0\n"
         )
 
         self.assertEqual(

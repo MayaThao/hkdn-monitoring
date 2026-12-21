@@ -168,5 +168,4 @@ scrape_configs:
           host: vm-monitoring
           site: site-01
           rack: rack-01
-          environment: Server
           role: monitoring

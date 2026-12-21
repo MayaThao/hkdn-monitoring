@@ -17,6 +17,8 @@ METRIC_NAMES = (
     "heartbeat_last_check_timestamp_seconds",
     "heartbeat_status",
     "heartbeat_alerting_enabled",
+    "heartbeat_telegram_up",
+    "heartbeat_telegram_failures_total",
 )
 
 
@@ -49,10 +51,14 @@ def write_metrics(
             if name == "heartbeat_last_check_timestamp_seconds":
                 if value < 0:
                     raise ValueError("Invalid heartbeat timestamp.")
+            elif name == "heartbeat_telegram_failures_total":
+                if type(value) is not int or value < 0:
+                    raise ValueError("Invalid Telegram failure counter")
             elif value not in (0, 1):
                 raise ValueError(f"Invalid binary metric: {name}")
 
-            lines.append(f"# TYPE {name} gauge")
+            metric_type = "counter" if name == "heartbeat_telegram_failures_total" else "gauge"
+            lines.append(f"# TYPE {name} {metric_type}")
             lines.append(f"{name} {value}")
 
         content = "\n".join(lines) + "\n"
