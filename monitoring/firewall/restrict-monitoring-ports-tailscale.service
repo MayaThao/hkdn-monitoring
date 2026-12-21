@@ -1,0 +1,14 @@
+[Unit]
+Description=Restrict monitoring ports over Tailscale on VM3
+Wants=tailscaled.service
+After=tailscaled.service ufw.service
+PartOf=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/restrict-monitoring-ports-tailscale.sh --apply
+RemainAfterExit=yes
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
