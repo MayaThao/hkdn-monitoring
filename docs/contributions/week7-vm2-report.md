@@ -113,15 +113,15 @@ Các target Cloud Simulation được mô phỏng bằng Node Exporter tạm th�
 |---|---|
 | Trạng thái trước kiểm thử | 11/11 scrape targets UP |
 | Đồng bộ script giữa VM2 và VM1 | SHA256 trùng khớp |
-| Thêm target có exporter hoạt động (TC-01) | PASS |
+| Thêm target có exporter hoạt động (Ca 1) | PASS |
 | Prometheus phát hiện target mới | 2,10 giây |
 | Target mới chuyển sang UP | 16,54 giây |
 | Trạng thái sau khi thêm target hoạt động | 12/12 scrape targets UP |
-| Gỡ target đang hoạt động khỏi Prometheus (TC-02) | 1,06 giây |
+| Gỡ target đang hoạt động khỏi Prometheus (Ca 2) | 1,06 giây |
 | Gỡ target có chủ đích không phát sinh AS-09 của target thử nghiệm | PASS trong 150,8 giây theo dõi |
-| Thêm target không có exporter (TC-03) | PASS |
+| Thêm target không có exporter (Ca 3) | PASS |
 | AS-09 chuyển sang Firing | 136,89 giây kể từ khi add hoàn thành |
-| Trạng thái trong kiểm thử TC-03 | 11/12 scrape targets UP, 1 target DOWN |
+| Trạng thái trong kiểm thử Ca 3 | 11/12 scrape targets UP, 1 target DOWN |
 | Gỡ target DOWN khỏi Prometheus | 5,33 giây |
 | Hoàn tất cleanup sau khi gỡ target DOWN | 25,54 giây |
 | Cảnh báo AS-09 sau cleanup | Đã được giải quyết; Telegram nhận thông báo resolved |
@@ -154,11 +154,11 @@ Chi tiết kịch bản, cách đo và minh chứng được trình bày tại m
 | Không ảnh hưởng đến target giám sát cố định | Không thay đổi cấu hình static; 11/11 scrape targets UP sau kiểm thử. |
 | Tài liệu sử dụng, kiểm thử, rollback và ảnh minh chứng | Đã có tài liệu, minh chứng tại PR #58 và tổng hợp trong báo cáo tuần 7. |
 | Script, cấu hình và tài liệu quản lý target động trên GitHub | Các sản phẩm kỹ thuật liên quan đã tích hợp vào main qua PR #56 và PR #58. |
-| Tạo Pull Request bàn giao SCRUM-106 | Báo cáo và minh chứng bổ sung được chuẩn bị để tạo Pull Request riêng. |
+| Tạo Pull Request bàn giao SCRUM-106 | Báo cáo và minh chứng bổ sung được bàn giao tại [PR #81](https://github.com/MayaThao/hkdn-monitoring/pull/81). |
 
 ## 5. Rà soát bổ sung theo tiêu chí nghiệm thu của dự án
 
-Tham khảo bổ sung tiêu chí AC17 trong tài liệu nghiệm thu v0.4 tại [PR #72](https://github.com/MayaThao/hkdn-monitoring/pull/72) đang trong quá trình review tại thời điểm đối chiếu.
+Đối chiếu tiêu chí AC17 trong [tài liệu tiêu chí nghiệm thu v0.4](https://github.com/MayaThao/hkdn-monitoring/blob/main/docs/requirements/acceptance_criteria.md) trên nhánh main, được tích hợp qua PR #72 ngày 20/12/2026. AC17 được kiểm thử bằng test case TC33 của Nhóm 4.
 
 Các nội dung thêm target, tự động nhận diện target, gỡ target có chủ đích và phát sinh AS-09 đối với target không có exporter đã được kiểm thử tại PR #58.
 
@@ -219,4 +219,4 @@ Một số minh chứng chính:
 
 Kết quả kiểm thử tích hợp trên VM1 xác nhận Prometheus tự động nhận diện thao tác thêm và xóa target động mà không cần restart dịch vụ hoặc thay đổi cấu hình static của ba VM cố định. Sau kiểm thử, nội dung file cấu hình được khôi phục về trạng thái ban đầu với SHA256 trùng khớp và 11/11 scrape targets UP tại thời điểm xác minh.
 
-Các kết quả kỹ thuật đã được review và merge tại PR #58. Báo cáo tuần 7 tổng hợp kết quả kế thừa, đối chiếu yêu cầu Jira SCRUM-106 và bổ sung minh chứng phục vụ tạo Pull Request bàn giao Task 3. Phần rà soát Dashboard chỉ là nội dung bổ sung, không được sử dụng để kết luận hoàn thành toàn bộ AC17.
+Các kết quả kỹ thuật đã được review và merge tại PR #58. Báo cáo tuần 7 tổng hợp kết quả kế thừa, đối chiếu yêu cầu Jira SCRUM-106 và bổ sung minh chứng bàn giao Task 3 tại [PR #81](https://github.com/MayaThao/hkdn-monitoring/pull/81). Phần rà soát Dashboard chỉ là nội dung bổ sung, không được sử dụng để kết luận hoàn thành toàn bộ AC17.
