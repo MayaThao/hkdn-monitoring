@@ -82,6 +82,9 @@ Mình thực hiện thao tác tắt và bật VM3 sau khi (Nhóm 4) xác nhận.
 
 **Kết quả kiểm tra IH-1.** Khi AS-04 của `vm-db` đang hoạt động, Đức xác nhận Alertmanager chặn gửi AS-07 `MySQLUnavailable` và hai cảnh báo AS-09 `ScrapeTargetFailure` của job `node` và `mysql` trên cùng máy. Ảnh terminal số 04 ghi trực tiếp AS-04 `active` và AS-07 `suppressed`. Ảnh Grafana số 06 ghi nhận cả bốn cảnh báo ở trạng thái `firing` theo dữ liệu Prometheus. Grafana phản ánh trạng thái cảnh báo tại Prometheus, còn IH-1 quyết định việc chặn thông báo tại Alertmanager.
 
+![Alertmanager lúc 08:20:55 UTC — AS-04 HostDown chặn AS-07 và hai AS-09 trên vm-db](https://github.com/MayaThao/hkdn-monitoring/blob/767b96c6dd080cfc895be9cfd64ba0b2835bcbc7/monitoring/evidence/21-12-2026/Scrum-113/02-cr1-alertmanager-during-vm3-outage.png?raw=true)
+
+*Minh chứng SCRUM-113 do Đức ghi lúc 08:20:55 UTC (15:20:55 giờ Việt Nam). Alertmanager ghi AS-07 và hai AS-09 (`node`, `mysql`) ở trạng thái `suppressed`, với `Inhibited by` cùng trỏ đến AS-04 `HostDown` của `vm-db`.*
 ### 4. Đối chiếu với 10 ảnh Grafana của Nguyệt
 
 | Giai đoạn | Kết quả quan sát | Minh chứng |
