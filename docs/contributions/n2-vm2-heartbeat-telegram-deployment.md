@@ -91,9 +91,9 @@ Heartbeat Runner sử dụng các thành phần logic được tích hợp từ 
 - `heartbeat_overrides.py`
 - `config.json`
 
-Bộ mã nguồn triển khai trên VM2 gồm 9 file phụ trách tích hợp và triển khai Heartbeat, kết hợp với 12 file logic, cấu hình và kiểm thử từ commit `99d066d` thuộc PR #67.
+Bộ mã nguồn Heartbeat triển khai trên VM2 sử dụng phiên bản RD-2 v0.7 từ commit `88bfe55` thuộc PR #67.
 
-Bộ mã nguồn tích hợp đã được kiểm thử hồi quy trên Windows và Ubuntu với kết quả 149/149 PASS trên mỗi môi trường trước khi triển khai thực tế.
+Bộ mã nguồn Heartbeat đã được kiểm thử hồi quy trên Windows và Ubuntu với kết quả 167/167 PASS trên mỗi môi trường.
 
 ### 3. Giao diện tích hợp Telegram
 
@@ -254,12 +254,12 @@ sudo apt install -y acl
 sudo install -d -o root -g prometheus -m 750 \
     /var/lib/heartbeat
 
-sudo setfacl -m u:suong:--x /var/lib/heartbeat
+sudo setfacl -m u:heartbeat:--x /var/lib/heartbeat
 
-sudo install -d -o suong -g prometheus -m 750 \
+sudo install -d -o heartbeat -g prometheus -m 750 \
     /var/lib/heartbeat/metrics
 
-sudo install -d -o suong -g suong -m 700 \
+sudo install -d -o heartbeat -g heartbeat -m 700 \
     /var/lib/heartbeat/overrides
 ```
 
@@ -397,7 +397,7 @@ Kiểm tra import và cú pháp service:
 
 ```bash
 cd /opt/hkdn-monitoring
-sudo -u suong env PYTHONPATH=/opt/hkdn-monitoring \
+sudo -u heartbeat env PYTHONPATH=/opt/hkdn-monitoring \
     python3 -B -c 'import monitoring.heartbeat.heartbeat_runner as r; print(r.__file__)'
 sudo systemd-analyze verify monitoring/heartbeat/heartbeat-runner.service
 ```
@@ -416,8 +416,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=suong
-Group=suong
+User=heartbeat
+Group=heartbeat
 
 WorkingDirectory=/opt/hkdn-monitoring
 
@@ -477,7 +477,7 @@ systemctl is-active prometheus-node-exporter
 sudo journalctl -u heartbeat-runner --since "2026-12-17 19:19:57" --no-pager
 ```
 
-Kết quả thực tế: WorkingDirectory và cwd của PID 3175 đều là /opt/hkdn-monitoring; User/Group suong, active/running, enabled, NRestarts=0.
+Kết quả xác minh ngày 21/12/2026: WorkingDirectory là `/opt/hkdn-monitoring`, User/Group là `heartbeat:heartbeat`, service active/running, enabled, NRestarts=0 sau reboot.
 
 Trong 5 lần quan sát metrics sau triển khai, heartbeat_status=1, heartbeat_alerting_enabled=1, node_textfile_scrape_error=0; timestamp tăng giữa các lần lấy mẫu. Journal ghi nhận 9 chu kỳ OK liên tiếp sau khi kích hoạt, khoảng 30 giây mỗi chu kỳ cộng thời gian xử lý. Một khoảng lấy mẫu timestamp khoảng 60 giây do bỏ qua một chu kỳ giữa các lần đọc, không ghi nhận lỗi tại chu kỳ đó. Đây là kiểm tra ngắn hạn, không thay thế soak test.
 
@@ -546,7 +546,7 @@ Sau khi cấu hình thông tin xác thực và thống nhất với thành viên
 sudo systemd-run \
     --unit=heartbeat-telegram-test \
     --wait --collect --pipe \
-    -p User=suong \
+    -p User=heartbeat \
     -p WorkingDirectory=/opt/hkdn-monitoring \
     -p EnvironmentFile=/etc/heartbeat/heartbeat.env \
     -p Environment=PYTHONPATH=/opt/hkdn-monitoring \
@@ -593,9 +593,9 @@ Tiêu chí xác nhận:
 - Đã gửi thông báo thử qua Telegram API thực tế và nhận được tin nhắn.
 - Trong môi trường tích hợp cũ, kiểm thử chuỗi trạng thái INCIDENT/RECOVERY giả lập và gửi hai thông báo qua Telegram API thực; kiểm thử retry/chống trùng bằng mock. Không gây sự cố Alertmanager thực trong các ca này.
 - Bộ mã nguồn kết hợp ban đầu: 133/133 PASS; Ubuntu từng phát sinh cảnh báo ResourceWarning khi xử lý HTTPError. Bản sửa thử nghiệm và lần kiểm thử lại dùng để hỗ trợ xác nhận lỗi.
-- Sau cập nhật chính thức của Phi tại 99d066d: Windows và Ubuntu đều 149/149 PASS; kết quả kiểm thử trước triển khai tiếp tục 149/149 PASS, exit code 0, không ResourceWarning/Exception ignored.
+- Sau khi đồng bộ mã nguồn chính thức tại commit `88bfe55` thuộc PR #67, kết quả kiểm thử hồi quy trên Windows và Ubuntu đạt 167/167 PASS.
 - Phối hợp Phi kiểm tra metrics sau HB-5. Kết quả kiểm tra VM2 và VM1 được lưu riêng tại ảnh 25–26. Kiểm thử rule HeartbeatStale do Phi thực hiện không được tính là ca Incident/Recovery của Runner mới.
-- Đã kiểm thử chính sách tự restart bằng lỗi tiến trình trên môi trường cũ. Bản triển khai /opt được xác minh active/enabled nhưng chưa lặp lại phép thử lỗi tiến trình hoặc reboot.
+- Đã kiểm thử lại trên bản triển khai `/opt/hkdn-monitoring` ngày 21/12/2026. Service tự phục hồi sau SIGKILL trong 10,408 giây và tự khởi động sau reboot VM2 trong 16,224 giây.
 
 ### 7. Xác minh Prometheus sau triển khai
 
@@ -877,7 +877,7 @@ Kết quả xác minh sau khi kích hoạt service tại `/opt/hkdn-monitoring`:
 | 12 | Systemd tự phục hồi khi tiến trình gặp lỗi | PASS trên môi trường tích hợp cũ |
 | 13 | Cấu hình tự khởi động cùng hệ thống | Enabled |
 | 14 | Phối hợp HB-5 và kiểm tra metrics sau kiểm thử | PASS |
-| 15 | Hồi quy bộ nguồn tích hợp commit 99d066d trên Windows và Ubuntu | 149/149 PASS mỗi môi trường |
+| 15 | Hồi quy Heartbeat RD-2 v0.7 tại commit `88bfe55` trên Windows và Ubuntu | 167/167 PASS mỗi môi trường |
 | 16 | Hồi quy trước triển khai | 149/149 PASS; không ResourceWarning |
 | 17 | Kiểm tra backup, nguồn tại /opt, quyền truy cập, import và unit | PASS |
 | 18 | Chuyển service từ môi trường tích hợp sang /opt | PASS |
@@ -885,7 +885,7 @@ Kết quả xác minh sau khi kích hoạt service tại `/opt/hkdn-monitoring`:
 | 20 | Phục hồi TESTFS; kiểm tra ghi/đọc và metrics | PASS |
 | 21 | VM1 Prometheus sau triển khai | 9/9 PASS |
 | 22 | Kiểm tra khả năng rollback | PASS (không rollback thật) |
-| 23 | Xác nhận tự khởi động sau reboot trên bản /opt | Chưa kiểm thử lại; service enabled |
+| 23 | Xác nhận tự khởi động sau reboot trên bản /opt | PASS – 16,224 giây |
 | 24 | Kiểm thử rollback toàn bộ trên bản /opt | Chưa thực hiện |
 | 25 | Incident/Recovery thực tế qua runner mới tại /opt | Chưa kiểm thử lại |
 | 26 | Soak test liên tục 24–48 giờ | Chưa thực hiện |
@@ -950,8 +950,12 @@ Kết quả kiểm tra trên Windows: 38 ảnh PNG, không có file rỗng, khô
 
 Đã triển khai thành công Heartbeat trên VM2 tại đường dẫn chuẩn `/opt/hkdn-monitoring`, tích hợp gửi thông báo trực tiếp qua Telegram Bot API và quản lý tiến trình bằng systemd.
 
-Bộ mã nguồn tích hợp được kiểm thử hồi quy với kết quả 149/149 PASS. Kết quả xác minh Prometheus sau triển khai đạt 9/9 PASS, cho thấy hệ thống tiếp tục thu thập metrics Heartbeat và các metrics filesystem được kiểm tra.
+Bộ mã nguồn Heartbeat RD-2 v0.7 tại commit `88bfe55` đạt 167/167 PASS. Kết quả xác minh Prometheus sau triển khai đạt 9/9 PASS, cho thấy hệ thống tiếp tục thu thập metrics Heartbeat và filesystem.
 
 Thông tin xác thực Telegram được quản lý riêng khỏi mã nguồn. Các bản sao lưu và quy trình rollback đã được chuẩn bị, xác minh để hỗ trợ phục hồi khi cần thiết.
 
-Các ca kiểm thử reboot, rollback thực tế và Incident/Recovery trên phiên bản triển khai mới cần được phối hợp thực hiện trong quá trình nghiệm thu hệ thống.
+Đã hoàn thành kiểm thử tự phục hồi sau SIGKILL và tự khởi động sau reboot VM2. Kiểm thử rollback thực tế và Incident/Recovery trên phiên bản triển khai mới cần được phối hợp thực hiện trong quá trình nghiệm thu hệ thống.
+
+## TÀI LIỆU BỔ SUNG SAU REVIEW
+
+Chi tiết các nội dung chỉnh sửa, kết quả kiểm thử và 10 hình ảnh minh chứng bổ sung được trình bày tại [Báo cáo bổ sung sau review PR #77](n2-vm2-heartbeat-pr77-review.md).

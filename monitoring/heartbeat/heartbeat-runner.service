@@ -6,8 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 
-User=suong
-Group=suong
+User=heartbeat
+Group=heartbeat
 
 WorkingDirectory=/opt/hkdn-monitoring
 
