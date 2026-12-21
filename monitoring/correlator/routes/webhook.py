@@ -1,13 +1,11 @@
-
 import logging
 from typing import Any, Callable
 
 from flask import Blueprint, current_app, jsonify, request
 
+from monitoring.correlator.rules import excluded_reason
 from monitoring.correlator.services.payload_parser import parse_alert
-from monitoring.correlator.services.validator import (
-    validate_webhook_payload,
-)
+from monitoring.correlator.services.validator import validate_webhook_payload
 
 
 logger = logging.getLogger(__name__)
@@ -23,9 +21,7 @@ def process_webhook(
     """Process an Alertmanager webhook v4 payload."""
 
     if (locate is None) != (skip_reason is None):
-        raise ValueError(
-            "locate and skip_reason must be provided together"
-        )
+        raise ValueError("locate and skip_reason must be provided together")
 
     alerts = validate_webhook_payload(payload)
     results = []
@@ -46,7 +42,9 @@ def process_webhook(
             })
             continue
 
-        if locate is None:
+        reason = excluded_reason(normalized_alert)
+
+        if reason is None and locate is None:
             logger.info(
                 "Alert normalized: fingerprint=%s alertname=%s "
                 "host=%s scenario=%s status=%s",
@@ -56,7 +54,6 @@ def process_webhook(
                 normalized_alert["scenario"],
                 normalized_alert["status"],
             )
-
             results.append({
                 "index": index,
                 "status": "normalized",
@@ -64,17 +61,18 @@ def process_webhook(
             })
             continue
 
-        location = locate(normalized_alert)
+        location = None
+        if reason is None and locate is not None:
+            location = locate(normalized_alert)
+            if location is None and skip_reason is not None:
+                reason = skip_reason(normalized_alert)
 
         if location is None:
-            reason = skip_reason(normalized_alert)
-
             logger.info(
                 "Alert skipped: fingerprint=%s reason=%s",
                 normalized_alert["fingerprint"],
                 reason,
             )
-
             results.append({
                 "index": index,
                 "status": "skipped",
@@ -141,7 +139,7 @@ def receive_webhook():
             alert_status = alert.get("status")
             if alert_status in ("firing", "resolved"):
                 metrics["correlator_alerts_received"].labels(
-                    status=alert_status
+                    status=alert_status,
                 ).inc()
 
         if status in ("normalized", "located"):
@@ -153,5 +151,9 @@ def receive_webhook():
 
         if status == "located":
             metrics["alerts_located"].inc()
+
+    runtime = current_app.extensions.get("correlation_runtime")
+    if runtime is not None:
+        runtime.ingest_webhook(result["results"])
 
     return jsonify(result), 200

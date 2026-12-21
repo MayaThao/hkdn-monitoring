@@ -51,7 +51,7 @@ RULES = ("R1", "R2", "R3", "R4", "R5")
 
 # Cảnh báo cùng mã tình huống nhưng KHÔNG phải lỗi dịch vụ, không được dùng để kết luận nguyên nhân gốc.
 # MySQLExporterCannotConnect (AS-07, warning): cổng 3306 mở nhưng mysqld_exporter không đăng nhập được,
-# Database vẫn chạy (đặc tả v0.3 mục 4.5). Route C3 không đưa alert này vào dịch vụ; nếu vẫn lọt vào
+# Database vẫn chạy (đặc tả v0.4 mục 4.5). Route C3 không đưa alert này vào dịch vụ; nếu vẫn lọt vào
 # thì chuyển tiếp nguyên dạng, không áp R3.
 EXCLUDED_ALERTNAMES = frozenset({"MySQLExporterCannotConnect"})
 SKIP_EXCLUDED_ALERT = "excluded_alert"
@@ -65,9 +65,10 @@ SEVERITY_RANK = {"critical": 3, "warning": 2, "info": 1}
 
 def _get(alert: Mapping[str, Any], key: str) -> Any:
     value = alert.get(key)
-    if value in (None, ""):
-        value = (alert.get("labels") or {}).get(key)
-    return value
+    if value not in (None, ""):
+        return value
+    labels = alert.get("labels")
+    return labels.get(key) if isinstance(labels, Mapping) else None
 
 
 def _is_firing(alert: Mapping[str, Any]) -> bool:
@@ -121,7 +122,12 @@ def excluded_reason(alert: Mapping[str, Any]) -> Optional[str]:
     Hàm dùng chung: ``find_root_cause()`` gọi trước khi xét R1 – R5; N3-3A (SCRUM-92) gọi trước khi
     đưa cảnh báo vào workflow để cảnh báo này không mở sự cố.
     """
-    return SKIP_EXCLUDED_ALERT if _get(alert, "alertname") in EXCLUDED_ALERTNAMES else None
+    alertname = _get(alert, "alertname")
+    if isinstance(alertname, str) and alertname in EXCLUDED_ALERTNAMES:
+        return SKIP_EXCLUDED_ALERT
+    if _get(alert, "scenario") == "AS-07" and alertname != "MySQLUnavailable":
+        return SKIP_EXCLUDED_ALERT
+    return None
 
 
 def alerts_from_payloads(payloads: Iterable[Mapping[str, Any]]) -> List[Dict[str, Any]]:
