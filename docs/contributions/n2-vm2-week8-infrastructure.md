@@ -176,7 +176,7 @@ Runner chạy bằng user `heartbeat` tại `/opt/hkdn-monitoring`. Khi gặp `U
 | Dịch vụ | VM1 nhận HTTP 200 từ cổng 80 và 9100. Cả hai phép đo Blackbox có `probe_success=1`. Prometheus thu thập 9 metric hệ thống và 5 metric Heartbeat. |
 | Mất kết nối VM1 | Runner tự phục hồi và ghi 7 chu kỳ OK liên tiếp từ 18:04:21 đến 18:07:24 ngày 22/12. |
 | ACL overrides | Đã cấp quyền đi qua thư mục cho user heartbeat. Khi tạo file override, kiểm tra quyền đọc của từng file. |
-| Chế độ cảnh báo | `heartbeat_alerting_enabled` bằng 0 ngày 21/12 và 1 ngày 22/12. Kiểm tra giá trị trước phiên nghiệm thu, chưa xác định nguyên nhân thay đổi. |
+| Chế độ cảnh báo | Tại thời điểm kiểm tra, Heartbeat trên VM2 vẫn sử dụng `config.json` theo khung hoạt động VM1 cũ 16:00–23:00, với khoảng gửi cảnh báo từ 16:15 đến trước 22:50. Do đó, `heartbeat_alerting_enabled` bằng 0 khi đo trước 16:15 ngày 21/12 và bằng 1 khi đo trong khoảng gửi cảnh báo ngày 22/12. Cần cập nhật `config.json` theo khung hoạt động VM1 mới 15:00–00:00, với khoảng gửi cảnh báo từ 15:15 đến trước 23:50 theo RD-2 v0.8 và kiểm tra lại trước phiên nghiệm thu. |
 | Firewall | UFW vẫn inactive. Thống nhất phạm vi truy cập với Phi trước khi áp dụng chính sách mới. |
 | Trạng thái Prometheus | Lúc 18:24:38 ngày 22/12, Task 2 ghi nhận 9/11 target UP. Hai target VM3 cổng 9100 và 9104 DOWN. Trong lần kiểm tra tiếp theo, Phi báo 11/11 target UP. |
 
