@@ -384,11 +384,24 @@ cho Incident của khung hoạt động trước.
 
 ### 9.2. Temporary Overrides
 
+Thư mục mặc định của module heartbeat_overrides.py
+được khai báo bằng DEFAULT_OVERRIDE_DIR:
+
+`/etc/heartbeat`
+
+Trong triển khai trên VM2, heartbeat_runner.py
+truyền OVERRIDE_DIR vào Heartbeat Engine:
+
+`/var/lib/heartbeat/overrides`
+
+Do đó, hai file ngoại lệ thực tế phải đặt
+trong thư mục được Runner sử dụng.
+
 Hai file ngoại lệ được sử dụng:
 
 ```text
-/etc/heartbeat/pause-until
-/etc/heartbeat/active-until
+/var/lib/heartbeat/overrides/pause-until
+/var/lib/heartbeat/overrides/active-until
 ```
 
 | File | Chức năng |
@@ -618,8 +631,8 @@ triển khai trên VM2.
 | `/etc/heartbeat/heartbeat.env` | Lưu BOT_TOKEN và CHAT_ID |
 | `/etc/systemd/system/heartbeat.service` | Cấu hình systemd service |
 | `/var/lib/prometheus/node-exporter/` | Thư mục lưu file metrics |
-| `/etc/heartbeat/pause-until` | Ngoại lệ tạm ngừng cảnh báo |
-| `/etc/heartbeat/active-until` | Ngoại lệ cho phép cảnh báo |
+| `/var/lib/heartbeat/overrides/pause-until` | Ngoại lệ tạm ngừng cảnh báo |
+| `/var/lib/heartbeat/overrides/active-until` | Ngoại lệ cho phép cảnh báo |
 
 Các đường dẫn được sử dụng làm cơ sở phối hợp
 triển khai giữa các thành viên Nhóm 2.
