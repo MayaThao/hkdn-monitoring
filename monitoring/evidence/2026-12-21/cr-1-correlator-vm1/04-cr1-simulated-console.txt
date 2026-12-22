@@ -1,0 +1,9 @@
+[FIRING][CRITICAL] Sự cố máy – vm-db
+Nguyên nhân gốc: vm-db không phản hồi (AS-04)
+Dịch vụ ảnh hưởng: web, db
+Host ảnh hưởng: vm-db
+Đã gộp 1 cảnh báo: HostDown vm-db
+Bắt đầu: 2026-12-21T04:09:10Z
+
+[RESOLVED][CRITICAL] Sự cố máy – vm-db đã khôi phục
+Thời gian gián đoạn: 2 phút 15 giây

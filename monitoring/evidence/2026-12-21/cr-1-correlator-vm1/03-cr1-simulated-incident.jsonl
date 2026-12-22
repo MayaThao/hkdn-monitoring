@@ -1,0 +1,1 @@
+{"incident_id": "incident-1", "opened_at": "2026-12-21T04:09:10.115141+00:00", "rule": "R2", "root_cause": "vm-db", "alerts": [{"fingerprint": "cr1-vm-db-20261221T040910Z", "scenario": "AS-04", "startsAt": "2026-12-21T04:09:10Z", "status": "resolved"}], "notification_times": ["2026-12-21T04:10:10.223956+00:00", "2026-12-21T04:11:25.566732+00:00"], "notifications_sent": 2}
