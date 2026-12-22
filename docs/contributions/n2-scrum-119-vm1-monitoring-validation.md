@@ -92,7 +92,11 @@ truy vấn API, kiểm tra metrics và đối chiếu cấu hình.
 Các phép kiểm tra được ghi nhận vào khoảng 12:00–13:04
 ngày 21/12/2026, theo múi giờ UTC+7.
 
-Khung giờ vận hành thông thường của VM1 là 16:00–23:00.
+Theo lịch vận hành mới của nhóm từ ngày 21/12/2026,
+khung giờ vận hành VM1 là 15:00–00:00 giờ Việt Nam
+(UTC+7, Asia/Ho_Chi_Minh).
+
+Khung giờ thực hiện các phiên đo và kiểm thử là 15:15–23:50.
 Việc thực hiện ngoài khung giờ cần được phối hợp với
 các thành viên liên quan theo quy định dự án.
 
