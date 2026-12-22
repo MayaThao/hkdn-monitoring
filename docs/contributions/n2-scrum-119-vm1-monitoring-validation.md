@@ -99,6 +99,20 @@ các thành viên liên quan theo quy định dự án.
 Cần xác nhận việc phối hợp ngoài khung giờ khi rà soát
 và nghiệm thu báo cáo.
 
+**Cập nhật theo review PR #85 ngày 22/12/2026:**
+
+- Kiểm tra lại mạng, SSH và Tailscale lúc 20:34.
+- Xác nhận đúng unit Alertmanager lúc 20:31.
+- Kiểm tra lại baseline cố định lúc 20:38.
+- Các lần kiểm tra lại nằm trong khung 15:15–23:50.
+- Không thay đổi cấu hình Monitoring hoặc Firewall.
+- Giữ nguyên các nội dung cần xác nhận về UFW, ACL và
+  việc phối hợp ngoài khung giờ của phiên kiểm tra ban đầu.
+
+Ảnh 05 và 07 được thay thế bằng minh chứng ngày 22/12/2026
+nhưng vẫn lưu trong thư mục SCRUM-119 ban đầu để quản lý
+thống nhất toàn bộ minh chứng của nhiệm vụ.
+
 ## 4. Rà soát tài nguyên hệ thống VM1
 
 ### 4.1. Mục đích
@@ -389,11 +403,33 @@ systemctl is-active ssh
 systemctl is-active tailscaled
 
 tailscale ip -4
-tailscale status
 
-ping -c 3 100.96.202.53
-ping -c 3 100.75.248.109
+tailscale status | awk '
+BEGIN {
+    printf "%-18s %-20s %s\n", "IP", "HOSTNAME", "STATUS"
+}
+($1 == "100.88.182.70" && $2 == "vm1-monitoring") ||
+($1 == "100.96.202.53" && $2 == "vm2-webserver") ||
+($1 == "100.75.248.109" && $2 == "vm3-database") {
+    status = $5
+    if (status == "active;" || status == "active") {
+        status = "active"
+        if ($6 == "direct" || $6 == "relay") {
+            status = status " (" $6 ")"
+        }
+    }
+    printf "%-18s %-20s %s\n", $1, $2, status
+}'
+
+ping -c 3 -W 3 100.96.202.53
+ping -c 3 -W 3 100.75.248.109
 ```
+
+Kết quả Tailscale được lọc để chỉ hiển thị địa chỉ IP,
+hostname và trạng thái kết nối của ba VM thuộc dự án.
+
+Không đưa thông tin tài khoản, thiết bị cá nhân hoặc
+endpoint kết nối trực tiếp vào minh chứng công khai.
 
 ### 8.2. Cấu hình mạng VM1
 
@@ -444,11 +480,31 @@ trong phép kiểm tra này.
 Chưa có đủ dữ liệu để đánh giá độ ổn định dài hạn
 hoặc kết luận về chất lượng kết nối trong mọi điều kiện.
 
+**Kết quả kiểm tra lại ngày 22/12/2026 lúc 20:34:37 (UTC+7):**
+
+| Nội dung | VM2 | VM3 |
+|---|---|---|
+| Gói tin gửi | 3 | 3 |
+| Gói tin nhận | 3 | 3 |
+| Packet loss | 0% | 0% |
+| RTT trung bình | 16,590 ms | 6,476 ms |
+| Kiểu kết nối Tailscale | Direct | Direct |
+| Đánh giá | PASS | PASS |
+
+SSH và Tailscale trên VM1 đều ở trạng thái active.
+
+VM2 sử dụng kết nối Direct tại thời điểm kiểm tra lại.
+Đây là kết quả tại thời điểm đo, không thay thế kết quả
+lịch sử ngày 21/12/2026 và không chứng minh độ ổn định dài hạn.
+
+Minh chứng mới chỉ hiển thị thông tin ba VM thuộc dự án,
+không hiển thị tài khoản hoặc thiết bị cá nhân khác.
+
 ### 8.5. Minh chứng
 
 ![05 - Network connectivity validation](../../infra/evidence/21-12-2026/SCRUM-119/05-network-connectivity-validation.png)
 
-**Hình 05. Kết quả kiểm tra mạng, SSH và Tailscale.**
+**Hình 05. Kết quả kiểm tra lại mạng, SSH và Tailscale ngày 22/12/2026; thông tin thiết bị cá nhân đã được loại bỏ.**
 
 ## 9. Kiểm tra Firewall và các cổng dịch vụ
 
@@ -573,29 +629,66 @@ tiếp tục rà soát và thống nhất phương án xử lý.
 
 ```bash
 for service in \
-  prometheus \
-  grafana-server \
-  alertmanager \
-  prometheus-node-exporter \
-  prometheus-blackbox-exporter
+    prometheus.service \
+    grafana-server.service \
+    alertmanager.service \
+    prometheus-node-exporter.service \
+    prometheus-blackbox-exporter.service
 do
-  printf "%-35s " "$service"
-  systemctl is-active "$service"
+    printf "%-45s " "$service"
+    systemctl is-active "$service"
 done
+
+systemctl show alertmanager.service \
+    -p Id \
+    -p LoadState \
+    -p ActiveState \
+    -p SubState
+
+systemctl is-active alertmanager.service
+
+curl -fsS http://localhost:9093/-/healthy
+echo
+
+curl -fsS http://localhost:9093/-/ready
+echo
 ```
+
+Kết quả kiểm tra lại ngày 22/12/2026 lúc 20:31:18 (UTC+7):
 
 | Dịch vụ | Kết quả |
 |---|---|
-| prometheus | active |
-| grafana-server | active |
-| alertmanager | active |
-| prometheus-node-exporter | active |
-| prometheus-blackbox-exporter | active |
+| prometheus.service | active |
+| grafana-server.service | active |
+| alertmanager.service | active |
+| prometheus-node-exporter.service | active |
+| prometheus-blackbox-exporter.service | active |
 
 Tổng kết: **5/5 dịch vụ Monitoring hoạt động**.
 
-Tên systemd unit của Alertmanager trên VM1 là
-`alertmanager.service`.
+Thông tin xác nhận Alertmanager:
+
+| Thuộc tính | Kết quả |
+|---|---|
+| Id | alertmanager.service |
+| LoadState | loaded |
+| ActiveState | active |
+| SubState | running |
+| systemctl is-active | active |
+| Health endpoint | OK |
+| Readiness endpoint | OK |
+
+Tên systemd unit thực tế trên VM1 là `alertmanager.service`.
+
+Ảnh minh chứng 07 ban đầu sử dụng nhầm tên
+`prometheus-alertmanager.service`, dẫn đến kết quả
+inactive đối với unit không được sử dụng trên VM1.
+
+Ảnh 07 đã được thay thế bằng kết quả kiểm tra đúng unit
+ngày 22/12/2026 theo góp ý review PR #85.
+
+Không restart hoặc thay đổi cấu hình Alertmanager
+trong quá trình kiểm tra lại.
 
 ### 10.2. Kiểm tra cấu hình Prometheus
 
@@ -643,7 +736,7 @@ từng Alert Rule.
 
 ![07 - Prometheus configuration validation](../../infra/evidence/21-12-2026/SCRUM-119/07-prometheus-configuration-validation.png)
 
-**Hình 07. Kết quả kiểm tra dịch vụ và cấu hình Prometheus.**
+**Hình 07. Kết quả kiểm tra lại ngày 22/12/2026, xác nhận đúng alertmanager.service, 5/5 dịch vụ active và 17 Alert Rules hợp lệ.**
 
 ## 11. Đối chiếu cấu hình với repository
 
@@ -671,32 +764,117 @@ trong quy trình triển khai cấu hình Prometheus.
 
 ### 11.3. Phương pháp đối chiếu
 
-Sử dụng `git show origin/main` để đọc trực tiếp
-nội dung file thuộc repository baseline.
+Sử dụng commit SHA cố định:
+
+`fdfb03d7858f83c65e0983b4f345ef4a92bd5c08`
+
+Không sử dụng origin/main làm nguồn đối chiếu trực tiếp
+vì tham chiếu này có thể thay đổi sau các lần git fetch.
 
 Không sử dụng nội dung working tree cục bộ trên VM1
 làm nguồn đối chiếu vì working tree còn các thay đổi
 từ những nhiệm vụ trước.
 
-Các lệnh đối chiếu tham chiếu:
+Đọc riêng nội dung repository và cấu hình đang vận hành
+vào các file tạm. Chỉ thực hiện so sánh khi cả hai thao tác
+đọc thành công và nội dung không rỗng.
 
 ```bash
-diff -u \
-  <(git show origin/main:monitoring/prometheus/prometheus.yml) \
-  <(sudo cat /etc/prometheus/prometheus.yml)
+(
+    cd ~/hkdn-monitoring || exit 1
+
+    BASELINE="fdfb03d7858f83c65e0983b4f345ef4a92bd5c08"
+
+    if ! git cat-file -e "${BASELINE}^{commit}"; then
+        echo "ERROR - Baseline commit not found"
+        exit 1
+    fi
+
+    git log -1 --oneline "$BASELINE" || exit 1
+
+    WORKDIR="$(mktemp -d)" || exit 1
+    trap 'rm -rf -- "$WORKDIR"' EXIT
+
+    passed=0
+    total=0
+
+    for file in \
+        prometheus.yml \
+        alert_rules.yml \
+        file_sd/targets.yml
+    do
+        total=$((total + 1))
+
+        repo_file="$WORKDIR/repository-$total"
+        live_file="$WORKDIR/live-$total"
+
+        echo "--- $file ---"
+
+        if ! git show \
+            "${BASELINE}:monitoring/prometheus/${file}" \
+            > "$repo_file"; then
+            echo "ERROR - Cannot read repository file"
+            continue
+        fi
+
+        echo "Repository read: PASS"
+
+        if ! sudo cat "/etc/prometheus/$file" > "$live_file"; then
+            echo "ERROR - Cannot read live file"
+            continue
+        fi
+
+        echo "Live file read: PASS"
+
+        if [[ ! -s "$repo_file" || ! -s "$live_file" ]]; then
+            echo "ERROR - Unexpected empty configuration file"
+            continue
+        fi
+
+        diff -q "$repo_file" "$live_file"
+        result=$?
+
+        case "$result" in
+            0)
+                echo "MATCH - PASS"
+                passed=$((passed + 1))
+                ;;
+            1)
+                echo "DIFFERENT - FAIL"
+                ;;
+            *)
+                echo "ERROR - Comparison failed"
+                ;;
+        esac
+    done
+
+    echo "TOTAL: $passed/$total MATCH"
+
+    if [[ "$passed" -eq 3 && "$total" -eq 3 ]]; then
+        echo "PASS - All configuration files match fixed baseline"
+    else
+        echo "FAIL - Configuration validation incomplete"
+        exit 1
+    fi
+)
 ```
 
-```bash
-diff -u \
-  <(git show origin/main:monitoring/prometheus/alert_rules.yml) \
-  <(sudo cat /etc/prometheus/alert_rules.yml)
-```
+Quy ước đánh giá:
 
-```bash
-diff -u \
-  <(git show origin/main:monitoring/prometheus/file_sd/targets.yml) \
-  <(sudo cat /etc/prometheus/file_sd/targets.yml)
-```
+| Điều kiện | Kết quả |
+|---|---|
+| Hai nguồn đọc thành công và diff trả 0 | MATCH - PASS |
+| diff trả 1 | DIFFERENT - FAIL |
+| Không đọc được một trong hai nguồn | ERROR |
+| File đầu vào rỗng ngoài dự kiến | ERROR |
+| diff trả mã lỗi khác | ERROR |
+
+Việc kiểm tra mã thoát của từng thao tác đọc giúp
+tránh trường hợp so sánh hai đầu vào rỗng và ghi nhận
+kết quả MATCH không chính xác.
+
+Phương pháp chỉ đọc cấu hình, không ghi đè file nguồn.
+Các file tạm được tự động dọn dẹp khi kết thúc.
 
 ### 11.4. Kết quả đối chiếu
 
@@ -707,6 +885,23 @@ diff -u \
 | file_sd/targets.yml | MATCH | PASS |
 
 Tổng kết: **3/3 file cấu hình trùng khớp**.
+
+**Kết quả kiểm tra lại ngày 22/12/2026 lúc 20:38:35 (UTC+7):**
+
+| File | Repository read | Live file read | So sánh |
+|---|---|---|---|
+| prometheus.yml | PASS | PASS | MATCH |
+| alert_rules.yml | PASS | PASS | MATCH |
+| file_sd/targets.yml | PASS | PASS | MATCH |
+
+Tổng kết: **3/3 MATCH với commit baseline cố định**.
+
+Cả hai nguồn của từng file đều được đọc thành công
+trước khi thực hiện đối chiếu.
+
+Kết quả kiểm tra lại được ghi nhận từ terminal.
+Ảnh 08 ngày 21/12/2026 được giữ nguyên vì đã thể hiện
+đúng commit baseline và kết quả đối chiếu ban đầu.
 
 ### 11.5. Kiểm tra File Service Discovery
 
@@ -969,7 +1164,7 @@ từ những nhiệm vụ trước.
 Không thực hiện git pull, git reset --hard hoặc
 git clean trên repository VM1.
 
-Sử dụng origin/main để đối chiếu nội dung cấu hình
+Sử dụng commit baseline cố định để đối chiếu nội dung cấu hình
 mà không thay đổi working tree.
 
 Trên máy Windows, các thay đổi chưa hoàn thành
@@ -992,7 +1187,7 @@ Branch được tạo từ origin/main tại commit fdfb03d.
 | 2 | IPMI sensor timer không đáp ứng điều kiện phần cứng | Vô hiệu hóa timer | Đã xử lý |
 | 3 | UFW trên VM1 inactive | Rà soát chính sách truy cập và thống nhất với trưởng nhóm | Cần xác nhận |
 | 4 | VM2 sử dụng kết nối Tailscale relay | Theo dõi độ trễ và phối hợp khi phát sinh vấn đề | Ghi nhận |
-| 5 | Working tree VM1 còn thay đổi cục bộ | Không ghi đè; đối chiếu trực tiếp origin/main | Đã bảo toàn |
+| 5 | Working tree VM1 còn thay đổi cục bộ | Không ghi đè; đối chiếu theo commit baseline cố định | Đã bảo toàn |
 | 6 | Kiểm tra ngoài khung giờ vận hành thông thường | Xác nhận việc phối hợp với các thành viên liên quan | Cần xác nhận |
 
 Không phát hiện lỗi cú pháp cấu hình Prometheus,
@@ -1125,7 +1320,7 @@ Server trong các giai đoạn tiếp theo.
 - [SCRUM-82 – PR #75: Bảo toàn File SD targets](https://github.com/MayaThao/hkdn-monitoring/pull/75)
 - [SCRUM-102 – PR #74: Heartbeat Prometheus Integration](https://github.com/MayaThao/hkdn-monitoring/pull/74)
 - [SCRUM-104 – PR #77: Heartbeat Deployment](https://github.com/MayaThao/hkdn-monitoring/pull/77)
-- [Repository baseline fdfb03d](https://github.com/MayaThao/hkdn-monitoring/commit/fdfb03d)
+- [Repository baseline fdfb03d](https://github.com/MayaThao/hkdn-monitoring/commit/fdfb03d7858f83c65e0983b4f345ef4a92bd5c08)
 
 ### 18.2. Tài liệu nội bộ repository
 
