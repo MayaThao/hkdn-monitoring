@@ -79,7 +79,25 @@ kiểm tra trạng thái thực tế và thực hiện rollback.
 
 ### 4.3. Tính duy trì
 
-Service sử dụng RemainAfterExit=yes và PartOf=tailscaled.service.
+Service sử dụng các thiết lập:
+
+- Type=oneshot.
+- RemainAfterExit=yes.
+- PartOf=tailscaled.service.
+- TimeoutStartSec=300.
+- Restart=on-failure.
+- RestartSec=30.
+
+Nếu Tailscale chưa sẵn sàng hoặc script thực thi thất bại,
+systemd sẽ thử khởi động lại service sau 30 giây,
+trong phạm vi chính sách giới hạn restart của systemd.
+
+Cơ chế này giúp service tự phục hồi khi lần áp dụng
+luật Firewall ban đầu không thành công.
+
+Việc thêm Restart=on-failure không đồng nghĩa với
+bảo đảm các cổng luôn được bảo vệ trong thời gian
+chờ lần áp dụng luật thành công tiếp theo.
 
 Việc duy trì bảo vệ khi Tailscale tạo lại ts-input
 dựa trên luật raw độc lập thay vì chỉ dựa vào PartOf.
@@ -601,12 +619,44 @@ Kiểm thử lại toàn bộ mục 8.
 
 ### 9.5. Tiêu chí đánh giá
 
+Kiểm tra cấu hình tự phục hồi trên VM3 sau triển khai:
+
+~~~bash
+systemctl show restrict-monitoring-ports-tailscale.service \
+    -p Type \
+    -p Restart \
+    -p RestartUSec \
+    -p NRestarts \
+    -p ActiveState \
+    -p Result
+
+sudo journalctl \
+    -u restrict-monitoring-ports-tailscale.service \
+    --no-pager -n 50
+~~~
+
+Xác nhận Restart=on-failure và thời gian chờ 30 giây.
+
+Kiểm thử tình huống Tailscale chưa sẵn sàng hoặc
+script trả về lỗi trên môi trường kiểm thử phù hợp,
+có sự thống nhất của nhóm.
+
+Xác nhận systemd thử chạy lại service sau thất bại
+và áp dụng luật thành công khi điều kiện đã sẵn sàng.
+
+Kiểm tra nhật ký, số lần restart, ruleset IPv4/IPv6
+và khả năng truy cập từ VM1 và thiết bị ngoài VM1.
+
+Không chủ động gây lỗi Firewall trên hệ thống
+đang vận hành khi chưa có phương án kiểm thử được duyệt.
+
 | Ca kiểm thử | Kết quả yêu cầu |
 |---|---|
 | Chạy lại script | Không phát sinh jump trùng lặp |
 | Restart tailscaled | Ba cổng vẫn bị chặn đối với nguồn khác VM1 |
 | Ngắt và kết nối lại mạng | Luật bảo vệ vẫn có hiệu lực |
 | Reboot VM3 | Service tự khởi động và áp dụng luật |
+| Service thực thi thất bại | systemd thử chạy lại sau 30 giây và phục hồi khi điều kiện sẵn sàng |
 | Kiểm tra VM1 | Các dịch vụ hỗ trợ vẫn truy cập được |
 | Prometheus | 11/11 target UP sau khi hệ thống ổn định |
 

@@ -626,6 +626,21 @@ Service mới sử dụng:
 - After=tailscaled.service ufw.service.
 - PartOf=tailscaled.service.
 - TimeoutStartSec=300.
+- Restart=on-failure.
+- RestartSec=30.
+
+Theo góp ý bổ sung tại PR #87, service được cấu hình
+thử chạy lại sau 30 giây nếu script thực thi thất bại.
+
+Cơ chế này xử lý trường hợp Tailscale chưa sẵn sàng
+khi service được kích hoạt lần đầu.
+
+Việc tự thử lại chịu sự quản lý của systemd và không
+bảo đảm Firewall đã có hiệu lực trong khoảng thời gian
+trước lần áp dụng thành công.
+
+Khả năng tự phục hồi cần được xác minh bằng kiểm thử
+thực tế sau khi triển khai.
 
 Script kiểm tra interface và địa chỉ Tailscale
 trước khi tiếp tục xử lý ruleset.
@@ -766,6 +781,7 @@ Các mục dưới đây chưa thực hiện tại thời điểm lập báo cá
 | FW-23 | Kiểm tra kết nối từ VM1 sau restart và thay đổi mạng | Các dịch vụ hỗ trợ vẫn hoạt động | PENDING |
 | FW-24 | Prometheus sau restart và thay đổi mạng | 11/11 UP sau khi ổn định | PENDING |
 | FW-25 | Đối chiếu luật raw và bộ đếm DROP | Phù hợp với kết quả kiểm thử | PENDING |
+| FW-26 | Kiểm thử tự phục hồi khi service thực thi thất bại | Thử chạy lại sau 30 giây và phục hồi khi Tailscale sẵn sàng | PENDING |
 
 Đối với các cổng dự kiến bị chặn, cần xác minh tình trạng
 kết nối mạng và dịch vụ, đồng thời đối chiếu luật và bộ đếm
