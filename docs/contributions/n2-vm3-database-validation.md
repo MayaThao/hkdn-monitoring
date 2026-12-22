@@ -12,6 +12,7 @@
 | Máy chủ | VM3 – Database Server |
 | Hostname | vm3-database |
 | Ngày rà soát | 21/12/2026 |
+| Ngày cập nhật theo review | 22/12/2026 |
 | Trạng thái | Đang thực hiện – Chờ review và triển khai Firewall |
 
 ## 2. Mục tiêu
@@ -96,6 +97,7 @@ minh chứng hoàn thành phiên đo chính thức.
 
 Kiểm thử truy cập IPv4 được thực hiện lại lúc 15:16:22.
 Kiểm thử IPv6 và VM2 được xác minh lúc 15:23:39.
+Cổng 3306 IPv4 được kiểm tra lại lúc 17:06:37 trong SCRUM-121.
 
 Các hoạt động triển khai và kiểm thử gây ảnh hưởng dịch vụ
 chỉ thực hiện sau khi PR được duyệt, trong khung giờ quy định
@@ -167,11 +169,11 @@ Tailscale IPv6 của VM3:
 | Kết nối SSH từ máy Windows | Đang hoạt động |
 | Tailscale peer VM1 | active |
 
-Thông tin máy Windows thực hiện kiểm tra:
+Máy Windows được sử dụng để quản trị và kiểm tra kết nối
+trong phạm vi công việc được giao.
 
-- Hostname: LAPTOP-040GCU3N.
-- Tailscale IPv4: 100.111.65.56.
-- Tailscale IPv6: fd7a:115c:a1e0::272b:4139.
+Tên thiết bị và địa chỉ Tailscale của máy cá nhân
+không được công bố trong báo cáo.
 
 ### 7.3. Minh chứng
 
@@ -270,7 +272,7 @@ yêu cầu bảo mật.
 
 ### 10.1. Hiện trạng UFW
 
-Thời điểm rà soát ban đầu: 13:40 – 13:47 ngày 21/12/2026.
+Thời điểm rà soát ban đầu: 13:40 - 13:47 ngày 21/12/2026.
 
 | Nội dung | Kết quả |
 |---|---|
@@ -285,31 +287,60 @@ Các rule hiện hành gồm:
 - Cho phép VM1 truy cập TCP 3306.
 - Cho phép VM1 truy cập TCP 9100.
 - Cho phép VM1 truy cập TCP 9104.
-- Có thêm rule TCP 3306 cho IP Tailscale 100.112.38.8.
+- Có thêm rule TCP 3306 cho một thiết bị ngoài VM1.
 
-IP 100.112.38.8 thuộc thiết bị của thành viên Du.
+Địa chỉ IP của thiết bị cá nhân không được công bố.
 
-Rule bổ sung này cần được rà soát cùng yêu cầu kiểm thử AS-08
-và chính sách AC24.
+Rule bổ sung liên quan đến việc phối hợp kiểm thử AS-08
+với thành viên Du.
 
-Chưa thực hiện gỡ rule khi chưa có xác nhận phối hợp.
+Cần thống nhất phương án thực hiện AS-08 và loại bỏ
+rule không còn phù hợp với chính sách AC24.
+
+Chưa ghi nhận việc gỡ rule này trên VM3.
 
 ### 10.2. Hiện trạng iptables IPv4
 
-Thứ tự xử lý tại INPUT chuyển qua chain ts-input trước các
-chain xử lý UFW.
+Thứ tự xử lý tại INPUT chuyển qua chain ts-input
+trước các chain xử lý UFW.
 
-Trong ts-input tồn tại:
+Trong lần rà soát ban đầu ngày 21/12/2026,
+chain ts-input có các luật:
 
-- Rule ACCEPT TCP 3306 từ VM1.
-- Rule DROP TCP 3306 đối với nguồn Tailscale khác.
-- Rule ACCEPT chung đối với lưu lượng từ tailscale0.
+- ACCEPT TCP 3306 từ VM1.
+- DROP TCP 3306 đối với nguồn Tailscale khác.
+- ACCEPT chung đối với lưu lượng từ tailscale0.
 
-Chính sách giới hạn riêng chỉ áp dụng cổng 3306,
-chưa mở rộng đến cổng 9100 và 9104.
+Chính sách giới hạn riêng chưa được mở rộng
+đến các cổng 9100 và 9104.
 
-Vì vậy, chỉ kiểm tra danh sách rule UFW không đủ để xác nhận
-exporter được giới hạn truy cập đúng theo yêu cầu.
+Tuy nhiên, tại thời điểm kiểm tra lại lúc 17:02
+ngày 21/12/2026 trong SCRUM-121, thứ tự luật
+được ghi nhận như sau:
+
+| Vị trí | Luật |
+|---|---|
+| 1 | ACCEPT lưu lượng loopback |
+| 2 | ACCEPT chung từ tailscale0 |
+| 3 | ACCEPT TCP 3306 từ VM1 |
+| 4 | DROP TCP 3306 từ nguồn Tailscale khác |
+
+Luật ACCEPT chung đứng trước luật DROP cổng 3306.
+
+Do đó, lưu lượng phù hợp với luật ACCEPT chung
+có thể được chấp nhận trước khi đến luật giới hạn MySQL.
+
+Service restrict-mysql-tailscale vẫn ở trạng thái
+active (exited), nhưng thứ tự luật không còn phù hợp.
+
+Kết quả này được ghi nhận tại ảnh 05a và mục liên quan
+trong [PR #93 - SCRUM-121](https://github.com/MayaThao/hkdn-monitoring/pull/93).
+
+Không thể chỉ dựa vào trạng thái service hoặc sự tồn tại
+của luật DROP để xác nhận chính sách truy cập có hiệu lực.
+
+Đây là căn cứ để chuyển cơ chế chặn lưu lượng Tailscale
+không phải VM1 sang bảng raw, chain PREROUTING.
 
 ### 10.3. Hiện trạng ip6tables
 
@@ -328,30 +359,65 @@ Cần bổ sung chính sách IPv6 tương ứng với IPv4.
 
 ### 11.1. Kiểm thử IPv4 VM3
 
-Thời gian thực hiện lại: 15:16:22 ngày 21/12/2026.
+Nguồn kiểm thử là máy Windows có kết nối Tailscale
+và không phải VM1 Monitoring.
 
-Nguồn kiểm thử:
-
-- Máy Windows LAPTOP-040GCU3N.
-- Tailscale IPv4: 100.111.65.56.
-- Không phải VM1 Monitoring.
+Thông tin định danh và địa chỉ IP máy cá nhân
+không được đưa vào báo cáo công khai.
 
 Địa chỉ đích: 100.75.248.109.
+
+#### Kết quả lúc 15:16:22 ngày 21/12/2026
 
 | Cổng | Kết quả thực tế | Đánh giá |
 |---|---|---|
 | 3306 | BLOCKED OR TIMEOUT | Không thiết lập được kết nối |
-| 9100 | ACCESSIBLE | Chưa đạt yêu cầu giới hạn truy cập |
-| 9104 | ACCESSIBLE | Chưa đạt yêu cầu giới hạn truy cập |
+| 9100 | ACCESSIBLE | Chưa đạt AC24 |
+| 9104 | ACCESSIBLE | Chưa đạt AC24 |
 
-Kết quả xác nhận máy ngoài VM1 vẫn có thể truy cập hai cổng
-exporter qua IPv4.
+Kết quả xác nhận máy ngoài VM1 vẫn có thể truy cập
+hai cổng exporter qua IPv4.
 
-Việc không kết nối được cổng 3306 chỉ xác nhận kết quả đối với
-nguồn và thời điểm kiểm thử, không chứng minh toàn bộ chính sách
-kiểm soát truy cập đã đạt.
+Việc không kết nối được cổng 3306 chỉ phản ánh
+nguồn và thời điểm kiểm thử cụ thể.
 
 ![Ảnh 05b - Kiểm thử IPv4 trước khi sửa](../../infra/evidence/21-12-2026/SCRUM-120/05b-firewall-access-test-before-fix.png)
+
+#### Kết quả bổ sung lúc 17:06:37 ngày 21/12/2026
+
+Trong quá trình thực hiện SCRUM-121, tiến hành
+kiểm tra lại cổng MySQL từ máy ngoài VM1.
+
+| Nội dung | Kết quả |
+|---|---|
+| Địa chỉ đích | 100.75.248.109 |
+| Cổng | 3306/TCP |
+| Nguồn kiểm thử | Máy Windows ngoài VM1 |
+| Kết quả | ACCESSIBLE |
+| Đánh giá AC24 | FAIL |
+
+Kết quả terminal ghi nhận:
+
+> Port 3306: ACCESSIBLE
+>
+> FAIL - Non-VM1 source can establish TCP connection
+
+Kết quả tham chiếu mục 7.5 của
+[PR #93 - SCRUM-121](https://github.com/MayaThao/hkdn-monitoring/pull/93).
+
+Cổng 9100 và 9104 không được kiểm thử lại
+trong lần kiểm tra lúc 17:06.
+
+Kết quả chỉ xác nhận khả năng thiết lập kết nối TCP
+đến MySQL, không chứng minh đăng nhập hoặc truy cập
+dữ liệu MySQL thành công.
+
+Kết hợp với thứ tự luật được ghi nhận lúc 17:02,
+cơ chế giới hạn hiện hành không bảo đảm chặn
+ổn định nguồn truy cập ngoài VM1.
+
+Giữ nguyên kết quả lịch sử lúc 15:16 và bổ sung
+kết quả lúc 17:06 để phản ánh đúng diễn biến thực tế.
 
 ### 11.2. Kiểm thử IPv6 VM3
 
@@ -404,16 +470,26 @@ Kết quả được ghi nhận để phối hợp với Sương xử lý.
 
 ### 11.4. Kết luận hiện trạng
 
-VM3 chưa đáp ứng phần yêu cầu giới hạn cổng exporter của
-NFR-10 và AC24.
+VM3 chưa đáp ứng yêu cầu giới hạn truy cập
+của NFR-10 và AC24.
 
-Nguyên nhân được xác định từ sự kết hợp giữa:
+Các vấn đề đã ghi nhận:
 
-- Các luật UFW cho phép VM1.
-- Thứ tự xử lý chain ts-input.
-- Rule ACCEPT chung đối với giao diện Tailscale.
-- Việc thiếu luật giới hạn riêng đối với exporter.
-- Việc thiếu chính sách giới hạn tương ứng trên IPv6.
+- Cổng 9100 và 9104 truy cập được từ máy ngoài VM1
+  qua IPv4 và IPv6.
+- Cổng 3306 IPv4 truy cập được từ máy ngoài VM1
+  trong lần kiểm tra lúc 17:06 ngày 21/12/2026.
+- Luật ACCEPT chung của Tailscale đứng trước luật
+  giới hạn MySQL trong lần rà soát lúc 17:02.
+- Chính sách giới hạn IPv6 chưa đầy đủ.
+- Trạng thái active của service Firewall cũ
+  không bảo đảm thứ tự luật luôn chính xác.
+
+Cần bổ sung cơ chế bảo vệ độc lập với thứ tự luật
+trong chain ts-input.
+
+Phương án mới chưa được triển khai tại thời điểm
+cập nhật báo cáo ngày 22/12/2026.
 
 ## 12. Sao lưu cấu hình Firewall
 
@@ -470,15 +546,27 @@ Không thay đổi bind-address MySQL để mở thêm listener IPv6.
 
 ### 13.3. Nguyên tắc triển khai
 
-- Thực hiện qua PR trước khi áp dụng trên VM.
+- Thực hiện qua PR trước khi áp dụng trên VM3.
+- Sử dụng bảng raw, chain PREROUTING cho IPv4 và IPv6.
+- Sử dụng chain riêng HKDN-MONITOR-RAW để chặn
+  lưu lượng từ tailscale0 có nguồn ngoài VM1.
+- Giới hạn luật raw vào ba cổng TCP cần bảo vệ
+  và các địa chỉ đích cục bộ của VM3.
+- Giữ chain HKDN-MONITOR tại bảng filter, chain INPUT.
+- Không chèn jump mới vào ts-input.
 - Không flush toàn bộ cấu hình Firewall.
 - Giữ nguyên các luật không liên quan.
-- Sử dụng chain riêng HKDN-MONITOR.
-- Đảm bảo ACCEPT nguồn VM1 trước DROP đối với các cổng được bảo vệ.
-- Kiểm tra cả IPv4 và IPv6 trước khi áp dụng.
+- Giữ nguyên SSH và khả năng truy cập qua loopback.
+- Kiểm tra bốn ruleset raw/filter của IPv4 và IPv6.
 - Hạn chế tạo jump trùng lặp khi chạy lại.
-- Không thay đổi SSH và chính sách loopback.
-- Có quy trình chuyển đổi service cũ và rollback.
+- Có hướng dẫn chuyển đổi service cũ và rollback.
+- Kiểm thử restart Tailscale, thay đổi mạng và reboot.
+
+Phương án raw được lựa chọn thay cho systemd timer
+để không phụ thuộc vào lần chạy định kỳ tiếp theo
+khi Tailscale thay đổi thứ tự luật.
+
+Khả năng duy trì thực tế vẫn phải được kiểm thử.
 
 ## 14. Xây dựng mã nguồn Firewall
 
@@ -503,20 +591,29 @@ Các file mới:
 - [restrict-monitoring-ports-tailscale.service](../../monitoring/firewall/restrict-monitoring-ports-tailscale.service)
 - [Hướng dẫn triển khai và rollback](../../monitoring/firewall/README.md)
 
-Script hỗ trợ:
+| Bảng | Chain cha | Chain quản lý |
+|---|---|---|
+| raw | PREROUTING | HKDN-MONITOR-RAW |
+| filter | INPUT | HKDN-MONITOR |
+
+Các chức năng của script:
 
 | Chức năng | Trạng thái mã nguồn |
 |---|---|
-| Kiểm tra đúng hostname VM3 | Đã xây dựng |
+| Kiểm tra hostname VM3 | Đã xây dựng |
 | Kiểm tra địa chỉ Tailscale | Đã xây dựng |
-| Kiểm tra interface và chain Firewall | Đã xây dựng |
-| Xử lý IPv4 và IPv6 | Đã xây dựng |
-| Giới hạn ba cổng dịch vụ | Đã xây dựng |
+| Kiểm tra interface tailscale0 | Đã xây dựng |
+| Bảo vệ ba cổng qua raw PREROUTING | Đã cập nhật |
+| Hỗ trợ IPv4 và IPv6 | Đã xây dựng |
+| Kiểm tra raw/filter ruleset | Đã cập nhật |
 | Chế độ --check | Đã xây dựng |
 | Chế độ --apply | Đã xây dựng |
 | Hạn chế jump trùng lặp | Đã xây dựng |
+| Kiểm tra thứ tự jump tại raw PREROUTING | Đã xây dựng |
 
-Các chức năng trên mới được đánh giá ở mức mã nguồn.
+Phương án mới không cần chèn jump vào ts-input.
+
+Các chức năng trên được ghi nhận ở mức mã nguồn.
 Chưa xác nhận hành vi thực tế trên VM3.
 
 ### 14.3. Quản lý systemd
@@ -528,14 +625,24 @@ Service mới sử dụng:
 - Wants=tailscaled.service.
 - After=tailscaled.service ufw.service.
 - PartOf=tailscaled.service.
+- TimeoutStartSec=300.
 
-Cơ chế khởi động được hiệu chỉnh để chờ interface, chain
-và địa chỉ Tailscale sẵn sàng.
+Script kiểm tra interface và địa chỉ Tailscale
+trước khi tiếp tục xử lý ruleset.
 
-TimeoutStartSec được cập nhật từ 120 lên 300 giây.
+Không sử dụng sự tồn tại hoặc thứ tự của ts-input
+làm điều kiện duy nhất để bảo vệ các cổng dịch vụ.
 
-Việc tự áp dụng sau reboot hoặc restart Tailscale phải được
-xác nhận bằng kiểm thử thực tế.
+PartOf hỗ trợ quản lý vòng đời service khi Tailscale
+được restart thông qua systemd.
+
+Tuy nhiên, PartOf không bảo đảm service được gọi lại
+trong mọi trường hợp Tailscale tự điều chỉnh luật.
+
+Luật raw được bổ sung để xử lý hạn chế này.
+
+Chưa kết luận đạt tính duy trì cho đến khi hoàn thành
+kiểm thử restart Tailscale, thay đổi mạng và reboot.
 
 ### 14.4. Kiểm tra mã nguồn
 
@@ -543,23 +650,28 @@ xác nhận bằng kiểm thử thực tế.
 |---|---|
 | Branch | Đúng |
 | Định dạng UTF-8 | Đã chuẩn bị |
-| Line endings LF | PASS |
+| Line endings LF | Được yêu cầu cho script và service |
 | Bash syntax | PASS |
 | Git whitespace check | PASS |
-| Ruleset thực tế trên VM3 | PENDING |
-| Kiểm tra systemd-analyze verify | PENDING |
+| Ruleset raw/filter thực tế trên VM3 | PENDING |
+| systemd-analyze verify trên VM3 | PENDING |
+| Kiểm thử truy cập sau triển khai | PENDING |
 
-Bash syntax được kiểm tra bằng Git Bash trên Windows với
-tham số `-n`, không thực thi script Firewall.
+Bash syntax được kiểm tra bằng Git Bash trên Windows
+với tham số `-n`, không thực thi script Firewall.
 
-Tại thời điểm 15:40:19 ngày 21/12/2026, mã nguồn ban đầu
-được kiểm tra và ghi nhận minh chứng.
+Ảnh 06 ghi nhận lần kiểm tra mã nguồn ban đầu
+lúc 15:40 ngày 21/12/2026.
 
-Sau đó, cơ chế startup readiness được cải thiện và cú pháp
-Bash được kiểm tra lại thành công lúc 15:46:27.
+Phiên bản mã nguồn bổ sung raw PREROUTING
+được chuẩn bị và kiểm tra cú pháp thành công
+ngày 22/12/2026 theo góp ý tại PR #87.
 
-Ảnh 06 phản ánh phiên bản kiểm tra mã nguồn ban đầu.
-Cấu hình timeout cuối cùng của service là 300 giây.
+README được cập nhật các câu lệnh triển khai,
+kiểm thử IPv4/IPv6 và rollback cụ thể.
+
+Ảnh 06 là minh chứng lịch sử, không dùng để khẳng định
+phiên bản Firewall mới đã được triển khai thành công.
 
 ![Ảnh 06 - Kiểm tra mã nguồn Firewall](../../infra/evidence/21-12-2026/SCRUM-120/06-firewall-source-validation.png)
 
@@ -602,7 +714,9 @@ Tài liệu chi tiết:
 9. Enable service mới, disable service cũ.
 10. Dọn các luật MySQL cũ theo quy trình chuyển đổi.
 11. Kiểm thử lại sau triển khai.
-12. Reboot VM3 và xác minh tính duy trì.
+12. Restart Tailscale và kiểm tra lại các cổng.
+13. Tắt/bật mạng và kiểm tra tính duy trì.
+14. Reboot VM3 và xác minh lại toàn bộ kết nối.
 
 ### 16.2. Điều kiện rollback
 
@@ -645,6 +759,13 @@ Các mục dưới đây chưa thực hiện tại thời điểm lập báo cá
 | FW-16 | Kiểm tra kết nối sau reboot | Đúng chính sách truy cập | PENDING |
 | FW-17 | Prometheus sau reboot | 11/11 UP | PENDING |
 | FW-18 | Phối hợp kiểm tra truy cập từ VM2 | Đúng phạm vi TC40 | PENDING |
+| FW-19 | Restart tailscaled trên VM3 | Luật raw IPv4/IPv6 vẫn bảo vệ đúng chính sách | PENDING |
+| FW-20 | Kiểm tra ba cổng từ Windows sau restart Tailscale | Không kết nối được qua IPv4/IPv6 | PENDING |
+| FW-21 | Tắt/bật kết nối mạng VM3 | Chính sách Firewall vẫn được duy trì | PENDING |
+| FW-22 | Kiểm tra ba cổng từ Windows sau kết nối lại mạng | Không kết nối được qua IPv4/IPv6 | PENDING |
+| FW-23 | Kiểm tra kết nối từ VM1 sau restart và thay đổi mạng | Các dịch vụ hỗ trợ vẫn hoạt động | PENDING |
+| FW-24 | Prometheus sau restart và thay đổi mạng | 11/11 UP sau khi ổn định | PENDING |
+| FW-25 | Đối chiếu luật raw và bộ đếm DROP | Phù hợp với kết quả kiểm thử | PENDING |
 
 Đối với các cổng dự kiến bị chặn, cần xác minh tình trạng
 kết nối mạng và dịch vụ, đồng thời đối chiếu luật và bộ đếm
@@ -661,7 +782,7 @@ Firewall để phân biệt timeout do Firewall với lỗi mạng.
 | Failed systemd units | 0 tại thời điểm rà soát |
 | Kiểm tra cấu hình MySQL | Hoàn thành |
 | Rà soát chính sách Firewall | Hoàn thành |
-| Kiểm thử IPv4 trước khi sửa | Hoàn thành |
+| Kiểm thử IPv4 trước khi sửa | Hoàn thành, xác nhận chưa đạt AC24 |
 | Kiểm thử IPv6 trước khi sửa | Hoàn thành |
 | Kiểm tra bổ sung VM2 | Hoàn thành, ghi nhận vấn đề |
 | Sao lưu Firewall ban đầu | Hoàn thành |
@@ -671,7 +792,10 @@ Firewall để phân biệt timeout do Firewall với lỗi mạng.
 | Triển khai Firewall trên VM3 | PENDING |
 | Kiểm thử sau triển khai | PENDING |
 | Kiểm thử tính duy trì sau reboot | PENDING |
-| Xác nhận yêu cầu giới hạn truy cập AC24 | PENDING |
+| Kiểm thử restart Tailscale | PENDING |
+| Kiểm thử thay đổi trạng thái mạng | PENDING |
+| AC24 tại hiện trạng trước khi sửa | FAIL |
+| Xác nhận AC24 sau triển khai Firewall mới | PENDING |
 
 ## 19. Danh sách minh chứng
 
@@ -707,6 +831,12 @@ Không phát hiện failed systemd unit trong lần rà soát.
 Tuy nhiên, kiểm thử truy cập từ Windows xác nhận cổng 9100
 và 9104 của VM3 có thể được truy cập qua cả IPv4 và IPv6,
 chưa đáp ứng yêu cầu giới hạn nguồn truy cập của AC24.
+
+Lần kiểm tra bổ sung lúc 17:06 ngày 21/12/2026
+cũng xác nhận cổng 3306 IPv4 truy cập được từ máy ngoài VM1.
+
+Phương án khắc phục đã được cập nhật theo hướng sử dụng
+raw PREROUTING độc lập với thứ tự luật ts-input.
 
 Script và systemd service mới đã được xây dựng để khắc phục
 vấn đề này. Mã nguồn đã vượt qua kiểm tra cú pháp Bash,
