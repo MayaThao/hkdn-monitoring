@@ -322,9 +322,28 @@ là minh chứng đã kiểm thử thành công khung giờ mới.
 | pause-until | Tạm ngừng gửi cảnh báo | Không vượt quá 23:00 cùng ngày tạo file |
 | active-until | Cho phép gửi ngoài khung | Tối đa 48 giờ tính từ mtime của file |
 
-Thư mục mặc định trong module xử lý:
+Thư mục mặc định của module heartbeat_overrides.py:
+
+`DEFAULT_OVERRIDE_DIR = Path("/etc/heartbeat")`
+
+Tuy nhiên, heartbeat_runner.py truyền tham số:
+
+`OVERRIDE_DIR = "/var/lib/heartbeat/overrides"`
+
+Runner sử dụng override_dir=OVERRIDE_DIR khi khởi tạo
+Heartbeat Engine.
+
+Vì vậy, thư mục sử dụng thực tế trên VM2 là:
 
 `/var/lib/heartbeat/overrides/`
+
+Hai file ngoại lệ phải được đặt tại:
+
+- `/var/lib/heartbeat/overrides/pause-until`
+- `/var/lib/heartbeat/overrides/active-until`
+
+Không sử dụng /etc/heartbeat làm nơi đặt hai file
+ngoại lệ trong cấu hình triển khai Runner hiện hành.
 
 Nếu cả hai ngoại lệ cùng có hiệu lực,
 pause-until được ưu tiên.
@@ -434,13 +453,23 @@ Các tham số bổ sung trong mã nguồn v0.7:
 Các tham số trên được khai báo trong mã nguồn,
 không phải trường bổ sung trong config.json.
 
-Đặc tả RD-2 v0.7 ghi T_SEND = 15 giây ở trạng thái
-Draft, trong khi commit 88bfe55 sử dụng timeout
-sendMessage là 10 giây.
+Đặc tả RD-2 v0.7 quy định T_SEND = 15 giây
+là giới hạn thời gian giao thông báo.
 
-Cần thống nhất sự khác biệt này trước nghiệm thu
-chính thức. SCRUM-103 chỉ ghi nhận hiện trạng,
-không thay đổi mã nguồn hoặc thông số vận hành.
+Timeout của lời gọi Telegram sendMessage tại
+commit 88bfe55 là 10 giây.
+
+Hai giá trị không mâu thuẫn vì timeout sendMessage
+10 giây nằm trong giới hạn T_SEND = 15 giây.
+
+Cần phân biệt timeout của một lần gọi API
+với thời gian giao thông báo thực tế.
+
+Việc đáp ứng T_SEND cần được xác nhận bằng
+kết quả đo theo tiêu chí nghiệm thu tương ứng.
+
+SCRUM-103 không thay đổi mã nguồn
+hoặc thông số Telegram hiện hành.
 
 ### 6.3. Quy tắc điều chỉnh cấu hình
 
@@ -462,12 +491,19 @@ Ngưỡng hiện tại là 90 giây, tương ứng
 
 ### 6.4. Cấu hình ngoại lệ lịch hoạt động
 
-Thư mục mặc định trong module:
+Thư mục mặc định trong heartbeat_overrides.py:
 
-`/var/lib/heartbeat/overrides/`
+`DEFAULT_OVERRIDE_DIR = Path("/etc/heartbeat")`
 
-Runner tại commit 88bfe55 truyền OVERRIDE_DIR
-riêng cho Heartbeat Engine.
+Runner tại commit 88bfe55 khai báo:
+
+`OVERRIDE_DIR = "/var/lib/heartbeat/overrides"`
+
+Giá trị OVERRIDE_DIR được truyền thông qua tham số
+override_dir khi khởi tạo Heartbeat Engine.
+
+Thư mục mặc định của module chỉ được sử dụng
+khi không có đường dẫn khác được truyền vào.
 
 Thư mục overrides triển khai trên VM2 theo
 PR #77 là /var/lib/heartbeat/overrides/.
@@ -805,9 +841,6 @@ Việc merge mã nguồn không đồng nghĩa Alert Rules
 
 Trước khi triển khai, cần xác nhận commit hiện tại
 chứa các thay đổi đã được phê duyệt và kiểm thử lại.
-
-Tại thời điểm rà soát ngày 20/12/2026,
-Alert Rules mới chưa được triển khai live.
 
 ### 8.4. Kiểm tra mã nguồn Alert Rule
 
@@ -2117,14 +2150,83 @@ Nếu bất kỳ kiểm tra nào thất bại, dừng triển khai.
 Đối chiếu hash candidate với phiên bản đã được kiểm thử
 và phê duyệt.
 
-Chuẩn bị file staging trong cùng thư mục đích.
-Kiểm tra nội dung, quyền truy cập và hash của file staging.
+Chuẩn bị file staging trong cùng thư mục đích
+với Alert Rules đang vận hành.
+
+Khôi phục các bước staging từ commit 46838f6,
+đồng thời chuẩn hóa chủ sở hữu root:root
+và quyền truy cập 0644.
+
+Chỉ thực hiện sau khi các điều kiện triển khai,
+kiểm tra backup và phê duyệt candidate đều đạt.
+
+```bash
+(
+    set -e
+
+    : "${BACKUP_DIR:?BACKUP_DIR must be set}"
+    : "${CANDIDATE:?CANDIDATE must be set}"
+
+    LIVE_RULES="/etc/prometheus/alert_rules.yml"
+
+    sudo test -f "$BACKUP_DIR/alert_rules.yml.before"
+    sudo test -s "$CANDIDATE"
+
+    sudo cmp "$LIVE_RULES" "$BACKUP_DIR/alert_rules.yml.before"
+
+    sudo promtool check rules "$CANDIDATE"
+
+    STAGED_RULES="$(sudo mktemp /etc/prometheus/.alert_rules.yml.XXXXXX)"
+
+    trap 'sudo rm -f -- "$STAGED_RULES"' EXIT
+
+    sudo cp "$CANDIDATE" "$STAGED_RULES"
+
+    sudo chown root:root "$STAGED_RULES"
+    sudo chmod 0644 "$STAGED_RULES"
+
+    sudo stat -c '%U:%G %a %n' "$STAGED_RULES"
+
+    sudo promtool check rules "$STAGED_RULES"
+
+    sudo cmp "$CANDIDATE" "$STAGED_RULES"
+
+    sudo sha256sum "$CANDIDATE" "$STAGED_RULES"
+
+    sudo cmp "$LIVE_RULES" "$BACKUP_DIR/alert_rules.yml.before"
+
+    sudo mv -T "$STAGED_RULES" "$LIVE_RULES"
+)
+```
+
+Ý nghĩa các bước:
+
+- mktemp tạo file staging trong cùng thư mục đích.
+- cp sao chép candidate vào staging.
+- chown thiết lập chủ sở hữu root:root.
+- chmod thiết lập quyền 0644.
+- promtool kiểm tra tính hợp lệ của Alert Rules.
+- cmp xác nhận staging khớp nội dung candidate.
+- sha256sum ghi nhận hash candidate và staging.
+- cmp lần cuối phát hiện thay đổi của file live
+  kể từ thời điểm sao lưu.
+- mv -T thay thế file live sau khi các kiểm tra thành công.
+
+Khối lệnh sử dụng set -e để dừng khi một bước thất bại.
+File staging còn tồn tại được dọn dẹp khi kết thúc.
 
 Chỉ thay thế file live khi đã xác nhận:
 
 - File đang vận hành không thay đổi kể từ lúc sao lưu.
 - File staging khớp candidate đã được kiểm thử.
 - Không có thay đổi đồng thời trong phạm vi triển khai.
+
+Staging và cmp không thay thế yêu cầu phối hợp
+để ngăn các phiên cập nhật đồng thời.
+
+Nếu khối lệnh thất bại, không tiếp tục reload.
+Kiểm tra trạng thái file live và xác định
+có cần rollback theo mục 12 hay không.
 
 Sau khi áp dụng Alert Rules, kiểm tra:
 
@@ -2214,7 +2316,7 @@ Chi tiết tham chiếu
 |---|---|
 | Lỗi trong giai đoạn áp dụng bằng setup-monitoring.sh --deploy | Script thực hiện quy trình rollback tự động |
 | Lỗi khi cập nhật riêng Alert Rules | Rollback có kiểm soát theo mục 12.1 đến 12.7 |
-| Phát hiện lỗi sau khi script đã kết thúc | Xác minh nguyên nhân và khôi phục theo bản backup phù hợp |
+| Phát hiện lỗi sau khi script đã kết thúc | Rollback từ backup của setup-monitoring.sh theo mục 12.0.1 |
 | Chỉ thực hiện --check hoặc xác minh cấu hình live | Không cần rollback nếu không có thay đổi |
 
 Script không cung cấp tham số --rollback độc lập.
@@ -2233,6 +2335,192 @@ kết thúc của script.
 
 Ngày 21/12/2026 chỉ thực hiện xác minh cấu hình live,
 không áp dụng thay đổi và không thực hiện rollback mới.
+
+### 12.0.1. Rollback sau khi setup-monitoring.sh đã kết thúc
+
+Rollback tự động của setup-monitoring.sh chỉ xử lý
+lỗi phát sinh trong quá trình script thực thi.
+
+Nếu script đã kết thúc nhưng sau đó phát hiện lỗi
+do lần triển khai, cần thực hiện rollback có kiểm soát
+từ bản sao lưu của chính phiên triển khai đó.
+
+#### A. Vị trí backup của script
+
+Theo setup-monitoring.sh tại PR #75, thư mục backup có dạng:
+
+```text
+/etc/prometheus/backups/<YYYYmmdd_HHMMSS>/
+├── prometheus.yml
+├── alert_rules.yml
+└── targets.yml
+```
+
+Script sao lưu các file tồn tại trước khi triển khai.
+
+| File backup | Phương án khôi phục |
+|---|---|
+| prometheus.yml | Khôi phục khi cần rollback cấu hình Prometheus |
+| alert_rules.yml | Khôi phục theo baseline trước triển khai |
+| targets.yml | Chỉ tham chiếu, không khôi phục đè |
+
+targets.yml là dữ liệu vận hành File SD.
+Các thay đổi target động hợp lệ phải được bảo toàn.
+
+#### B. Điều kiện trước khi rollback
+
+- Xác định lỗi có liên quan đến lần triển khai.
+- Thông báo và thống nhất với các thành viên liên quan.
+- Thực hiện trong khung giờ 15:15 - 23:50.
+- Không trùng phiên đo của Nhóm 4.
+- Xác định đúng thư mục backup từ log triển khai.
+- Kiểm tra các file backup tồn tại và hợp lệ.
+- Đối chiếu với biên bản triển khai và các hash đã ghi nhận.
+- Xác nhận không ghi đè thay đổi hợp lệ phát sinh sau đó.
+- Bảo đảm không có phiên cập nhật cấu hình đồng thời.
+
+Không mặc định chọn thư mục backup mới nhất.
+Nếu không xác định được bản backup phù hợp,
+dừng và phối hợp với người phụ trách.
+
+Liệt kê các thư mục backup:
+
+```bash
+sudo ls -ld /etc/prometheus/backups/*
+```
+
+Gán SCRIPT_BACKUP_DIR theo đúng thư mục
+của phiên triển khai cần rollback:
+
+```bash
+SCRIPT_BACKUP_DIR="/etc/prometheus/backups/<YYYYmmdd_HHMMSS>"
+```
+
+Thay giá trị minh họa bằng timestamp thực tế
+trước khi thực hiện các lệnh tiếp theo.
+
+Kiểm tra bản sao lưu:
+
+```bash
+sudo ls -lah "$SCRIPT_BACKUP_DIR"
+
+sudo sha256sum \
+    "$SCRIPT_BACKUP_DIR/prometheus.yml" \
+    "$SCRIPT_BACKUP_DIR/alert_rules.yml"
+
+sudo promtool check rules \
+    "$SCRIPT_BACKUP_DIR/alert_rules.yml"
+
+sudo promtool check config \
+    "$SCRIPT_BACKUP_DIR/prometheus.yml"
+```
+
+Kiểm tra config backup ở bước này có thể sử dụng
+các đường dẫn Alert Rules và File SD đang vận hành.
+Vì vậy vẫn phải kiểm tra lại toàn bộ cấu hình
+sau khi khôi phục hai file.
+
+Nếu thiếu file backup, hash không phù hợp hoặc
+kiểm tra không thành công, không tiếp tục rollback.
+
+#### C. Khôi phục cấu hình
+
+Chỉ thực hiện sau khi đã được phê duyệt
+và toàn bộ điều kiện tại phần B đều đạt.
+
+Ví dụ dưới đây áp dụng khi cần khôi phục cả
+prometheus.yml và alert_rules.yml.
+
+Nếu chỉ một file bị thay đổi, cần xác định phạm vi
+khôi phục phù hợp để tránh ghi đè thay đổi không liên quan.
+
+```bash
+(
+    set -e
+
+    : "${SCRIPT_BACKUP_DIR:?SCRIPT_BACKUP_DIR must be set}"
+
+    sudo test -s "$SCRIPT_BACKUP_DIR/prometheus.yml"
+    sudo test -s "$SCRIPT_BACKUP_DIR/alert_rules.yml"
+
+    sudo promtool check rules \
+        "$SCRIPT_BACKUP_DIR/alert_rules.yml"
+
+    sudo promtool check config \
+        "$SCRIPT_BACKUP_DIR/prometheus.yml"
+
+    sudo cp -a \
+        "$SCRIPT_BACKUP_DIR/prometheus.yml" \
+        /etc/prometheus/prometheus.yml
+
+    sudo cp -a \
+        "$SCRIPT_BACKUP_DIR/alert_rules.yml" \
+        /etc/prometheus/alert_rules.yml
+
+    sudo cmp \
+        "$SCRIPT_BACKUP_DIR/prometheus.yml" \
+        /etc/prometheus/prometheus.yml
+
+    sudo cmp \
+        "$SCRIPT_BACKUP_DIR/alert_rules.yml" \
+        /etc/prometheus/alert_rules.yml
+
+    sudo promtool check rules \
+        /etc/prometheus/alert_rules.yml
+
+    sudo promtool check config \
+        /etc/prometheus/prometheus.yml
+
+    sudo systemctl restart prometheus
+
+    systemctl is-active prometheus
+)
+```
+
+Khối lệnh không khôi phục hoặc xóa
+/etc/prometheus/file_sd/targets.yml.
+
+Nếu một bước khôi phục hoặc kiểm tra thất bại,
+không tiếp tục restart hoặc reload Prometheus.
+Kiểm tra các file đã bị thay đổi và xử lý
+trạng thái khôi phục dở dang với người phụ trách.
+
+Không xem việc sao chép hai file là thao tác
+nguyên tử trên toàn bộ cấu hình.
+
+#### D. Xác minh sau rollback
+
+```bash
+systemctl is-active prometheus
+
+curl -fsS --max-time 5 http://localhost:9090/-/healthy
+
+curl -fsS --max-time 5 http://localhost:9090/-/ready
+
+sudo journalctl -u prometheus --since "5 minutes ago" --no-pager
+
+sudo sha256sum \
+    /etc/prometheus/prometheus.yml \
+    "$SCRIPT_BACKUP_DIR/prometheus.yml"
+
+sudo sha256sum \
+    /etc/prometheus/alert_rules.yml \
+    "$SCRIPT_BACKUP_DIR/alert_rules.yml"
+```
+
+Tiếp tục xác minh Alert Rules, scrape targets,
+probe_success, mysql_up và năm metrics Heartbeat
+theo baseline của phiên triển khai.
+
+Đối chiếu nội dung File SD để xác nhận
+các target động hợp lệ vẫn được bảo toàn.
+
+Không sử dụng quy trình này để khôi phục
+targets.yml từ backup.
+
+Quy trình rollback sau khi script kết thúc
+là hướng dẫn bổ sung theo review PR #76.
+Chưa thực hiện kiểm thử live trong SCRUM-103.
 
 ### 12.1. Điều kiện thực hiện rollback
 
@@ -3179,7 +3467,6 @@ Nguồn: PR #67, commit 88bfe55.
 | 23 | [21-heartbeat-v07-unit-tests.png](https://github.com/MayaThao/hkdn-monitoring/blob/88bfe55/infra/evidence/16-12-2026/21-heartbeat-v07-unit-tests.png) |
 | 24 | [22-heartbeat-v07-full-regression-tests.png](https://github.com/MayaThao/hkdn-monitoring/blob/88bfe55/infra/evidence/16-12-2026/22-heartbeat-v07-full-regression-tests.png) |
 
-
 ### 14.3. Minh chứng Task 2
 
 Nguồn: PR #74, commit 22616b4.
@@ -3228,7 +3515,6 @@ Nguồn: PR #74, commit 22616b4.
 | 40 | [40-heartbeat-v07-environment-removal-unit-test.png](https://github.com/MayaThao/hkdn-monitoring/blob/22616b4/infra/evidence/17-12-2026/40-heartbeat-v07-environment-removal-unit-test.png) |
 | 41 | [41-heartbeat-v07-api-alert-label-validation.png](https://github.com/MayaThao/hkdn-monitoring/blob/22616b4/infra/evidence/17-12-2026/41-heartbeat-v07-api-alert-label-validation.png) |
 | 42 | [42-heartbeat-v07-post-test-live-regression.png](https://github.com/MayaThao/hkdn-monitoring/blob/22616b4/infra/evidence/17-12-2026/42-heartbeat-v07-post-test-live-regression.png) |
-
 
 ### 14.4. Tổng hợp minh chứng
 
