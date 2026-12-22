@@ -14,7 +14,7 @@
 | Phạm vi trực tiếp | VM1 và VM3 |
 | Phạm vi phối hợp | Tổng hợp thông tin VM2 từ SCRUM-127 |
 | Repository baseline | fdfb03d |
-| Trạng thái | Đã tổng hợp tài liệu, chờ xác nhận bảng chung và review |
+| Trạng thái | Đã tổng hợp tài liệu và thống nhất bảng IP chung, chờ review và merge sau PR #94 |
 
 ## 2. Mục tiêu và phạm vi
 
@@ -236,15 +236,25 @@ Việc hoàn thiện chính sách truy cập VM2 thuộc phạm vi của thành 
 
 ### 6.5. Tài liệu và minh chứng
 
-Đường dẫn tài liệu dự kiến do Sương cung cấp:
+Tài liệu hạ tầng VM2 được Sương hoàn thiện trong SCRUM-127
+và cập nhật tại PR #94.
 
-- Báo cáo: `docs/contributions/n2-vm2-week8-infrastructure.md`.
-- Minh chứng: `infra/evidence/week8-vm2-infrastructure/`.
-- Jira: [SCRUM-127](https://hkdn-monitoring.atlassian.net/browse/SCRUM-127).
+- [Báo cáo hạ tầng VM2 tuần 8](https://github.com/MayaThao/hkdn-monitoring/blob/829b7e574b91cd712cc25503e52301c62ac76d57/docs/contributions/n2-vm2-week8-infrastructure.md).
+- [Thư mục 15 ảnh minh chứng VM2](https://github.com/MayaThao/hkdn-monitoring/tree/829b7e574b91cd712cc25503e52301c62ac76d57/infra/evidence/week8-vm2-infrastructure).
+- [PR #94 - SCRUM-127](https://github.com/MayaThao/hkdn-monitoring/pull/94).
+- [Jira SCRUM-127](https://hkdn-monitoring.atlassian.net/browse/SCRUM-127).
 
-Sương đang hoàn thiện báo cáo và 15 ảnh minh chứng.
+Thông tin VM2 đã được Phi và Sương đối chiếu, xác nhận
+thống nhất với bảng địa chỉ IP chung của SCRUM-121.
 
-Tại thời điểm tổng hợp, chưa nhận được liên kết Pull Request SCRUM-127. Các đường dẫn trên được ghi nhận dưới dạng tham chiếu dự kiến, chưa xác nhận đã tồn tại trên main.
+Kết quả phối hợp được ghi nhận tại mục III của PR #94
+và phần đối chiếu bảng IP chung trong báo cáo SCRUM-127.
+
+Tại thời điểm cập nhật ngày 22/12/2026, PR #94
+đang chờ review và merge.
+
+Theo yêu cầu của trưởng nhóm, PR #93 sẽ được merge
+sau khi PR #94 được merge.
 
 ## 7. Kiểm kê Database Server VM3
 
@@ -461,8 +471,8 @@ Không ghi nhận phương án đề xuất là đã triển khai hoặc đã ki
 | I-03 | Firewall VM2 chưa xác minh giới hạn nguồn đầy đủ | Phối hợp Sương và trưởng nhóm | Chờ xác nhận |
 | I-04 | Thứ tự luật Firewall VM3 chưa đúng | Tiếp tục review và triển khai SCRUM-120 | Chờ xử lý |
 | I-05 | Một lần kiểm tra Prometheus chỉ đạt 9/11 UP | Theo dõi và xác định nguyên nhân nếu tái diễn | Đã khôi phục, chưa rõ nguyên nhân |
-| I-06 | Tài liệu SCRUM-127 chưa có liên kết PR | Bổ sung tham chiếu khi Sương cung cấp | Chờ phối hợp |
-| I-07 | Bảng IP chung chưa có xác nhận cuối cùng từ Sương | Gửi bảng và thống nhất trước nghiệm thu | Chờ xác nhận |
+| I-06 | Bổ sung liên kết tài liệu SCRUM-127 | Đã bổ sung báo cáo, minh chứng và [PR #94](https://github.com/MayaThao/hkdn-monitoring/pull/94) | Đã hoàn thành |
+| I-07 | Xác nhận bảng IP chung giữa Phi và Sương | Đã đối chiếu và thống nhất theo mục III của [PR #94](https://github.com/MayaThao/hkdn-monitoring/pull/94) | Đã xác nhận |
 
 ### 10.1. Khung giờ vận hành và kiểm thử
 
@@ -516,9 +526,9 @@ Các ảnh trên phản ánh phạm vi VM1 và VM3 do Phi trực tiếp thực h
 | 10 | Kiểm tra trạng thái target | PASS tại lần kiểm tra lại – 11/11 UP |
 | 11 | Ghi nhận vấn đề tồn tại | Đã hoàn thành |
 | 12 | Tổng hợp minh chứng VM1 và VM3 | 8 ảnh |
-| 13 | Bổ sung liên kết tài liệu SCRUM-127 | Chờ Sương cung cấp PR |
-| 14 | Xác nhận bảng IP chung giữa Phi và Sương | Chờ xác nhận |
-| 15 | Pull Request và review | Chờ thực hiện |
+| 13 | Bổ sung liên kết tài liệu SCRUM-127 | Đã hoàn thành - [PR #94](https://github.com/MayaThao/hkdn-monitoring/pull/94) |
+| 14 | Xác nhận bảng IP chung giữa Phi và Sương | Đã xác nhận và thống nhất theo PR #94 |
+| 15 | Pull Request và review | PR #93 đang review, merge sau PR #94 |
 
 Việc hoàn thành kiểm kê và lập tài liệu không đồng nghĩa với việc toàn bộ yêu cầu bảo mật hoặc kiểm thử hệ thống đã đạt.
 
@@ -532,7 +542,18 @@ Các địa chỉ Tailscale của ba máy chủ phù hợp với môi trường 
 
 Các vấn đề Firewall chưa được giải quyết trong phạm vi công việc này và được theo dõi tại các task liên quan.
 
-Báo cáo sẵn sàng gửi review sau khi kiểm tra đường dẫn minh chứng. Cần tiếp tục phối hợp với Sương để xác nhận bảng IP chung và bổ sung liên kết tài liệu VM2 trước khi kết luận hoàn thành toàn bộ tiêu chí nghiệm thu.
+Bảng địa chỉ IP chung đã được Phi và Sương đối chiếu,
+xác nhận thống nhất. Liên kết báo cáo và minh chứng VM2
+đã được bổ sung thông qua PR #94 của SCRUM-127.
+
+Báo cáo SCRUM-121 đã được cập nhật theo góp ý review
+và tiếp tục chờ phê duyệt.
+
+PR #93 sẽ được merge sau PR #94 theo yêu cầu của trưởng nhóm.
+
+Việc hoàn thành bảng IP chung không đồng nghĩa với việc
+toàn bộ các vấn đề Firewall và tiêu chí bảo mật
+của hệ thống đã được giải quyết.
 
 ## 14. Tài liệu tham chiếu
 
@@ -557,3 +578,4 @@ Báo cáo sẵn sàng gửi review sau khi kiểm tra đường dẫn minh chứ
 - [SCRUM-127](https://hkdn-monitoring.atlassian.net/browse/SCRUM-127)
 - [PR #85 – Rà soát VM1](https://github.com/MayaThao/hkdn-monitoring/pull/85)
 - [PR #87 – Rà soát VM3 và Firewall](https://github.com/MayaThao/hkdn-monitoring/pull/87)
+- [PR #94 - SCRUM-127: Tài liệu hạ tầng VM2](https://github.com/MayaThao/hkdn-monitoring/pull/94)
