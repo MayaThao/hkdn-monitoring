@@ -5,9 +5,9 @@
 **Mã Jira:** SCRUM-81, SCRUM-129  
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 08/12/2026  
-**Ngày cập nhật:** 22/12/2026  
+**Ngày cập nhật:** 23/12/2026  
 **Người review:** Lê Minh Đức (3C), Sương (Nhóm 2)  
-**Trạng thái:** Draft – phiên bản 0.8
+**Trạng thái:** Draft – phiên bản 0.9
 
 ---
 
@@ -103,7 +103,7 @@ VM1 chỉ chạy trong khung `H_ON` (BL-22.8). Nếu không xử lý, mỗi đê
 **Cách làm: bộ heartbeat biết khung giờ.**
 
 - Bộ heartbeat chạy liên tục trên VM2, kể cả ngoài khung. Không dừng tay mỗi tối (bỏ quy định cũ ở mục 3.6), nên `HeartbeatStale` không báo giả khi VM1 bật lại.
-- Khoảng gửi tin mỗi ngày: từ `15:00 + G_START` đến `00:00 − G_END`, tức 15:15 – 23:50 với giá trị Draft.
+- Khoảng gửi tin mỗi ngày: từ `15:00 + G_START` đến `00:00 − G_END`, tức 15:15 – 23:50 với giá trị Draft. Mốc đầu tính, mốc cuối không tính: [15:15, 23:50).
 - Từ 15:00 đến 15:15 không gửi tin. Từ 15:15 đếm `N_HB` như bình thường; VM1 chưa lên lúc 15:15 là sự cố và phải báo (HB-8).
 - Lần kiểm tra đầu tiên từ 23:50, nếu đang có sự cố thì gửi đúng một tin rồi xóa trạng thái sự cố:
   - Kết quả khác `OK`: tin "Ngừng theo dõi, sự cố chưa khôi phục", ghi lý do hết khoảng gửi tin theo lịch.
@@ -158,7 +158,7 @@ Nếu bộ heartbeat dừng trong khi VM1 vẫn chạy thì không ai biết. C�
 | HB-5  | Dừng bộ heartbeat trên VM2                                                                                                                                                            | `HeartbeatStale` firing, tin gửi thẳng Telegram từ VM1                                                                                                                                                                                                                              |
 | HB-6  | Không tạo sự cố, theo dõi ít nhất 4 khung liên tiếp (tổng ≥ 24 giờ trong khung)                                                                                                       | Không có tin sự cố nào, kể cả lúc tắt và bật VM1 theo lịch (kiểm tra báo giả)                                                                                                                                                                                                       |
 | HB-7  | Tắt VM1 sau 23:50 theo lịch                                                                                                                                                           | Không có tin. Nếu đang có sự cố lúc 23:50: đúng 1 tin, "Ngừng theo dõi" khi lần kiểm tra đó khác `OK`, tin khôi phục khi là `OK` (mục 3.4a)                                                                                                                                         |
-| HB-8  | Đầu khung, để VM1 tắt đến 15:20                                                                                                                                                       | Tin `UNREACHABLE` trong khoảng 15:15 + `N_HB × P_HB` + thời gian giao tin                                                                                                                                                                                                           |
+| HB-8  | Đầu khung, để VM1 tắt đến 15:20                                                                                                                                                       | Tin `UNREACHABLE` trong khoảng 15:15 + `N_HB × P_HB` + BL-22.3 + thời gian giao tin                                                                                                                                                                                                 |
 | HB-9  | Tạo `pause-until` 30 phút rồi tắt VM1 trong khung                                                                                                                                     | Không có tin khi file còn hiệu lực; hết hiệu lực mà VM1 chưa bật thì báo `UNREACHABLE` sau `N_HB` chu kỳ tính từ lúc hết hiệu lực                                                                                                                                                   |
 | HB-10 | Trước 23:50, tạo `active-until` đến 00:30 hôm sau; giữ VM1 chạy sau 00:00, tắt VM1 lúc 00:10                                                                                          | Tin `UNREACHABLE` như HB-1. Lúc `active-until` hết hiệu lực (00:30), sự cố còn mở thì gửi một tin "Ngừng theo dõi" (mục 3.4a), xóa trạng thái sự cố, sau đó không gửi tin nữa                                                                                                       |
 | HB-11 | Tạo cả `pause-until` và `active-until` còn hiệu lực, tắt VM1 trong khung                                                                                                              | Không có tin (`pause-until` thắng); nhật ký ghi xung đột                                                                                                                                                                                                                            |
@@ -166,7 +166,7 @@ Nếu bộ heartbeat dừng trong khi VM1 vẫn chạy thì không ai biết. C�
 
 HB-1 – HB-5, HB-11, HB-12 chạy trong khoảng gửi tin. Ghi lại thời gian phát hiện của HB-1 – HB-3 để chốt BL-22.1, BL-22.2, BL-22.4; ghi thời điểm bật máy chứa VM1 đến lần `OK` đầu tiên trong HB-6 để chốt BL-22.9.
 
-**Giới hạn thời gian để đo nghiệm thu.** `t0` là lúc tạo sự cố (ghi giờ UTC); mốc gửi tin là trường `date` trong phản hồi Telegram (mục 3.4). Bộ heartbeat kiểm tra theo lịch cố định mỗi `P_HB`, không chờ lần trước xong; mỗi lần kiểm tra tối đa BL-22.3.
+**Giới hạn thời gian để đo nghiệm thu.** `t0` là lúc tạo sự cố (ghi giờ UTC); mốc gửi tin là trường `date` trong phản hồi Telegram (mục 3.4). Bộ heartbeat kiểm tra theo lịch cố định mỗi `P_HB`, không chờ lần trước xong; mỗi lần kiểm tra tối đa BL-22.3. Khoảng `P_HB` tính từ lúc bắt đầu chu kỳ, không cộng thời gian xử lý; nếu cộng thì HB-1, HB-3, HB-8 có thể vượt giới hạn dưới đây.
 
 | Mã   | Giới hạn trên của (mốc gửi tin − mốc bắt đầu)      | Giá trị Draft |
 | ---- | -------------------------------------------------- | ------------- |
@@ -176,6 +176,8 @@ HB-1 – HB-5, HB-11, HB-12 chạy trong khoảng gửi tin. Ghi lại thời gi
 | HB-8 | `N_HB × P_HB` + BL-22.3 + `T_SEND`, tính từ 15:15  | 15:16:50      |
 
 HB-2 không cộng BL-22.3 vì API vẫn trả lời ngay. Khi chốt BL-22.x thì tính lại cột Giá trị.
+
+**Đo tại biên của khoảng gửi tin (AC30).** `heartbeat_alerting_enabled` trên Prometheus đổi chậm hơn 15:15 và 23:50, vì phải chờ một chu kỳ kiểm tra (tối đa `P_HB`) và một lần scrape (BL-01). Khi kiểm giá trị 0 và 1, lấy mẫu cách biên ít nhất 1 phút.
 
 ## 4. RD-3 – Dịch vụ tương quan cảnh báo
 
@@ -418,3 +420,4 @@ Theo bảng phân công lịch theo tuần và danh sách chức năng (STT 31, 
 | 17/12/2026 | 0.6       | Theo review lại của Đức (3C) trên PR #62 và đối chiếu PR #69. Mục 4.4: sự cố lưu nhãn mọi cảnh báo đã từng firing, mục 4.5 xét trên tập này (CR-7); mốc áp dụng quy tắc sau cửa sổ là lúc hết `W_CORR` và chốt nguyên nhân gốc, không phụ thuộc kết quả gửi Telegram. CR-10 thêm ca (b): AS-07 đến khi tin R4 còn chờ thử lại phải mở sự cố R3 riêng.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 18/12/2026 | 0.7       | Theo review lại của Sương (Nhóm 2) trên PR #62. Mục 3.5: gọi `getMe` cả khi khởi động; `heartbeat_telegram_failures_total` chỉ đếm lần gửi tin lỗi, không đếm `getMe`; token nạp qua `EnvironmentFile`, đổi token phải restart. HB-10: hết `active-until` mà sự cố còn mở thì gửi tin "Ngừng theo dõi" như mục 3.4a. HB-12: thao tác restart, mốc `t0`, giới hạn 1 phút, kiểm tra bộ đếm lỗi. AC30: đủ 5 chỉ số.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | 22/12/2026 | 0.8       | SCRUM-129. Theo khung VM1 15:00 – 00:00 (họp 20/12, áp dụng từ 21/12): BL-22.8, BL-22.10, khoảng gửi tin 15:15 – 23:50, giới hạn `pause-until` 00:00, HB-7, HB-8 (15:16:50), HB-10 (`active-until` qua nửa đêm), AC30, AC31. Mục 3.4a ghi cấu hình tạm `end_time` 23:59 vì code chưa nhận 00:00; bổ sung hành vi cuối khoảng gửi tin theo PR #67: kết quả `OK` thì gửi tin khôi phục thay cho "Ngừng theo dõi", tin cuối khung không thử lại. `G_START`, `G_END` không đổi.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 23/12/2026 | 0.9       | SCRUM-131. Theo góp ý của Sương trên PR #95, không đổi giá trị nào: ghi rõ khoảng gửi tin [15:15, 23:50); cách tính `P_HB`; mô tả HB-8 thêm BL-22.3 cho khớp bảng giới hạn; cách đo AC30 tại biên.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
