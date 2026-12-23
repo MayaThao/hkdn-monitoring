@@ -1,0 +1,15 @@
+Nguồn: Correlator trên VM1 (127.0.0.1:5501), commit fdfb03d, bộ gửi console.
+Lượt CR-1 mô phỏng bằng webhook (curl), 21/12/2026 11:09:10 – 11:11:25 giờ VN (04:09:10 – 04:11:25 UTC).
+Payload: alertname=HostDown, host=vm-db, scenario=AS-04, severity=critical,
+fingerprint cr1-vm-db-20261221T040910Z, startsAt 2026-12-21T04:09:10Z (firing rồi resolved).
+Người chạy và cung cấp: Tuyền (3A).
+
+[FIRING][CRITICAL] Sự cố máy – vm-db
+Nguyên nhân gốc: vm-db không phản hồi (AS-04)
+Dịch vụ ảnh hưởng: web, db
+Host ảnh hưởng: vm-db
+Đã gộp 1 cảnh báo: HostDown vm-db
+Bắt đầu: 2026-12-21T04:09:10Z
+
+[RESOLVED][CRITICAL] Sự cố máy – vm-db đã khôi phục
+Thời gian gián đoạn: 2 phút 15 giây

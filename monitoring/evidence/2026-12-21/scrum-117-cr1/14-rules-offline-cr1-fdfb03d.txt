@@ -1,0 +1,95 @@
+== cr1-tat-vm3.json
+{
+ "rule": "R2",
+ "root_cause": "vm-db",
+ "root_cause_type": "host",
+ "host": "vm-db",
+ "rack": "rack-02",
+ "site": "site-01",
+ "affected": [
+  "web",
+  "db"
+ ],
+ "affected_hosts": [
+  "vm-db"
+ ],
+ "indirectly_affected": [],
+ "severity": "critical",
+ "merged_alerts": [
+  {
+   "fingerprint": "00000000005a1000",
+   "alertname": "HostDown",
+   "scenario": "AS-04",
+   "host": "vm-db",
+   "status": "firing",
+   "startsAt": "2026-12-14T09:01:05.120Z"
+  }
+ ]
+}
+== cr1-tat-vm3-khong-inhibition.json
+{
+ "rule": "R2",
+ "root_cause": "vm-db",
+ "root_cause_type": "host",
+ "host": "vm-db",
+ "rack": "rack-02",
+ "site": "site-01",
+ "affected": [
+  "web",
+  "db"
+ ],
+ "affected_hosts": [
+  "vm-db"
+ ],
+ "indirectly_affected": [],
+ "severity": "critical",
+ "merged_alerts": [
+  {
+   "fingerprint": "00000000005a1001",
+   "alertname": "HostDown",
+   "scenario": "AS-04",
+   "host": "vm-db",
+   "status": "firing",
+   "startsAt": "2026-12-14T09:01:05.120Z"
+  },
+  {
+   "fingerprint": "00000000005a1002",
+   "alertname": "MySQLUnavailable",
+   "scenario": "AS-07",
+   "host": "vm-db",
+   "status": "firing",
+   "startsAt": "2026-12-14T09:01:20.500Z"
+  },
+  {
+   "fingerprint": "00000000005a1003",
+   "alertname": "ScrapeTargetFailure",
+   "scenario": "AS-09",
+   "host": "vm-db",
+   "status": "firing",
+   "startsAt": "2026-12-14T09:02:05.900Z"
+  }
+ ]
+}
+== cr1-da-khoi-phuc.json
+{
+ "rule": null,
+ "root_cause": null,
+ "root_cause_type": null,
+ "host": null,
+ "rack": null,
+ "site": null,
+ "affected": [],
+ "affected_hosts": [],
+ "indirectly_affected": [],
+ "severity": null,
+ "merged_alerts": [
+  {
+   "fingerprint": "00000000005a1010",
+   "alertname": "HostDown",
+   "scenario": "AS-04",
+   "host": "vm-db",
+   "status": "resolved",
+   "startsAt": "2026-12-14T09:01:05.120Z"
+  }
+ ]
+}
