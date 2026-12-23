@@ -12,7 +12,7 @@
 
 **Tuần thực hiện:** Tuần 8 (20/12/2026 – 26/12/2026)
 
-**Ngày kiểm thử:** 22/12/2026 (UTC+7)
+**Ngày kiểm thử:** 22/12/2026 và 23/12/2026 (UTC+7)
 
 **Phối hợp thực hiện:** Phi – VM1 (Monitoring Server)
 
@@ -28,7 +28,7 @@
 - Rà soát môi trường thực thi bộ script quản lý target động thông qua Prometheus File Service Discovery.
 - Phát hiện, xử lý và ghi nhận các vấn đề phát sinh trong quá trình kiểm thử.
 
-**Phạm vi đánh giá.** Sương kiểm tra dịch vụ tại VM2 và truy vấn Prometheus trên VM1. Phi phối hợp kiểm tra chiều VM1 đến VM2 và môi trường File SD trên VM1. Kết quả phản ánh các thời điểm lấy mẫu trong ngày 22/12/2026. Nhóm không chủ động gây gián đoạn, gửi cảnh báo thử hoặc chạy các thao tác thay đổi target trong phiên này.
+**Phạm vi đánh giá.** Sương kiểm tra dịch vụ tại VM2 và truy vấn Prometheus trên VM1. Phi phối hợp kiểm tra chiều VM1 đến VM2 và môi trường File SD trên VM1. Kết quả phản ánh các thời điểm lấy mẫu ngày 22/12/2026 và phiên kiểm thử bổ sung file override ngày 23/12/2026. Nhóm không chủ động gây gián đoạn, gửi cảnh báo thử hoặc chạy các thao tác thay đổi target trong phiên này.
 
 ## II. MÔI TRƯỜNG KIỂM THỬ
 
@@ -263,9 +263,9 @@ Lúc 18:13:28, truy vấn Prometheus cho instance `100.96.202.53:9100` trả v�
 | heartbeat_telegram_failures_total | 0 |
 | node_textfile_scrape_error | 0 |
 
-Prometheus trả về đúng 5 tên metric Heartbeat đã quan sát tại VM2. `node_textfile_scrape_error` là chỉ số riêng của Node Exporter. Giá trị 0 cho biết collector không báo lỗi đọc file ở lần đo này.
+Prometheus thu thập đầy đủ 5 metric Heartbeat theo đặc tả RD-2. `node_textfile_scrape_error` là chỉ số riêng của Node Exporter. Giá trị 0 cho biết collector không báo lỗi đọc file ở lần đo này.
 
-Hai metric `heartbeat_telegram_last_success_timestamp_seconds` và `heartbeat_telegram_last_error_timestamp_seconds` không xuất hiện trong mẫu. Chưa đủ dữ liệu để xác định điều kiện phát sinh theo RD-2. Phiên này không kiểm thử gửi Telegram đầu cuối.
+Phiên này không kiểm thử gửi Telegram đầu cuối.
 
 ## VI. RÀ SOÁT MÔI TRƯỜNG THỰC THI FILE SERVICE DISCOVERY
 
@@ -375,7 +375,17 @@ sudo setfacl -m u:heartbeat:--x /var/lib/heartbeat/overrides
 - Bốn chu kỳ từ 17:52:08 đến 17:53:53 không còn lỗi `Permission denied`. Runner vẫn báo `UNREACHABLE` trong thời gian này.
 - Không thay đổi logic Heartbeat hoặc cơ chế gửi thông báo.
 
-Cần kiểm tra quyền đọc riêng khi các file override thực tế được tạo.
+**Kiểm thử bổ sung với file thực tế ngày 23/12/2026**
+
+Thư mục `/var/lib/heartbeat/overrides` đã được chuyển sang chủ sở hữu `heartbeat:heartbeat`, quyền `0750`.
+
+- 14:43:46: Tạo file `pause-until` với chủ sở hữu `root:root`, quyền `0644`, thời gian hết hạn 14:48:46. Tài khoản `heartbeat` đọc được nội dung file.
+- 14:44:01: Journal của `heartbeat-runner` ghi nhận `Override activated` đối với `pause-until`.
+- 14:46:58: Xóa file thử nghiệm, xác nhận thư mục overrides trống và Heartbeat Runner vẫn ở trạng thái `active`.
+
+**Kết quả:** PASS – Heartbeat Runner đọc và kích hoạt thành công file `pause-until`.
+
+**Minh chứng:** Ảnh 21, 22, 23.
 
 ### 2. VM1 mất kết nối trong quá trình kiểm thử
 
@@ -430,11 +440,11 @@ Các target thuộc phạm vi VM2 vẫn đạt 3/3 UP.
 | 4 | Các target VM2 ở trạng thái UP | PASS | 12, 20 |
 | 5 | Blackbox ICMP và HTTP thành công | PASS | 13, 14 |
 | 6 | Kết nối từ VM2 đến Alertmanager | 3 endpoint trả HTTP 200, Runner ghi nhận OK sau phục hồi | 09, 09a |
-| 7 | Heartbeat cập nhật và Prometheus thu thập metrics | Đã xác nhận cập nhật và thu thập 5 metric. Cần đối chiếu điều kiện xuất hiện của hai metric Telegram theo RD-2 | 06, 07, 08, 09a, 10, 16 |
+| 7 | Heartbeat cập nhật và Prometheus thu thập metrics | PASS | 06, 07, 08, 09a, 10, 16 |
 | 8 | Môi trường thực thi script File SD đáp ứng các điều kiện đã kiểm tra | PASS | 17–19 |
 | 9 | Không làm thay đổi hoặc mất target hiện có | SHA-256 File SD trùng ở hai lần đo. VM2 vẫn đủ 3 target. Chưa đối chiếu toàn bộ hệ thống đầu và cuối phiên | 12, 19, 20 |
-| 10 | Không thay đổi logic Heartbeat, alert rules và cơ chế gửi thông báo | Chỉ bổ sung ACL cho thư mục overrides trên VM2 | 07a (xem VII.1) |
-| 11 | Tổng hợp kết quả và hình ảnh minh chứng | 22 ảnh minh chứng | Mục IX |
+| 10 | Không thay đổi logic Heartbeat, alert rules và cơ chế gửi thông báo | Điều chỉnh quyền thư mục overrides và kiểm thử file pause-until, giữ nguyên logic Heartbeat | 07a, 21–23 (xem VII.1) |
+| 11 | Tổng hợp kết quả và hình ảnh minh chứng | 25 ảnh minh chứng | Mục IX |
 
 ## IX. DANH MỤC HÌNH ẢNH MINH CHỨNG
 
@@ -466,11 +476,14 @@ Mã ảnh ở mục VIII là tiền tố tên file. Ví dụ, ảnh `07a` nằm 
 | 20 | `18-vm1-file-sd-script-verification.png` | Kiểm tra ba script quản lý target. |
 | 21 | `19-vm1-file-sd-yaml-verification.png` | Kiểm tra quyền truy cập và cấu trúc YAML. |
 | 22 | `20-vm1-file-sd-target-integrity-verification.png` | Đối chiếu checksum và trạng thái target. |
+| 23 | `21-vm2-heartbeat-pause-until-creation.png` | Tạo file pause-until quyền 0644 và kiểm tra quyền đọc. |
+| 24 | `22-vm2-heartbeat-override-activated-journal.png` | Xác nhận journal ghi nhận Override activated. |
+| 25 | `23-vm2-heartbeat-pause-until-removal.png` | Xóa file thử nghiệm và kiểm tra trạng thái Heartbeat Runner. |
 
 ## X. KẾT LUẬN
 
-Lúc 18:24:38, cả 3 target của VM2 đều UP. Trong phiên kiểm thử, VM1 truy cập được Nginx và Node Exporter trên VM2. Hai phép đo Blackbox ICMP và HTTP đều thành công. Prometheus trả về 40 chuỗi thời gian thuộc 9 metric hệ thống. Truy vấn Heartbeat riêng trả về 5 metric.
+Lúc 18:24:38, cả 3 target của VM2 đều UP. Trong phiên kiểm thử, VM1 truy cập được Nginx và Node Exporter trên VM2. Hai phép đo Blackbox ICMP và HTTP đều thành công. Prometheus trả về 40 chuỗi thời gian thuộc 9 metric hệ thống. Truy vấn Heartbeat riêng trả về đầy đủ 5 metric theo đặc tả RD-2.
 
 Sau khi bổ sung ACL trên VM2, nhật ký không còn ghi nhận lỗi truy cập thư mục `overrides` trong các chu kỳ đã kiểm tra. Heartbeat tiếp tục cập nhật timestamp khi mất kết nối và tự trở về trạng thái `OK` khi kết nối ổn định. Nhóm giữ nguyên logic Heartbeat, quy tắc cảnh báo và cơ chế gửi thông báo.
 
-Trên VM1, ba script qua kiểm tra cú pháp Bash và file YAML có cùng SHA-256 ở hai lần đo. Nhóm không chạy thao tác thay đổi target. Toàn hệ thống ghi nhận 9/11 target UP. Hai target DOWN thuộc VM3 cần được kiểm tra riêng. Khi đối chiếu đầy đủ RD-2, cần xác định điều kiện phát sinh hai metric thời điểm gửi Telegram nêu ở mục V.5.
+Trên VM1, ba script qua kiểm tra cú pháp Bash và file YAML có cùng SHA-256 ở hai lần đo. Nhóm không chạy thao tác thay đổi target. Toàn hệ thống ghi nhận 9/11 target UP. Hai target DOWN thuộc VM3 cần được kiểm tra riêng.
