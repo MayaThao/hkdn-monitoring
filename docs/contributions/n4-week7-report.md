@@ -29,13 +29,17 @@ Theo Baseline, X_HOST, X_WEB và X_DB đều là 180 giây; W là 240 giây. Đ�
 
 ### 2.2. Thực hiện kiểm thử thủ công AS-04
 
-| Lượt (theo thời gian thực tế) | INCIDENT_START_UTC | FIRING quan sát UTC | Detection proxy | BOOT_UTC  | Telegram EndsAt | IH-1 | Ghi chú                                                                   |
-| ----------------------------- | ------------------ | ------------------- | --------------- | --------- | --------------- | ---- | ------------------------------------------------------------------------- |
-| R1                            |                    |                     |                 |           |                 |      | Không kết luận – chưa lưu đầy đủ ảnh minh chứng trong quá trình kiểm thử. |
-| R2                            |                    |                     |                 |           |                 |      | Không kết luận – chưa lưu đầy đủ ảnh minh chứng trong quá trình kiểm thử. |
-| R3                            | 13:16:28Z          | 13:17:45Z           | 77 s            | 13:21:22Z | 13:22:13Z       | PASS | Có minh chứng.                                                            |
-| R1-Retest                     | 13:31:32Z          | 13:32:44Z           | 72 s            | 13:34:13Z | 13:34:43Z       | PASS | Kiểm thử lại R1 để bổ sung minh chứng.                                    |
-| R2-Retest                     | 13:40:22Z          | 13:41:44Z           | 82 s            | 13:44:13Z | 13:44:43Z       | PASS | Kiểm thử lại R2 để bổ sung minh chứng.                                    |
+| Lượt (theo thời gian thực tế) | INCIDENT_START_UTC | FIRING quan sát UTC             | Detection proxy | BOOT_UTC  | Telegram EndsAt | IH-1 | Ghi chú                                                                   |
+| ----------------------------- | ------------------ | ------------------------------- | --------------- | --------- | --------------- | ---- | ------------------------------------------------------------------------- |
+| R1                            | 12:33:38Z          | Active Since 12:33:58.52863839Z | 80 s (ước tính) | 12:39:25Z | 12:40:13Z       | N/A  | Không kết luận – chưa lưu đầy đủ ảnh minh chứng trong quá trình kiểm thử. |
+| R2                            | 12:46:32Z          | Active Since 12:46:58.52863839Z | 86 s (ước tính) | 12:53:33Z | 12:54:13Z       | N/A  | Không kết luận – chưa lưu đầy đủ ảnh minh chứng trong quá trình kiểm thử. |
+| R3                            | 13:16:28Z          | 13:17:45Z                       | 75 s            | 13:21:22Z | 13:22:13Z       | PASS | Có minh chứng.                                                            |
+| R1-Retest                     | 13:31:32Z          | 13:32:44Z                       | 71 s            | 13:34:13Z | 13:34:43Z       | PASS | Kiểm thử lại R1 để bổ sung minh chứng.                                    |
+| R2-Retest                     | 13:40:22Z          | 13:41:44Z                       | 81 s            | 13:44:13Z | 13:44:43Z       | PASS | Kiểm thử lại R2 để bổ sung minh chứng.                                    |
+
+Phương pháp tính Detection AS-04: Detection = StartsAt − INCIDENT_START_UTC, với StartsAt lấy từ tin Telegram FIRING. Riêng R1 và R2 không lưu tin Telegram nên ước tính bằng Active Since + 60 s − INCIDENT_START_UTC, lấy phần giây nguyên theo số liệu review. Giá trị nhỏ nhất/trung vị/lớn nhất của 5 lượt là 71/80/86 s; lớn nhất là 86 s (R2, thiếu ảnh minh chứng, Không kết luận). Detection không thay thế phép đo Notification X hoặc W.
+
+Ghi chú minh chứng R1-Retest: AS04-R1-Retest-Recovery.png được chụp lúc 14:09Z, hiển thị mốc boot 13:44:13Z của R2-Retest, không dùng để xác nhận boot R1-Retest. Mốc boot đúng 13:34:13Z được dẫn từ AS04-R2-Retest-Firing.png; mốc hết cảnh báo 13:34:43Z lấy từ EndsAt trong AS04-R1-Retest-Telegram.txt. Mốc Inactive quan sát 13:35:11Z trong bảng cũ chưa được đối chiếu lại với ảnh gốc.
 
 ## 3. Kết quả và tiến độ hiện tại
 
@@ -52,7 +56,7 @@ Theo Baseline, X_HOST, X_WEB và X_DB đều là 180 giây; W là 240 giây. Đ�
 
 | AS    | Thời gian phát hiện (s)                            | Thời gian gửi thông báo           | Nhận xét                                                                 |
 | ----- | -------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
-| AS-04 | 72–82; median 77 (proxy)                           | Có Telegram; thiếu Notify success | Chức năng đạt trong phạm vi quan sát                                     |
+| AS-04 | 71–86; median 80 (5 lượt; R2 thiếu ảnh)            | Có Telegram; thiếu Notify success | Chức năng đạt trong phạm vi quan sát                                     |
 | AS-05 | Chưa đo chính xác FIRING UTC; không tính Detection | Chưa xác nhận                     | R2 Không kết luận vì có HostDown chồng phiên; bản cuối PR #68 ngày 18/12 |
 | AS-07 | Chưa đo chính xác FIRING UTC; không tính Detection | Chưa xác nhận                     | Cả 3 lượt ngày 18/12 phục hồi TCP; R2 không timeout                      |
 
@@ -83,4 +87,10 @@ Các lỗi có nguồn từ PR #68 là kết quả tiếp nhận của Du, khôn
 
 ## 7. Kết luận
 
-Đã ghi nhận 5 lượt AS-04 (2 lượt đầu không kết luận vì thiếu ảnh và 3 lượt có minh chứng) và tổng hợp 6 lượt AS-05/AS-07 theo bản cuối PR #68 ngày 18/12. Ba lượt AS-04 có minh chứng đều quan sát HostDown FIRING, Telegram FIRING/RESOLVED, trở về Inactive và inhibition AS-05/AS-09 cùng host; Detection proxy là 72–82 giây, chưa đủ để kết luận đạt X/W. Trong sáu lượt tiếp nhận, AS-05 R2 **Không kết luận** do HostDown chạy chồng; AS-07 R2 ngày 18/12 **đã phục hồi TCP**, không phải lượt timeout của ngày 15/12. Chưa có timestamp Notify success và FIRING chính xác để nghiệm thu thời gian; khi đánh giá AC 0.4 phải giữ toàn bộ lượt và dùng giá trị lớn nhất của các phép đo hợp lệ.
+Đã ghi nhận 5 lượt AS-04 (2 lượt đầu không kết luận vì thiếu ảnh và 3 lượt có minh chứng) và tổng hợp 6 lượt AS-05/AS-07 theo bản cuối PR #68 ngày 18/12. Ba lượt AS-04 có minh chứng đều quan sát HostDown FIRING, Telegram FIRING/RESOLVED, trở về Inactive và inhibition AS-05/AS-09 cùng host; Detection theo StartsAt của ba lượt có minh chứng là 71–81 giây; tính cả hai lượt ước tính, giá trị lớn nhất là 86 giây (R2, thiếu ảnh, Không kết luận), chưa đủ để kết luận đạt X/W. Trong sáu lượt tiếp nhận, AS-05 R2 Không kết luận do HostDown chạy chồng; AS-07 R2 ngày 18/12 đã phục hồi TCP, không phải lượt timeout của ngày 15/12. Chưa có timestamp Notify success để nghiệm thu X/W; khi đánh giá AC 0.4 phải giữ toàn bộ lượt và dùng giá trị lớn nhất của các phép đo hợp lệ.
+
+## Ghi chú:
+
+Ảnh `AS04-R1-Retest-Recovery.png` được chụp vào khoảng 14:09Z, sau khi đã thực hiện R2-Retest. Do lệnh `uptime -s` trả về thời điểm khởi động gần nhất của VM2 nên ảnh hiển thị mốc 13:44:13Z thuộc R2-Retest, không phải R1-Retest.
+
+Mốc BOOT_UTC của R1-Retest là 13:34:13Z, tham chiếu `AS04-R2-Retest-Firing.png`. Mốc kết thúc cảnh báo là 13:34:43Z, căn cứ vào EndsAt trong `AS04-R1-Retest-Telegram.txt`. Ảnh gốc được giữ nguyên để đảm bảo tính trung thực của minh chứng.
