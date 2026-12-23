@@ -249,6 +249,17 @@ Metrics Writer kiểm tra tính hợp lệ của dữ liệu trước khi ghi fi
 ### 2. Tạo thư mục lưu trữ
 
 ```bash
+if ! id heartbeat >/dev/null 2>&1; then
+    sudo useradd --system \
+        --user-group \
+        --no-create-home \
+        --home-dir /nonexistent \
+        --shell /usr/sbin/nologin \
+        heartbeat
+fi
+
+id heartbeat
+
 sudo apt install -y acl
 
 sudo install -d -o root -g prometheus -m 750 \
@@ -259,7 +270,7 @@ sudo setfacl -m u:heartbeat:--x /var/lib/heartbeat
 sudo install -d -o heartbeat -g prometheus -m 750 \
     /var/lib/heartbeat/metrics
 
-sudo install -d -o heartbeat -g heartbeat -m 700 \
+sudo install -d -o heartbeat -g heartbeat -m 750 \
     /var/lib/heartbeat/overrides
 ```
 
@@ -270,6 +281,33 @@ sudo install -d -o heartbeat -g heartbeat -m 700 \
 | `/var/lib/heartbeat/metrics/heartbeat.prom` | File metrics được Node Exporter thu thập. |
 
 Tài khoản chạy Heartbeat có quyền ghi metrics, trong khi Node Exporter có quyền truy cập và đọc file metrics.
+
+**Xử lý quyền truy cập thư mục overrides trên VM2**
+
+Ngày 22/12/2026, khi thư mục `overrides` còn thuộc tài khoản `suong`, Heartbeat Runner gặp lỗi `Permission denied` khi kiểm tra các file ngoại lệ. Biện pháp xử lý ban đầu là bổ sung quyền đi qua thư mục cho tài khoản `heartbeat` theo PR #92.
+
+```bash
+sudo setfacl -m u:heartbeat:--x /var/lib/heartbeat/overrides
+```
+
+Sau khi chuẩn hóa tài khoản chạy service, thư mục `overrides` được chuyển sang chủ sở hữu `heartbeat:heartbeat`, quyền `0750`. ACL riêng cho tài khoản `heartbeat` trên thư mục này được loại bỏ do tài khoản đã là chủ sở hữu.
+
+Kiểm tra quyền sau khi điều chỉnh:
+
+```bash
+sudo stat -c '%U:%G %a' /var/lib/heartbeat/overrides
+sudo -u heartbeat ls /var/lib/heartbeat/overrides
+```
+
+Kết quả ghi nhận:
+
+- Chủ sở hữu thư mục là `heartbeat:heartbeat`, quyền `0750`.
+- Tài khoản `heartbeat` truy cập và liệt kê được nội dung thư mục.
+- Ngày 23/12/2026, tạo file `pause-until` với chủ sở hữu `root:root`, quyền `0644`.
+- Journal ghi nhận `Override activated` lúc 14:44:01 (UTC+7).
+- File thử nghiệm được xóa lúc 14:46:58. Heartbeat Runner vẫn hoạt động.
+
+**Minh chứng:** Hình 56–59.
 
 ### 3. Cấu hình Node Exporter Textfile Collector
 
@@ -325,7 +363,7 @@ Nội dung triển khai và kiểm thử chi tiết về Heartbeat Metrics đư�
 | Thành phần | Đường dẫn |
 |---|---|
 | Môi trường tích hợp cũ | `/home/suong/heartbeat-integration-test` |
-| Snapshot tích hợp đã xác minh | `/home/suong/heartbeat-official-99d066d-fX81Ch` |
+| Mã nguồn triển khai | `monitoring/heartbeat` trên nhánh `main` |
 | Đường dẫn triển khai thực tế | `/opt/hkdn-monitoring` |
 | Backup nguồn và service cũ | `/home/suong/heartbeat-deployment-backup-20261217_004226` |
 | Systemd service | `/etc/systemd/system/heartbeat-runner.service` |
@@ -339,70 +377,89 @@ Quá trình triển khai giữ nguyên thông tin xác thực Telegram, cấu h�
 
 ### 2. Chuẩn bị mã nguồn
 
-Trước khi chuyển service, sao lưu nguồn cũ và unit file. Xác minh tính toàn vẹn của bản sao lưu ngay trước triển khai.
+Sử dụng mã nguồn tại `monitoring/heartbeat` trên nhánh `main` của repository `hkdn-monitoring`.
+
+Thực hiện tại thư mục gốc của repository trên VM2. Cập nhật thông tin nhánh từ remote và trích xuất mã nguồn theo commit đã xác định để bảo đảm phiên bản kiểm thử và phiên bản triển khai đồng nhất.
 
 ```bash
-BACKUP=/home/suong/heartbeat-deployment-backup-20261217_004226
-sudo diff -qr /home/suong/heartbeat-integration-test \
-    "$BACKUP/heartbeat-integration-test"
-sudo cmp /etc/systemd/system/heartbeat-runner.service \
-    "$BACKUP/heartbeat-runner.service"
+set -o pipefail
+git fetch origin main &&
+REV=$(git rev-parse origin/main) &&
+SRC=$(mktemp -d) &&
+git archive "$REV" monitoring/heartbeat | tar -x -C "$SRC" &&
+echo "Source commit: $REV" &&
+ls -la "$SRC/monitoring/heartbeat"
 ```
 
-Kết quả: nguồn và unit file trùng khớp bản backup.
+Chỉ tiếp tục khi quá trình trích xuất mã nguồn thành công.
 
-Kiểm thử hồi quy trước khi triển khai trong thư mục snapshot (không chạy thêm một runner live):
-
-```bash
-cd /home/suong/heartbeat-official-99d066d-fX81Ch
-python3 -B -W error::ResourceWarning -m unittest discover \
-    -s monitoring/heartbeat -p 'test_*.py' -v
-```
-
-Kết quả: 149/149 PASS; không có ResourceWarning hoặc Exception ignored.
-
-Quy trình sao chép đã thực hiện khi thư mục /opt chưa tồn tại:
+Kiểm thử hồi quy trước khi triển khai, không khởi chạy thêm Heartbeat Runner:
 
 ```bash
 (
     set -e
-    SRC=/home/suong/heartbeat-official-99d066d-fX81Ch
+    cd "$SRC"
+    python3 -B -W error::ResourceWarning -m unittest discover \
+        -s monitoring/heartbeat -p 'test_*.py' -v
+)
+```
+
+Chỉ triển khai khi toàn bộ kiểm thử hồi quy thành công. Ghi nhận commit và kết quả kiểm thử thực tế tại thời điểm triển khai.
+
+Quy trình sao chép mã nguồn khi triển khai lần đầu:
+
+```bash
+(
+    set -e
     DEPLOY=/opt/hkdn-monitoring
+
+    test -n "$SRC"
+    test -f "$SRC/monitoring/heartbeat/heartbeat_runner.py"
+
     if sudo test -e "$DEPLOY"; then
         echo "STOP: Deployment directory already exists"
         exit 1
     fi
-    sudo install -d -o root -g root -m 755 "$DEPLOY/monitoring/heartbeat"
-    sudo cp -a "$SRC/monitoring/heartbeat/." "$DEPLOY/monitoring/heartbeat/"
+
+    sudo install -d -o root -g root -m 755 \
+        "$DEPLOY/monitoring/heartbeat"
+
+    sudo cp -a "$SRC/monitoring/heartbeat/." \
+        "$DEPLOY/monitoring/heartbeat/"
+
     sudo chown -R root:root "$DEPLOY"
     sudo find "$DEPLOY" -type d -exec chmod 755 {} +
     sudo find "$DEPLOY" -type f -exec chmod 644 {} +
-    sudo diff -qr "$SRC/monitoring/heartbeat" "$DEPLOY/monitoring/heartbeat"
+
+    sudo diff -qr "$SRC/monitoring/heartbeat" \
+        "$DEPLOY/monitoring/heartbeat"
 )
 ```
 
-Chỉ sao chép các file mã nguồn, cấu hình mẫu và kiểm thử thuộc phạm vi triển khai.
+Quy trình trên áp dụng cho triển khai lần đầu. Khi cập nhật hệ thống đang hoạt động, cần sao lưu mã nguồn hiện tại trước khi thay thế.
 
-Kết quả xác minh:
+Tiêu chí xác minh:
 
-- Đầy đủ 21 file thuộc bộ mã nguồn tích hợp.
+- Mã nguồn được lấy từ `monitoring/heartbeat` trên nhánh `main`.
 - Mã nguồn triển khai khớp với phiên bản đã kiểm thử.
 - Thư mục thuộc `root:root`, quyền truy cập `755`.
 - File mã nguồn thuộc `root:root`, quyền truy cập `644`.
-- Tài khoản chạy Heartbeat có quyền đọc mã nguồn nhưng không có quyền chỉnh sửa.
+- Tài khoản `heartbeat` có quyền đọc mã nguồn nhưng không có quyền chỉnh sửa.
 - Quyền ghi metrics và truy cập thư mục overrides được duy trì.
 - File secret, backup và log kiểm thử được lưu riêng khỏi thư mục triển khai.
 
-Kiểm tra import và cú pháp service:
+Kiểm tra khả năng import mã nguồn bằng tài khoản chạy service:
 
 ```bash
 cd /opt/hkdn-monitoring
+
 sudo -u heartbeat env PYTHONPATH=/opt/hkdn-monitoring \
     python3 -B -c 'import monitoring.heartbeat.heartbeat_runner as r; print(r.__file__)'
-sudo systemd-analyze verify monitoring/heartbeat/heartbeat-runner.service
 ```
 
-Import trỏ đúng /opt; kiểm tra systemd exit code 0 (có cảnh báo CPUAccounting từ unit xfs của hệ thống, không phải lỗi unit Heartbeat).
+Kết quả mong đợi: module Heartbeat Runner được import từ `/opt/hkdn-monitoring/monitoring/heartbeat/heartbeat_runner.py`.
+
+Unit systemd được cấu hình và kiểm tra theo mục VI.3.
 
 ### 3. Cấu hình systemd service
 
@@ -706,81 +763,159 @@ Trước mọi kiểm thử AS-03, Nhóm 4 cần xác minh bằng `findmnt --mou
 
 ## IX. QUY TRÌNH ROLLBACK
 
-Rollback được sử dụng để khôi phục phiên bản hoạt động trước đó khi phát hiện lỗi sau triển khai hoặc cập nhật mã nguồn.
+Rollback được sử dụng để khôi phục phiên bản mã nguồn Heartbeat trước đó khi phát hiện lỗi sau triển khai hoặc cập nhật.
+
+Quy trình giữ nguyên unit systemd hiện tại sử dụng tài khoản `heartbeat`, cấu hình Telegram và cấu hình thu thập metrics.
 
 ### 1. Chuẩn bị rollback
 
 - Thông báo cho thành viên phụ trách VM1 và nhóm kiểm thử.
-- Xác định phiên bản mã nguồn và cấu hình cần khôi phục.
-- Kiểm tra các bản sao lưu trước khi dừng service.
+- Xác định phiên bản mã nguồn cần khôi phục.
+- Kiểm tra bản sao lưu trước khi dừng service.
 - Thống nhất phương án xử lý cảnh báo HeartbeatStale trong thời gian bảo trì.
 
-Backup thực tế đã tạo và xác minh:
+Thông tin sử dụng cho quy trình rollback:
 
-```text
-/home/suong/heartbeat-deployment-backup-20261217_004226/
-├── heartbeat-integration-test/
-└── heartbeat-runner.service
-```
+| Thành phần | Giá trị |
+|---|---|
+| Thư mục backup | `/var/backups/heartbeat-v07.A7uVuS` |
+| Mã nguồn backup | `/var/backups/heartbeat-v07.A7uVuS/heartbeat` |
+| WorkingDirectory | `/opt/hkdn-monitoring` |
+| Thư mục mã nguồn đích | `/opt/hkdn-monitoring/monitoring/heartbeat` |
+| Systemd unit hiện tại | `/etc/systemd/system/heartbeat-runner.service` |
+| User/Group | `heartbeat:heartbeat` |
+| File cấu hình | `/etc/heartbeat/heartbeat.env` |
 
-Trước khi thực hiện rollback, cần kiểm tra nguồn cũ và cú pháp unit backup:
+Kiểm tra mã nguồn backup, unit hiện tại và quyền ghi metrics:
 
 ```bash
-BACKUP=/home/suong/heartbeat-deployment-backup-20261217_004226
-sudo diff -qr /home/suong/heartbeat-integration-test \
-    "$BACKUP/heartbeat-integration-test"
-sudo systemd-analyze verify "$BACKUP/heartbeat-runner.service"
+sudo ls -la /var/backups/heartbeat-v07.A7uVuS/heartbeat
+
+sudo test -f \
+    /var/backups/heartbeat-v07.A7uVuS/heartbeat/heartbeat_runner.py \
+    && echo "PASS: Backup runner exists"
+
+sudo systemd-analyze verify \
+    /etc/systemd/system/heartbeat-runner.service
+
+sudo systemctl show heartbeat-runner \
+    -p User -p Group -p WorkingDirectory -p ExecStart
+
+sudo -u heartbeat test -w /var/lib/heartbeat/metrics \
+    && echo "PASS: Heartbeat can write metrics"
 ```
 
-Chỉ thực hiện rollback sau khi xác minh tính toàn vẹn của bản sao lưu và cấu hình systemd.
+Chỉ tiếp tục sau khi xác nhận bản sao lưu đầy đủ, unit hiện tại sử dụng `User=heartbeat`, `Group=heartbeat`, WorkingDirectory trỏ tới `/opt/hkdn-monitoring` và tài khoản chạy service có quyền ghi metrics.
 
-Kết quả kiểm tra xác nhận nguồn cũ khớp với backup và cấu hình service có cú pháp hợp lệ.
-
-Các bước tiếp theo là quy trình hướng dẫn phục hồi khi cần thiết. Rollback thực tế trên phiên bản triển khai mới chưa được thực hiện.
+Không sử dụng unit backup ngày 17/12/2026 vì unit này sử dụng tài khoản `suong`, không phù hợp với cấu hình phân quyền metrics dành cho tài khoản `heartbeat`.
 
 ### 2. Dừng Heartbeat
+
+Thực hiện trong thời gian bảo trì đã thống nhất:
 
 ```bash
 sudo systemctl stop heartbeat-runner
 
-systemctl is-active heartbeat-runner
+systemctl show heartbeat-runner \
+    -p ActiveState -p SubState
 ```
+
+Xác nhận service đã dừng trước khi thay thế mã nguồn.
 
 ### 3. Khôi phục mã nguồn
 
-Phiên bản cũ tại `/home/suong/heartbeat-integration-test` vẫn còn nguyên vẹn và đã được xác minh trùng backup. Vì vậy, nếu rollback về phiên bản cũ, không cần xóa hoặc ghi đè thư mục `/opt/hkdn-monitoring`.
+Khôi phục thư mục `heartbeat` từ bản sao lưu vào `/opt/hkdn-monitoring/monitoring/heartbeat`.
 
-```bash
-sudo diff -qr /home/suong/heartbeat-integration-test \
-    /home/suong/heartbeat-deployment-backup-20261217_004226/heartbeat-integration-test
-```
-
-Nếu phát hiện khác biệt, dừng quy trình và xác minh nguồn cần phục hồi trước khi tiếp tục. Giữ thư mục /opt để phục vụ điều tra lỗi. Không chạy đồng thời hai Heartbeat Runner.
-
-### 4. Khôi phục systemd service
-
-Sau khi xác nhận đã dừng service và phiên bản cũ còn nguyên vẹn, sử dụng unit backup tương ứng:
+Giữ lại phiên bản hiện tại để có thể phục hồi nếu quá trình rollback gặp lỗi.
 
 ```bash
 (
     set -e
-    BACKUP=/home/suong/heartbeat-deployment-backup-20261217_004226
-    UNIT=/etc/systemd/system/heartbeat-runner.service
 
-    sudo diff -qr /home/suong/heartbeat-integration-test \
-        "$BACKUP/heartbeat-integration-test"
-    sudo systemd-analyze verify "$BACKUP/heartbeat-runner.service"
-    sudo cp -a "$UNIT" "$UNIT.pre-rollback-$(date +%Y%m%d_%H%M%S)"
-    sudo install -o root -g root -m 644 "$BACKUP/heartbeat-runner.service" "$UNIT"
-    sudo grep -E '^(WorkingDirectory|ExecStart|Environment=PYTHONPATH)=' "$UNIT"
-    sudo systemd-analyze verify "$UNIT"
-    sudo systemctl daemon-reload
-    sudo systemctl enable heartbeat-runner
-    sudo systemctl start heartbeat-runner
+    BACKUP=/var/backups/heartbeat-v07.A7uVuS/heartbeat
+    BASE=/opt/hkdn-monitoring/monitoring
+    DEST="$BASE/heartbeat"
+    PREVIOUS="$BASE/heartbeat.pre-rollback-$(date +%Y%m%d_%H%M%S)"
+
+    test "$(systemctl show heartbeat-runner \
+        -p ActiveState --value)" = "inactive"
+
+    sudo test -d "$BACKUP"
+    sudo test -f "$BACKUP/heartbeat_runner.py"
+    sudo test -d "$DEST"
+    sudo test ! -e "$PREVIOUS"
+
+    STAGE=$(sudo mktemp -d "$BASE/.heartbeat-restore.XXXXXX")
+
+    sudo cp -a "$BACKUP/." "$STAGE/"
+
+    sudo chown -R root:root "$STAGE"
+    sudo find "$STAGE" -type d -exec chmod 755 {} +
+    sudo find "$STAGE" -type f -exec chmod 644 {} +
+
+    sudo diff -qr "$BACKUP" "$STAGE"
+
+    sudo mv "$DEST" "$PREVIOUS"
+
+    if ! sudo mv "$STAGE" "$DEST"; then
+        sudo mv "$PREVIOUS" "$DEST"
+        exit 1
+    fi
+
+    sudo diff -qr "$BACKUP" "$DEST"
+
+    echo "Previous source: $PREVIOUS"
+    echo "PASS: Heartbeat source restored"
 )
 ```
 
-Unit cũ phải trỏ về /home/suong/heartbeat-integration-test; giữ nguyên file secret, tài khoản chạy service và cấu hình metrics. Nếu có lỗi ở bất kỳ bước nào, không tiếp tục thao tác cho tới khi xác định nguyên nhân.
+Xác nhận mã nguồn đã khôi phục khớp với bản sao lưu trước khi khởi động service. Nếu phát sinh lỗi, dừng quy trình và kiểm tra thư mục mã nguồn trước rollback.
+
+Không thay đổi file `heartbeat.env`, thư mục metrics, thư mục overrides hoặc cấu hình Node Exporter trong quá trình khôi phục mã nguồn.
+
+### 4. Giữ nguyên unit systemd và khởi động lại Heartbeat
+
+Tiếp tục sử dụng unit systemd hiện tại với các thông số:
+
+| Thuộc tính | Giá trị |
+|---|---|
+| User | `heartbeat` |
+| Group | `heartbeat` |
+| WorkingDirectory | `/opt/hkdn-monitoring` |
+| EnvironmentFile | `/etc/heartbeat/heartbeat.env` |
+
+Kiểm tra khả năng import mã nguồn đã khôi phục:
+
+```bash
+cd /opt/hkdn-monitoring
+
+sudo -u heartbeat env PYTHONPATH=/opt/hkdn-monitoring \
+    python3 -B -c 'import monitoring.heartbeat.heartbeat_runner as r; print(r.__file__)'
+```
+
+Sau khi xác nhận import thành công và đúng đường dẫn, khởi động lại service đã dừng:
+
+```bash
+sudo systemctl start heartbeat-runner
+
+sudo systemctl show heartbeat-runner \
+    -p User -p Group -p WorkingDirectory \
+    -p ActiveState -p SubState -p MainPID
+
+sudo journalctl -u heartbeat-runner \
+    -n 30 --no-pager
+```
+
+Kết quả mong đợi:
+
+- `User=heartbeat`.
+- `Group=heartbeat`.
+- `WorkingDirectory=/opt/hkdn-monitoring`.
+- `ActiveState=active`.
+- `SubState=running`.
+- Không phát sinh lỗi import hoặc lỗi phân quyền khi ghi metrics.
+
+Không ghi đè unit hiện tại bằng unit backup ngày 17/12/2026. Không cần thực hiện daemon-reload khi chỉ thay thế mã nguồn và không thay đổi unit systemd.
 
 ### 5. Khôi phục Node Exporter khi cần
 
@@ -827,37 +962,67 @@ Không tự ý xóa file cấu hình Telegram hoặc thay đổi Bot Token dùng
 
 ### 7. Xác nhận sau rollback
 
+Kiểm tra trạng thái các dịch vụ:
+
 ```bash
 systemctl is-active nginx
-
 systemctl is-active prometheus-node-exporter
-
 systemctl is-active heartbeat-runner
+
+sudo systemctl show heartbeat-runner \
+    -p User -p Group -p WorkingDirectory \
+    -p MainPID -p NRestarts
 
 curl -fsS http://localhost:9100/metrics | \
     grep '^node_textfile_scrape_error '
 ```
 
-Kiểm tra bổ sung:
+Kiểm tra quyền truy cập và khả năng cập nhật metrics:
 
+```bash
+sudo -u heartbeat test -w /var/lib/heartbeat/metrics \
+    && echo "PASS: Heartbeat can write metrics"
+
+sudo -u prometheus test -r \
+    /var/lib/heartbeat/metrics/heartbeat.prom \
+    && echo "PASS: Prometheus can read metrics"
+
+sudo grep '^heartbeat_last_check_timestamp_seconds ' \
+    /var/lib/heartbeat/metrics/heartbeat.prom
+
+sleep 40
+
+sudo grep '^heartbeat_last_check_timestamp_seconds ' \
+    /var/lib/heartbeat/metrics/heartbeat.prom
+```
+
+Tiêu chí xác nhận:
+
+- Heartbeat Runner hoạt động với tài khoản `heartbeat`.
+- WorkingDirectory trỏ đúng `/opt/hkdn-monitoring`.
+- Timestamp của Heartbeat tăng qua hai lần kiểm tra.
+- Node Exporter trả về `node_textfile_scrape_error 0`.
 - Prometheus tiếp tục thu thập metrics VM2.
 - Web Server và các dịch vụ giám sát khác không bị ảnh hưởng.
-- Heartbeat hoạt động theo phiên bản đã khôi phục nếu rollback về phiên bản trước; kiểm tra WorkingDirectory, cwd thực tế, log và timestamp mới sau khi start.
 - Metrics filesystem `/mnt/testfs` vẫn được thu thập nếu filesystem đang được mount.
 
-Quy trình rollback cần được thực hiện trong thời gian bảo trì phù hợp và chưa được kiểm thử toàn bộ trên hệ thống thực tế.
+Nếu service không hoạt động hoặc metrics không tiếp tục cập nhật, kiểm tra journal và phiên bản mã nguồn đã lưu trước rollback. Chỉ xác nhận rollback thành công sau khi hoàn thành các bước kiểm tra.
 
 ### 8. Kết quả xác minh khả năng rollback
 
-Kết quả xác minh sau khi kích hoạt service tại `/opt/hkdn-monitoring`:
+Minh chứng Hình 38 ghi nhận việc kiểm tra bản sao lưu và khả năng phục hồi tại thời điểm triển khai trước khi chuyển sang tài khoản hệ thống `heartbeat`.
 
-- Source backup khớp nguồn tích hợp cũ: PASS.
-- Backup systemd service trỏ đúng đường dẫn cũ và verify cú pháp thành công: PASS.
-- Unit đang sử dụng khớp template trong /opt: PASS.
-- Heartbeat active/running, enabled, PID 3175, NRestarts=0.
-- Node Exporter active.
+Quy trình rollback hiện tại đã được cập nhật theo cấu hình sử dụng tài khoản `heartbeat`:
 
-Đã kiểm tra khả năng rollback; **chưa thực hiện rollback thật**. Không cần dừng service đang hoạt động chỉ để tạo thêm minh chứng.
+- Nguồn khôi phục dự kiến: `/var/backups/heartbeat-v07.A7uVuS/heartbeat`.
+- Thư mục triển khai: `/opt/hkdn-monitoring/monitoring/heartbeat`.
+- Giữ nguyên unit systemd hiện tại với `User=heartbeat`.
+- Giữ nguyên cấu hình Telegram, metrics và Node Exporter.
+- Không sử dụng lại unit backup ngày 17/12/2026.
+
+**Trạng thái: Đã cập nhật quy trình rollback trong tài liệu, chưa thực hiện rollback thực tế theo quy trình mới.**
+
+Việc kiểm thử rollback toàn bộ cần được phối hợp trong thời gian bảo trì phù hợp để tránh ảnh hưởng đến hoạt động giám sát và các phiên kiểm thử tích hợp.
 
 ## X. TỔNG HỢP KẾT QUẢ KIỂM THỬ
 

@@ -178,21 +178,23 @@ Trong đó:
 - `heartbeat.prom`: File metrics được cập nhật trong mỗi chu kỳ xử lý thành công của Heartbeat Runner.
 - `overrides/`: Thư mục phục vụ cơ chế điều chỉnh lịch hoạt động Heartbeat, không thay đổi trong Task 2.
 
-### 2. Phân quyền thực tế
+### 2. Cấu hình phân quyền
+
+Cấu hình phân quyền mục tiêu sau khi chuyển Heartbeat Runner sang tài khoản hệ thống `heartbeat`:
 
 | Đường dẫn | Owner | Group | Permission |
 |---|---|---|---|
 | `/var/lib/heartbeat` | root | prometheus | 0750 |
-| `/var/lib/heartbeat/metrics` | suong | prometheus | 0750 |
-| `/var/lib/heartbeat/metrics/heartbeat.prom` | suong | suong | 0644 |
+| `/var/lib/heartbeat/metrics` | heartbeat | prometheus | 0750 |
+| `/var/lib/heartbeat/metrics/heartbeat.prom` | heartbeat | heartbeat | 0644 |
 
-Thư mục `/var/lib/heartbeat` được bổ sung ACL cho tài khoản `suong` với quyền traverse (`--x`), cho phép truy cập thư mục metrics bên trong.
+Thư mục `/var/lib/heartbeat` được bổ sung ACL cho tài khoản `heartbeat` với quyền traverse (`--x`), cho phép truy cập thư mục metrics bên trong.
 
 ### 3. Kiểm tra quyền truy cập
 
 | Nội dung kiểm tra | Kết quả |
 |---|---|
-| Tài khoản suong có quyền ghi thư mục metrics | PASS |
+| Tài khoản heartbeat có quyền ghi thư mục metrics | PASS |
 | Tài khoản prometheus có quyền đọc file heartbeat.prom | PASS |
 | Tài khoản prometheus có quyền truy cập thư mục metrics | PASS |
 | Tài khoản prometheus không có quyền ghi thư mục metrics | PASS |

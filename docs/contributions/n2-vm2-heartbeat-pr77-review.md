@@ -1,6 +1,6 @@
 # SCRUM-104 – Bổ sung kết quả sau review PR #77
 
-Mai Trần Thu Sương · Nhóm 2 · VM2 – Web Server · 21/12/2026
+Mai Trần Thu Sương · Nhóm 2 · VM2 – Web Server · Cập nhật 23/12/2026
 
 Tài liệu bổ sung cho [hướng dẫn triển khai Heartbeat trên VM2](n2-vm2-heartbeat-telegram-deployment.md) theo nhận xét của nhóm trưởng. Các kết quả dưới đây áp dụng cho bản RD-2 v0.7 chạy tại /opt/hkdn-monitoring.
 
@@ -10,9 +10,81 @@ Sau khi merge origin/main, đã chọn phiên bản từ nhánh chính cho bốn
 
 ## 2. Chuyển service sang tài khoản hệ thống
 
-Trên VM2, heartbeat-runner.service chạy với User=heartbeat và Group=heartbeat. Tài khoản sử dụng shell /usr/sbin/nologin. Bản sao unit trước khi chuyển tài khoản được lưu tại /etc/systemd/system/heartbeat-runner.service.bak.20261221_120516.
+Trên VM2, `heartbeat-runner.service` chạy với `User=heartbeat` và `Group=heartbeat`. Tài khoản sử dụng shell `/usr/sbin/nologin`. Bản sao unit trước khi chuyển tài khoản được lưu tại `/etc/systemd/system/heartbeat-runner.service.bak.20261221_120516`.
 
-Cả 5 kiểm tra quyền đều đạt. Tài khoản heartbeat đọc được file môi trường /etc/heartbeat/heartbeat.env, không ghi được file này, đọc được mã nguồn và tạo được file trong /var/lib/heartbeat/metrics. Tài khoản prometheus đọc được heartbeat.prom.
+### 2.1. Phân quyền tài khoản hệ thống
+
+Tài khoản `heartbeat` được sử dụng để vận hành Heartbeat Runner với các quyền phục vụ hoạt động của service.
+
+| Nội dung kiểm tra | Kết quả |
+|---|---|
+| Tài khoản heartbeat đọc được mã nguồn | PASS |
+| Tài khoản heartbeat có quyền ghi thư mục metrics | PASS |
+| Tài khoản prometheus đọc được heartbeat.prom | PASS |
+| Tài khoản heartbeat truy cập được thư mục overrides | PASS |
+
+Thư mục `/var/lib/heartbeat/overrides` đã được chuyển sang chủ sở hữu `heartbeat:heartbeat`, quyền `0750`. Tài khoản `heartbeat` có thể truy cập và liệt kê nội dung thư mục.
+
+### 2.2. Bảo vệ file cấu hình Telegram
+
+Ngày 23/12/2026, đã thu hồi ACL cấp quyền đọc trực tiếp file môi trường và quyền đi qua thư mục cấu hình của tài khoản `heartbeat`.
+
+| Đường dẫn | Owner | Group | Permission |
+|---|---|---|---|
+| `/etc/heartbeat` | root | root | 0700 |
+| `/etc/heartbeat/heartbeat.env` | root | root | 0600 |
+
+Systemd nạp biến môi trường thông qua `EnvironmentFile=/etc/heartbeat/heartbeat.env` với quyền root và truyền các biến môi trường cho tiến trình Heartbeat Runner.
+
+Minh chứng Hình 48 ghi nhận cấu hình phân quyền trước khi điều chỉnh. Kết quả sau khi thu hồi quyền được ghi nhận tại Hình 60–62.
+
+| Nội dung kiểm tra | Kết quả |
+|---|---|
+| File heartbeat.env thuộc root:root, quyền 0600 | PASS |
+| Tài khoản heartbeat không đọc trực tiếp được file môi trường | PASS |
+| Tài khoản heartbeat không ghi trực tiếp được file môi trường | PASS |
+| Heartbeat Runner khởi động lại thành công | PASS |
+| Service chạy với User=heartbeat và Group=heartbeat | PASS |
+| Kiểm tra kết nối Telegram bằng getMe | PASS |
+| Node Exporter thu thập metrics không phát sinh lỗi textfile | PASS |
+
+Sau khi restart lúc 15:08:57 ngày 23/12/2026 (UTC+7), service hoạt động với PID 4748, `ActiveState=active`, `SubState=running`, `NRestarts=0` và trạng thái `enabled`.
+
+Hai lần đọc metrics lúc 15:09:50 và 15:10:30 ghi nhận:
+
+| Metric | Lần 1 | Lần 2 |
+|---|---|---|
+| heartbeat_last_check_timestamp_seconds | 1798013378.935985 | 1798013413.957083 |
+| heartbeat_status | 0 | 0 |
+| heartbeat_alerting_enabled | 0 | 0 |
+| heartbeat_telegram_up | 1 | 1 |
+| heartbeat_telegram_failures_total | 0 | 0 |
+
+Timestamp tăng khoảng 35,02 giây. Node Exporter trả về `node_textfile_scrape_error 0`.
+
+Trong thời gian kiểm tra, Tailscale ghi nhận VM1 offline và truy vấn Alertmanager timeout. Heartbeat Runner ghi nhận `UNREACHABLE`, tương ứng với `heartbeat_status 0`. Không ghi nhận lỗi `Permission denied` trong các chu kỳ đã kiểm tra sau restart.
+
+Kết quả xác nhận Heartbeat Runner tiếp tục hoạt động và cập nhật metrics sau khi thu hồi quyền đọc trực tiếp file môi trường. Phiên kiểm tra này chưa xác nhận gửi thông báo Incident/Recovery đầu cuối.
+
+### 2.3. Chuẩn hóa quyền thư mục metrics
+
+Ngày 23/12/2026, đã chuyển chủ sở hữu thư mục metrics từ tài khoản `suong` sang tài khoản hệ thống `heartbeat` và loại bỏ ACL riêng dư thừa của tài khoản này trên thư mục metrics.
+
+| Đường dẫn | Owner | Group | Permission |
+|---|---|---|---|
+| `/var/lib/heartbeat/metrics` | heartbeat | prometheus | 0750 |
+| `/var/lib/heartbeat/metrics/heartbeat.prom` | heartbeat | heartbeat | 0644 |
+
+| Nội dung kiểm tra | Kết quả |
+|---|---|
+| Tài khoản heartbeat có quyền ghi thư mục metrics | PASS |
+| Tài khoản prometheus đọc được heartbeat.prom | PASS |
+| Tài khoản prometheus không có quyền ghi thư mục metrics | PASS |
+| Heartbeat Runner duy trì trạng thái active | PASS |
+
+Sau khi chuẩn hóa quyền thư mục metrics, hai lần truy vấn Node Exporter lúc 15:18:42 và 15:19:23 ngày 23/12/2026 (UTC+7) ghi nhận `heartbeat_last_check_timestamp_seconds` tăng khoảng 35,72 giây. Node Exporter tiếp tục cung cấp đầy đủ 5 metric Heartbeat, `node_textfile_scrape_error=0` và Heartbeat Runner duy trì trạng thái `active`.
+
+**Minh chứng:** Hình 63–64.
 
 ## 3. Phiên bản và kết quả kiểm thử hiện hành
 
@@ -38,7 +110,7 @@ Sau cả hai phép thử, timestamp tiếp tục tăng, Node Exporter xuất đ�
 
 ## Minh chứng bổ sung
 
-Số thứ tự trong bảng chỉ áp dụng cho đợt review này. Tên file giữ nguyên theo ảnh đã chụp trên máy VM2 và Windows.
+Số thứ tự trong bảng chỉ áp dụng cho đợt review này. Hình 57–59 sử dụng lại minh chứng kiểm thử ngày 23/12/2026 của PR #92, được đánh số theo tài liệu này.
 
 | STT | Minh chứng | Nội dung |
 |---|---|---|
@@ -52,3 +124,12 @@ Số thứ tự trong bảng chỉ áp dụng cho đợt review này. Tên file 
 | 08 | [53-vm2-heartbeat-before-reboot-verification.png](../../infra/evidence/week7-vm2-heartbeat-telegram/53-vm2-heartbeat-before-reboot-verification.png) | Trạng thái trước reboot |
 | 09 | [54-vm2-heartbeat-reboot-auto-start-time.png](../../infra/evidence/week7-vm2-heartbeat-telegram/54-vm2-heartbeat-reboot-auto-start-time.png) | Thời gian tự khởi động |
 | 10 | [55-vm2-heartbeat-metrics-after-reboot.png](../../infra/evidence/week7-vm2-heartbeat-telegram/55-vm2-heartbeat-metrics-after-reboot.png) | Metrics sau reboot |
+| 11 | [56-vm2-heartbeat-overrides-permission-verification.png](../../infra/evidence/week7-vm2-heartbeat-telegram/56-vm2-heartbeat-overrides-permission-verification.png) | Xác minh chủ sở hữu và quyền truy cập thư mục overrides của tài khoản heartbeat |
+| 12 | [57-vm2-heartbeat-pause-until-creation.png](../../infra/evidence/week7-vm2-heartbeat-telegram/57-vm2-heartbeat-pause-until-creation.png) | Tạo file pause-until với quyền root:root 0644 và xác nhận quyền đọc |
+| 13 | [58-vm2-heartbeat-override-activated-journal.png](../../infra/evidence/week7-vm2-heartbeat-telegram/58-vm2-heartbeat-override-activated-journal.png) | Xác nhận journal ghi nhận Override activated |
+| 14 | [59-vm2-heartbeat-pause-until-removal.png](../../infra/evidence/week7-vm2-heartbeat-telegram/59-vm2-heartbeat-pause-until-removal.png) | Xóa file thử nghiệm và xác nhận Heartbeat Runner vẫn hoạt động |
+| 15 | [60-vm2-heartbeat-environment-permission-revocation.png](../../infra/evidence/week7-vm2-heartbeat-telegram/60-vm2-heartbeat-environment-permission-revocation.png) | Thu hồi quyền đọc trực tiếp file môi trường và xác nhận quyền 0600 |
+| 16 | [61-vm2-heartbeat-service-after-env-permission-revocation.png](../../infra/evidence/week7-vm2-heartbeat-telegram/61-vm2-heartbeat-service-after-env-permission-revocation.png) | Xác nhận Heartbeat Runner hoạt động sau restart |
+| 17 | [62-vm2-heartbeat-metrics-after-env-permission-revocation.png](../../infra/evidence/week7-vm2-heartbeat-telegram/62-vm2-heartbeat-metrics-after-env-permission-revocation.png) | Kiểm tra cập nhật metrics và trạng thái Telegram sau restart |
+| 18 | [63-vm2-heartbeat-metrics-ownership-verification.png](../../infra/evidence/week7-vm2-heartbeat-telegram/63-vm2-heartbeat-metrics-ownership-verification.png) | Xác nhận chủ sở hữu và quyền truy cập thư mục metrics |
+| 19 | [64-vm2-heartbeat-metrics-update-after-ownership-change.png](../../infra/evidence/week7-vm2-heartbeat-telegram/64-vm2-heartbeat-metrics-update-after-ownership-change.png) | Xác nhận metrics tiếp tục cập nhật sau khi chuẩn hóa quyền thư mục metrics |
