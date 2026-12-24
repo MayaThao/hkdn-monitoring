@@ -1,4 +1,4 @@
-# [N4] BÁO CÁO CÔNG VIỆC TUẦN 9 – KIỂM THỬ HỆ THỐNG GIÁM SÁT
+# [N4] BÁO CÁO CÔNG VIỆC TUẦN 8 – KIỂM THỬ HỆ THỐNG GIÁM SÁT
 
 | Thông tin          | Nội dung                                                                                |
 | ------------------ | --------------------------------------------------------------------------------------- |
@@ -82,7 +82,7 @@ Minh chứng: [Commit và hash tham chiếu](../../tests/evidence-w8/as04-preche
 - Trước HB-1, xác nhận `prometheus`, `alertmanager`, `tailscaled` đều `active` và `enabled`, giúp dịch vụ tự khởi động khi VM1 được bật lại.
 - Heartbeat Runner trên VM2 `active`, ghi nhận trạng thái `OK` qua nhiều chu kỳ liên tiếp trước phiên HB-1; chức năng cảnh báo được bật (`Alerting enabled: True`).
 
-Minh chứng: [precheck tổng quan](../../tests/evidence-w8/precheck-services.png), [Rule cảnh báo](../../tests/evidence-w8/precheck-alert-rules.png), [Inhibition](../../tests/evidence-w8/precheck-ih1.png), [Baseline VM2](../../tests/evidence-w8/precheck-vm2.png), [Baseline Heartbeat](../../tests/evidence-w8/hb3-precheck-baseline.png).
+Minh chứng: [Hash tham chiếu trên Windows](../../tests/evidence-w8/precheck-services.png), [Trạng thái dịch vụ và readiness trước HB-3](../../tests/evidence-w8/hb3-precheck-baseline.png), [Rule cảnh báo](../../tests/evidence-w8/precheck-alert-rules.png), [Inhibition](../../tests/evidence-w8/precheck-ih1.png), [Baseline VM2](../../tests/evidence-w8/precheck-vm2.png).
 
 ### 3.4. Quy ước đo và đánh giá
 
@@ -197,6 +197,13 @@ Minh chứng: [Baseline AS-09](../../tests/evidence-w8/as09-precheck-baseline.pn
 
 ## 5. Task 2 – Kiểm thử tài nguyên VM2
 
+Hai script trong [tests/incident/](../../tests/incident/) được sao chép từ VM2 sau phiên kiểm thử. Mục 5.2 và 5.3 đối chiếu mã nguồn với `main` tại [70289a0](https://github.com/MayaThao/hkdn-monitoring/tree/70289a031ccbe2cef67d00c7b1f84933575f4209/tests/incident) và nhật ký của từng lượt. Các mã SHA256 dưới đây xác định bản sao được bàn giao sau phiên. Nhóm chưa ghi hash của hai script tại thời điểm bắt đầu tạo tải.
+
+| Script từ VM2                                                       | SHA256 của file gốc                                                |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [`simulate_resource.py`](../../tests/incident/simulate_resource.py) | `9bae8ea97c1926eaeac3cc045659e4931e1ad535922c492f74e77c092e32579d` |
+| [`simulate_disk.py`](../../tests/incident/simulate_disk.py)         | `1e97a5491ca6a6cbcd00c4567b3d61ac75184d006fca53aff2b7e0466fce7a63` |
+
 ### 5.1. AS-01 – CPUUsageHighWarning
 
 **Mục tiêu:** tạo tải CPU thật bằng stress-ng và xác nhận CPU vượt ngưỡng Warning liên tục trong thời gian yêu cầu.
@@ -204,7 +211,7 @@ Minh chứng: [Baseline AS-09](../../tests/evidence-w8/as09-precheck-baseline.pn
 - VM2 sử dụng 2 vCPU, thiết lập 2 worker, CPU load mục tiêu 95%, thời lượng 480 giây.
 - Rule đang hiển thị trong ảnh: CPU sử dụng >80%, FOR 5 phút.
 - Theo dõi metric CPU do Node Exporter cung cấp, không dùng metric synthetic.
-- Chương trình tạo tải hoàn thành với `EXIT_CODE=0`.
+- Chương trình tạo tải hoàn thành với `EXIT_CODE=0`. Bản `simulate_resource.py` từ VM2 dùng `--cpu-method matrixprod` và ghi `PROCESS_END_UTC` khi tiến trình kết thúc. Trong ảnh AS-01, lệnh bao ngoài ghi thêm `RECOVERY_UTC` khi mã thoát bằng 0.
 
 | Thông số                                | Kết quả                            |
 | --------------------------------------- | ---------------------------------- |
@@ -238,7 +245,17 @@ Rule chính thức trong ảnh:
 for: 5m
 ```
 
-**Vấn đề gặp phải và xử lý:** Trong lần thử tạo tải RAM ban đầu, kernel ghi nhận `Memory cgroup out of memory: Killed process ... (stress-ng-vm)` lúc 12:28:08 UTC. Sau khi kiểm tra khôi phục, Node Exporter và Heartbeat Runner đều active; test scope ở trạng thái failed. Điều chỉnh phương pháp tạo tải RAM tại VM2 theo lượng bộ nhớ khả dụng, giới hạn lượng cấp phát và duy trì dung lượng dự phòng. Lượt nghiệm thu sau sử dụng cấp phát bộ nhớ thật, không thay đổi rule. Không tính lần OOM là lượt PASS.
+**Khác biệt giữa script trên main và bản chạy trên VM2**
+
+| Nội dung             | [`simulate_resource.py` trên main](https://github.com/MayaThao/hkdn-monitoring/blob/70289a031ccbe2cef67d00c7b1f84933575f4209/tests/incident/simulate_resource.py) | Lượt AS-02 trên VM2                                                                                                                                             |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mục tiêu và giới hạn | Mục tiêu mặc định 90%, cho phép 86–93%. Tham số `--max-available-percent` chỉ nhận 10–50%.                                                                        | Bản VM2 cho phép giới hạn 10–95% RAM khả dụng, mặc định 50%. Lượt thử dùng `--target-percent 86 --max-available-percent 85` trong 480 giây.                     |
+| Cấp phát             | Cấp phát một khối `bytearray` theo giá trị nhỏ hơn giữa nhu cầu và giới hạn RAM khả dụng.                                                                         | Cấp phát theo từng khối `mmap` tối đa 32 MiB, đọc lại `MemAvailable` trước mỗi khối. Nhu cầu ban đầu là 2.408 MiB. Thực cấp 2.439 MiB, dưới giới hạn 2.451 MiB. |
+| Nhật ký              | Hàm `simulate_ram` thông báo các bước cấp phát, giữ và giải phóng RAM.                                                                                            | Có thêm `INCIDENT_START_UTC`, `RAM_ALLOCATED_MIB`, `LOAD_READY_UTC`, `RAM RELEASED` và `RECOVERY_UTC`.                                                          |
+
+Bản VM2 dự phòng mức lớn hơn giữa 400 MiB và 12% tổng RAM, tương ứng 407 MiB trong lượt này. Script từ chối mục tiêu nếu phần RAM còn lại thấp hơn mức dự phòng cộng 32 MiB. Trong khi cấp phát và giữ tải, script dừng nếu bộ nhớ khả dụng xuống dưới mức dự phòng hoặc lượng swap sử dụng tăng quá 32 MiB so với ban đầu. Các ngưỡng này dựa trên `/proc/meminfo`, chưa xét riêng giới hạn của cgroup.
+
+**Lượt thử ban đầu.** Trong lần thử tạo tải RAM ban đầu, kernel ghi nhận `Memory cgroup out of memory: Killed process ... (stress-ng-vm)` lúc 12:28:08 UTC. Sau khi kiểm tra khôi phục, Node Exporter và Heartbeat Runner đều active; test scope ở trạng thái failed. Lượt này không được tính là PASS. Bảng dưới đây chỉ ghi nhận lượt cấp phát RAM thật lúc 12:38:49 UTC, với rule cảnh báo giữ nguyên.
 
 | Thông số                               | Kết quả                                     |
 | -------------------------------------- | ------------------------------------------- |
@@ -263,7 +280,7 @@ for: 5m
 | Độ trễ kết thúc cảnh báo               | 10 giây                                     |
 | Kết quả                                | **PASS mức Warning ở lượt chạy thành công** |
 
-**Nhận xét:** RAM sau khi đạt mục tiêu và giữ tải đủ lâu đã làm cảnh báo đúng rule. Sau khi kết thúc script, RAM được giải phóng (`RAM RELEASED`) và cảnh báo trở về inactive. Mức Critical >95% không được thực nghiệm trong lượt này để tránh rủi ro quá tải máy. Bản điều chỉnh script cục bộ trên VM2 cần được rà soát, thống nhất phiên bản và ghi nhận trước khi tái sử dụng.
+**Nhận xét:** RAM sau khi đạt mục tiêu và giữ tải đủ lâu đã làm cảnh báo đúng rule. Sau khi kết thúc script, RAM được giải phóng (`RAM RELEASED`) và cảnh báo trở về inactive. Mức Critical >95% không được thực nghiệm trong lượt này để tránh rủi ro quá tải máy.
 
 Minh chứng: [Precheck và nhật ký OOM của lượt thử trước](../../tests/evidence-w8/as02-precheck.png), [AS-02 FIRING](../../tests/evidence-w8/as02-prometheus-firing.png), [AS-02 RESOLVED](../../tests/evidence-w8/as02-promethues-resolved.png).
 
@@ -271,7 +288,17 @@ Minh chứng: [Precheck và nhật ký OOM của lượt thử trước](../../t
 
 **Mục tiêu:** tạo mức sử dụng đĩa thật vượt 85% trên filesystem riêng của VM2, không tác động phân vùng root.
 
-**Thực hiện:** sử dụng script kiểm thử đĩa trong `/mnt/testfs`, tạo file tải trên loop device `/dev/loop1` (ext4), giữ tải 300 giây, sau đó xóa đúng file do phiên thử tạo ra.
+**Khác biệt giữa script trên main và bản chạy trên VM2**
+
+| Nội dung | [`simulate_disk.py` trên main](https://github.com/MayaThao/hkdn-monitoring/blob/70289a031ccbe2cef67d00c7b1f84933575f4209/tests/incident/simulate_disk.py) | Lượt AS-03 trên VM2                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Mức tải  | Hằng số `TARGET_PERCENT = 88`.                                                                                                                            | Mục tiêu 90%, cần cấp phát 808,60 MiB. Ngưỡng Warning của rule vẫn là 85%.                  |
+| File tải | Dùng tên cố định `as03_disk_test.tmp` và xóa file trong khối `finally`.                                                                                   | Nhật ký ghi file `/mnt/testfs/as03-load-0mthx7j8.bin`, sau đó xác nhận `TEST FILE REMOVED`. |
+| Nhật ký  | Ghi `INCIDENT_START_UTC` và `RECOVERY_UTC`.                                                                                                               | Ghi thêm `OBSERVED_UTC`, `TEST_FILE`, `LOAD_READY_UTC` và mức sử dụng đĩa sau khi xóa file. |
+
+Bản VM2 tính tỷ lệ sử dụng theo dung lượng khả dụng (`f_bavail`) và chỉ chấp nhận `/mnt/testfs` trên thiết bị loop định dạng ext4 có file nền `/var/tmp/testfs.img`. Script từ chối chạy nếu mức sử dụng ban đầu từ 85% trở lên hoặc nếu sau cấp phát, phân vùng chứa file nền dự kiến còn dưới 1 GiB hay đạt từ 80% sử dụng. Trong lúc giữ tải, script dừng nếu mức sử dụng trên filesystem thử nghiệm đạt 95%.
+
+VM2 giữ tải 300 giây trên `/mnt/testfs` thuộc loop device `/dev/loop1` (ext4). Mức sử dụng đĩa tăng từ 6,93% lên 90,00% và trở về 6,93% sau khi xóa file.
 
 | Thông số                              | Kết quả                            |
 | ------------------------------------- | ---------------------------------- |
@@ -299,13 +326,15 @@ Minh chứng: [Precheck Disk](../../tests/evidence-w8/as03-precheck.png), [AS-03
 
 ## 6. Task 3 – Kiểm thử Heartbeat (TC43)
 
-### 6.1. Điều kiện triển khai Heartbeat
+### 6.1. Phiên bản và điều kiện triển khai Heartbeat
+
+**HB-1 và HB-3 đều chạy trên phiên bản Heartbeat trước [PR #99](https://github.com/MayaThao/hkdn-monitoring/pull/99).** Hai lượt kết thúc trước khi nhóm hợp nhất PR #99 lúc 13:52:23 UTC ngày 24/12/2026. Kết quả 78 giây của HB-1 và 85 giây của HB-3 chỉ áp dụng cho phiên bản đã chạy. Việc kiểm chứng khung giờ gửi cảnh báo mới và cách tính chu kỳ 30 giây từ đầu mỗi vòng nằm ngoài phạm vi hai lượt này.
 
 - Heartbeat Runner được triển khai trên VM2 tại `/opt/hkdn-monitoring`; service `heartbeat-runner` hoạt động.
 - Mốc kiểm tra hash mã nguồn trên VM2: 24/12/2026 13:13:26 UTC.
-- Đã ghi SHA256 của 9 file Python thuộc module Heartbeat. Bản tham chiếu triển khai cần đối chiếu là `88bfe55`; đối chiếu nội dung sau chuẩn hóa xuống dòng, không đồng nhất với việc 9 raw SHA256 phải bằng nhau giữa Windows và Linux.
+- Sau khi chuyển ký tự xuống dòng của các file tham chiếu từ LF sang CRLF, SHA256 của 9/9 file Python tại [88bfe55](https://github.com/MayaThao/hkdn-monitoring/tree/88bfe55814bb0bcbc32c47838a74765822a1bb2c/monitoring/heartbeat) khớp với các giá trị trong ảnh VM2. Đối chiếu này chỉ bao gồm 9 file trong ảnh.
 - Service bắt đầu lúc 14:57:23 ICT (07:57:23 UTC); phép kiểm tra thời gian sửa file sau mốc khởi động không liệt kê file Python mới hơn. Đây là minh chứng phụ về phiên bản chạy, không thay thế commit checkout trực tiếp.
-- Heartbeat bình thường chạy khoảng 30 giây mỗi chu kỳ, cảnh báo được bật và gửi sự cố sau 3 lần thất bại liên tiếp được ghi nhận trong nội dung thông báo.
+- Bản trước PR #99 chờ 30 giây sau khi xử lý xong mỗi vòng. Vì vậy, khoảng cách giữa hai lần kiểm tra có thể vượt 30 giây. Runner gửi cảnh báo sau 3 lần thất bại liên tiếp.
 
 Minh chứng: [Hash 9 file Python Heartbeat trên VM2](../../tests/evidence-w8/hb3-version-github.png), [Kiểm tra cấu hình và thời điểm bắt đầu service](../../tests/evidence-w8/hb3-precheck-sha256.png), [Kiểm tra baseline](../../tests/evidence-w8/hb3-precheck-baseline.png).
 
@@ -372,7 +401,7 @@ Minh chứng: [HB-3 FIRING và trạng thái dịch vụ](../../tests/evidence-w
 
 **Nhận xét:** Khi VM1 tắt toàn bộ, hệ thống giám sát tập trung không thể phục vụ truy vấn, nhưng VM2 vẫn nhận biết sự cố và gửi cảnh báo trực tiếp đến Telegram. Sau khi VM1 được bật lại, Heartbeat có giai đoạn STALE ngắn rồi chuyển OK và gửi RESOLVED. Tin Telegram ghi gián đoạn 3 phút 20 giây theo cách tính của runner; con số này khác với thời gian phát hiện sự cố 78 giây.
 
-Minh chứng: [SHA256 precheck HB-1](../../tests/evidence-w8/hb1-precheck-sha256.png), [HB-1 FIRING](../../tests/evidence-w8/hb1-firing.png.png), [HB-1 RECOVERY, thời gian boot và log](../../tests/evidence-w8/hb1-recovery.png).
+Minh chứng: [SHA256 precheck HB-1](../../tests/evidence-w8/hb1-precheck-sha256.png), [HB-1 FIRING](../../tests/evidence-w8/hb1-firing.png), [HB-1 RECOVERY, thời gian boot và log](../../tests/evidence-w8/hb1-recovery.png).
 
 ## 7. Bảng tổng hợp kết quả thực nghiệm
 
@@ -388,7 +417,7 @@ Minh chứng: [SHA256 precheck HB-1](../../tests/evidence-w8/hb1-precheck-sha256
 
 Các thời gian phát hiện bao gồm thời gian chờ điều kiện metric được ghi nhận, cửa sổ tính metric (nếu có), chu kỳ xử lý và FOR của rule. Không gộp các kịch bản có FOR khác nhau thành một chỉ số SLA chung. Chưa có số liệu nhận tin Telegram đến giây trên thiết bị cho các AS; mốc StartsAt không được xem là thời điểm nhận tin.
 
-### 7.2. Các kịch bản Heartbeat
+### 7.2. Các kịch bản Heartbeat trước PR #99
 
 | Kịch bản | Trạng thái lỗi | Thời gian đến Telegram API (s) | Giới hạn (s) | Biên còn lại (s) | FIRING / RESOLVED | Kết quả           |
 | -------- | -------------- | -----------------------------: | -----------: | ---------------: | ----------------- | ----------------- |
@@ -414,21 +443,20 @@ Cả hai tin sự cố đều có nhật ký Telegram response date và ảnh ti
 | Precheck AS-09 cách lượt thành công khoảng 43 phút | Chưa xác minh riêng hash/commit ngay trước lần chạy cuối                  | Bổ sung bản ghi phiên; không hồi tạo mốc thời gian                                                                      |
 | Các mức Critical tài nguyên                        | Không ghi nhận CPU/RAM/Disk Critical FIRING trong các lượt báo cáo        | Chưa nghiệm thu; không tăng tải thiếu kiểm soát chỉ để đạt ngưỡng                                                       |
 | Thời điểm gửi và nhận Telegram                     | Có server-side epoch cho Heartbeat; giao diện Telegram hiển thị phút      | Bổ sung timestamp ở thiết bị nếu tiêu chí bắt buộc                                                                      |
-| Phiên bản script thực nghiệm                       | Có điều chỉnh cục bộ phương pháp tạo tải RAM/Disk                         | Rà soát diff, ghi phiên bản thực thi, thống nhất với nhóm trước khi đưa vào repository                                  |
+| Phiên bản script thực nghiệm                       | Đã bổ sung hai script từ VM2 và SHA256 của bản sao tại mục 5              | Ghi hash trực tiếp trên VM2 trước khi tạo tải ở các phiên sau                                                           |
 | TC43 toàn bộ                                       | HB-1 và HB-3 được thử; HB-2 thuộc thành viên 2                            | Bàn giao kết quả cho người tổng hợp TC43                                                                                |
 
 Đây là các vấn đề và khoảng trống minh chứng được ghi nhận trong quá trình kiểm thử; bảng không gán mã Jira hay tuyên bố đã mở bug khi chưa có xác nhận.
 
 ## 9. Kết luận
 
-Qua các phiên kiểm thử thực tế, hệ thống giám sát đã thể hiện khả năng phát hiện các sự cố tài nguyên, mất kết nối máy chủ và lỗi thu thập metric bằng rule và dữ liệu chính thức. Các cảnh báo được ghi nhận đúng đối tượng và mức độ đã thử, đồng thời có thông báo khôi phục khi điều kiện sự cố kết thúc. Cơ chế Heartbeat độc lập vẫn hoạt động khi thành phần giám sát trung tâm không khả dụng, với hai lượt gửi thông báo đều trong giới hạn thời gian theo nhật ký Telegram API. Việc kiểm tra SHA256 giúp xác nhận tính nhất quán của cấu hình giám sát trong các phiên có minh chứng.
+Qua các phiên kiểm thử thực tế, hệ thống giám sát đã thể hiện khả năng phát hiện các sự cố tài nguyên, mất kết nối máy chủ và lỗi thu thập metric bằng rule và dữ liệu chính thức. Các cảnh báo được ghi nhận đúng đối tượng và mức độ đã thử, đồng thời có thông báo khôi phục khi điều kiện sự cố kết thúc. Ở phiên bản trước PR #99, Heartbeat độc lập vẫn hoạt động khi thành phần giám sát trung tâm không khả dụng, với hai lượt gửi thông báo đều trong giới hạn thời gian theo nhật ký Telegram API. Việc kiểm tra SHA256 giúp xác nhận tính nhất quán của cấu hình giám sát trong các phiên có minh chứng.
 
-Phần kiểm thử được phân công đã hoàn thành về mặt thực nghiệm và đủ dữ liệu để bàn giao kết quả chức năng. Tuy nhiên, cần hoàn thiện hồ sơ inhibition, phiên bản thực thi và các mốc thời gian còn thiếu trước khi kết luận nghiệm thu toàn bộ tiêu chí. Kết quả chỉ đại diện cho các mức và tình huống thực sự được kiểm thử; không suy rộng thành bảo đảm cho mọi mức cảnh báo hoặc toàn bộ hệ thống.
+Phần kiểm thử được phân công đã hoàn thành về mặt thực nghiệm và đủ dữ liệu để bàn giao kết quả chức năng. Tuy nhiên, cần hoàn thiện hồ sơ inhibition và các mốc thời gian còn thiếu trước khi kết luận nghiệm thu toàn bộ tiêu chí. Kết quả chỉ đại diện cho các mức và tình huống thực sự được kiểm thử; không suy rộng thành bảo đảm cho mọi mức cảnh báo hoặc toàn bộ hệ thống.
 
 ## 10. Tài liệu và minh chứng
 
 - Repository: [HKDN Monitoring](https://github.com/MayaThao/hkdn-monitoring).
 - Commit cấu hình tham chiếu: [70289a0](https://github.com/MayaThao/hkdn-monitoring/commit/70289a031ccbe2cef67d00c7b1f84933575f4209).
 - Đặc tả tham chiếu: `docs/design/rd2-rd3-specification.md` (mục Heartbeat và tiêu chí AC11).
-- Kế hoạch phân công: `n4-week08-task-plan.md`, được sử dụng làm đầu vào xác định phạm vi công việc báo cáo Tuần 9.
-- Các minh chứng liên kết tại từng mục là ảnh do thành viên cung cấp, giữ nguyên tên file thực tế (kể cả tên có lỗi chính tả). Báo cáo này cần đặt tại `docs/contributions/n4-week9-report.md` và các ảnh được đặt tại `tests/evidence-w8/`. Nếu repository đang dùng thư mục khác, cần chỉnh lại đường dẫn tương đối trước khi commit. Báo cáo không tự động sao chép ảnh, không sửa cấu hình và không thực hiện push lên GitHub.
+- Kế hoạch phân công Tuần 8 trong `n4-week08-task-plan.md`.
