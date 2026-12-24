@@ -1,6 +1,25 @@
 
 # N2 – Thiết kế và xây dựng logic Heartbeat theo đặc tả RD-2
 
+> **Cập nhật ngày 24/12/2026 – Lịch Heartbeat và chu kỳ kiểm tra**
+>
+> - Lịch vận hành VM1: 15:00–00:00, UTC+7.
+> - Cấu hình Heartbeat: start_time = 15:00, end_time = 23:59.
+> - Start grace: 15 phút; end grace: 9 phút.
+> - Khung gửi cảnh báo: từ 15:15 đến trước 23:50.
+> - pause-until không vượt quá 23:59 cùng ngày tạo file.
+> - Runner tính chu kỳ 30 giây từ thời điểm bắt đầu xử lý,
+>   sử dụng time.monotonic() để loại trừ thời gian xử lý khỏi thời gian chờ.
+> - Nếu xử lý vượt 30 giây, chu kỳ tiếp theo bắt đầu ngay,
+>   không thực thi chồng lặp.
+> - Kiểm thử Heartbeat: 170 passed, 13 subtests passed.
+> - Kiểm thử toàn repository: 403 passed, 13 subtests passed.
+> - Chưa triển khai thay đổi lên VM2. Sương sẽ cập nhật sau khi PR được merge.
+>
+> Các kết quả kiểm thử lịch sử tiếp tục phản ánh cấu hình
+> và phiên bản mã nguồn tại thời điểm thực hiện.
+
+
 ## Thông tin nhiệm vụ
 
 - Dự án: N4.7 – Giám sát hệ thống Server, Cloud và Data Center.
@@ -153,10 +172,10 @@ Các tham số chính được lưu trong `config.json`.
 | Stale threshold | 150 giây | Ngưỡng xác định Watchdog quá hạn |
 | Reminder interval | 1800 giây | Chu kỳ phát sinh Reminder |
 | Timezone | `Asia/Ho_Chi_Minh` | Múi giờ xử lý lịch |
-| Start time | 16:00 | Thời điểm VM1 bắt đầu hoạt động |
-| End time | 23:00 | Thời điểm VM1 kết thúc hoạt động |
+| Start time | 15:00 | Thời điểm VM1 bắt đầu hoạt động |
+| End time | 23:59 | Mốc kết thúc trong cấu hình Heartbeat |
 | Start grace | 15 phút | Khoảng chờ sau khi VM1 khởi động |
-| End grace | 10 phút | Khoảng đệm trước khi VM1 tắt |
+| End grace | 9 phút | Khoảng đệm trước khi VM1 tắt |
 
 Retry interval hiện được cấu hình tại module
 Notification với giá trị mặc định 30 giây.
@@ -347,21 +366,21 @@ thời điểm sự cố vật lý bắt đầu chính xác.
 
 Theo nội dung đề xuất tại PR #62:
 
-- VM1 hoạt động từ 16:00 đến 23:00.
+- VM1 hoạt động theo lịch 15:00–00:00; cấu hình Heartbeat sử dụng 15:00–23:59.
 - Heartbeat tiếp tục kiểm tra theo chu kỳ trên VM2.
-- Khung cho phép cảnh báo là từ 16:15 đến trước 22:50.
+- Khung cho phép cảnh báo là từ 15:15 đến trước 23:50.
 - Múi giờ sử dụng là `Asia/Ho_Chi_Minh`.
 - Lịch được áp dụng hằng ngày, bao gồm cuối tuần.
 
 | Khung giờ | Kiểm tra API | Gửi cảnh báo thông thường |
 |---|---|---|
-| 00:00 – trước 16:00 | Có | Không |
-| 16:00 – trước 16:15 | Có | Không |
-| 16:15 – trước 22:50 | Có | Có |
-| 22:50 – trước 23:00 | Có | Không |
-| 23:00 – hết ngày | Có | Không |
+| 00:00 – trước 15:00 | Có | Không |
+| 15:00 – trước 15:15 | Có | Không |
+| 15:15 – trước 23:50 | Có | Có |
+| 23:50 – trước 23:59 | Có | Không |
+| 23:59 – hết ngày | Có | Không |
 
-Tại thời điểm kết thúc khung cảnh báo (22:50),
+Tại chu kỳ đầu tiên ở thời điểm kết thúc khung cảnh báo (23:50) hoặc sau đó,
 Engine sử dụng kết quả kiểm tra của chu kỳ hiện tại
 để quyết định phát sinh sự kiện RECOVERY
 hoặc SCHEDULE_END.
@@ -369,7 +388,7 @@ hoặc SCHEDULE_END.
 - Nếu Incident đang hoạt động và kết quả là STALE
   hoặc UNREACHABLE, phát sinh SCHEDULE_END một lần.
 - Nếu Incident đang hoạt động và kết quả là OK
-  lúc 22:50, phát sinh RECOVERY một lần trước khi
+  tại chu kỳ kết thúc lịch, phát sinh RECOVERY một lần trước khi
   reset trạng thái Incident.
 - Nếu không có Incident đang hoạt động, không
   phát sinh thông báo khôi phục.

@@ -24,7 +24,7 @@ class TestHeartbeatSchedule(unittest.TestCase):
         return self.schedule.is_alerting_enabled(now)
 
     def test_29_outside_window(self):
-        for hour in ("00:00:00", "08:00:00", "15:59:59"):
+        for hour in ("00:00:00", "08:00:00", "14:59:59"):
             with self.subTest(hour=hour):
                 self.assertFalse(
                     self.check_time(
@@ -35,21 +35,21 @@ class TestHeartbeatSchedule(unittest.TestCase):
     def test_30_vm1_start_time(self):
         self.assertFalse(
             self.check_time(
-                "2026-12-15T16:00:00+07:00"
+                "2026-12-15T15:00:00+07:00"
             )
         )
 
     def test_31_before_alerting_start(self):
         self.assertFalse(
             self.check_time(
-                "2026-12-15T16:14:59+07:00"
+                "2026-12-15T15:14:59+07:00"
             )
         )
 
     def test_32_alerting_start(self):
         self.assertTrue(
             self.check_time(
-                "2026-12-15T16:15:00+07:00"
+                "2026-12-15T15:15:00+07:00"
             )
         )
 
@@ -63,27 +63,27 @@ class TestHeartbeatSchedule(unittest.TestCase):
     def test_34_before_alerting_end(self):
         self.assertTrue(
             self.check_time(
-                "2026-12-15T22:49:59+07:00"
+                "2026-12-15T23:49:59+07:00"
             )
         )
 
     def test_35_alerting_end(self):
         self.assertFalse(
             self.check_time(
-                "2026-12-15T22:50:00+07:00"
+                "2026-12-15T23:50:00+07:00"
             )
         )
 
     def test_36_vm1_shutdown_time(self):
         self.assertFalse(
             self.check_time(
-                "2026-12-15T23:00:00+07:00"
+                "2026-12-15T23:59:00+07:00"
             )
         )
 
     def test_37_utc_conversion(self):
         now = datetime(
-            2026, 12, 15, 9, 15,
+            2026, 12, 15, 8, 15,
             tzinfo=timezone.utc,
         )
 
@@ -91,7 +91,7 @@ class TestHeartbeatSchedule(unittest.TestCase):
 
         self.assertEqual(
             local_now.isoformat(),
-            "2026-12-15T16:15:00+07:00",
+            "2026-12-15T15:15:00+07:00",
         )
 
         self.assertTrue(
@@ -121,12 +121,12 @@ class TestHeartbeatSchedule(unittest.TestCase):
 
         self.assertEqual(
             start.isoformat(),
-            "2026-12-15T16:15:00+07:00",
+            "2026-12-15T15:15:00+07:00",
         )
 
         self.assertEqual(
             end.isoformat(),
-            "2026-12-15T22:50:00+07:00",
+            "2026-12-15T23:50:00+07:00",
         )
 
     def test_41_naive_timestamp(self):

@@ -67,22 +67,22 @@ class TestHeartbeatEngine(unittest.TestCase):
     def test_57_no_alert_outside_schedule(self):
         result = self.process(
             "UNREACHABLE",
-            "2026-12-15T16:10:00+07:00",
+            "2026-12-15T15:10:00+07:00",
         )
 
         self.assertFalse(result["alerting_enabled"])
         self.assertEqual(result["failure_count"], 0)
         self.assertIsNone(result["event"])
 
-    def test_58_start_counting_at_1615(self):
+    def test_58_start_counting_at_1515(self):
         self.process(
             "UNREACHABLE",
-            "2026-12-15T16:14:30+07:00",
+            "2026-12-15T15:14:30+07:00",
         )
 
         result = self.process(
             "UNREACHABLE",
-            "2026-12-15T16:15:00+07:00",
+            "2026-12-15T15:15:00+07:00",
         )
 
         self.assertTrue(result["alerting_enabled"])
@@ -146,14 +146,14 @@ class TestHeartbeatEngine(unittest.TestCase):
             )
         )
 
-    def test_63_schedule_end_at_2250(self):
+    def test_63_schedule_end_at_2350(self):
         self.create_incident(
-            start="2026-12-15T22:48:00+07:00"
+            start="2026-12-15T23:48:00+07:00"
         )
 
         result = self.process(
             "UNREACHABLE",
-            "2026-12-15T22:50:00+07:00",
+            "2026-12-15T23:50:00+07:00",
         )
 
         self.assertEqual(
@@ -170,34 +170,34 @@ class TestHeartbeatEngine(unittest.TestCase):
 
     def test_64_no_duplicate_schedule_end(self):
         self.create_incident(
-            start="2026-12-15T22:48:00+07:00"
+            start="2026-12-15T23:48:00+07:00"
         )
 
         self.process(
             "UNREACHABLE",
-            "2026-12-15T22:50:00+07:00",
+            "2026-12-15T23:50:00+07:00",
         )
 
         result = self.process(
             "UNREACHABLE",
-            "2026-12-15T22:50:30+07:00",
+            "2026-12-15T23:50:30+07:00",
         )
 
         self.assertIsNone(result["event"])
 
     def test_65_no_false_recovery_next_day(self):
         self.create_incident(
-            start="2026-12-15T22:48:00+07:00"
+            start="2026-12-15T23:48:00+07:00"
         )
 
         self.process(
             "UNREACHABLE",
-            "2026-12-15T22:50:00+07:00",
+            "2026-12-15T23:50:00+07:00",
         )
 
         result = self.process(
             "OK",
-            "2026-12-16T16:15:00+07:00",
+            "2026-12-16T15:15:00+07:00",
         )
 
         self.assertIsNone(result["event"])
@@ -245,7 +245,7 @@ class TestHeartbeatEngine(unittest.TestCase):
         )
 
         result = self.create_incident(
-            start="2026-12-15T23:30:00+07:00"
+            start="2026-12-15T23:55:00+07:00"
         )
 
         self.assertTrue(result["alerting_enabled"])
@@ -274,7 +274,7 @@ class TestHeartbeatEngine(unittest.TestCase):
     def test_70_metrics_when_disabled(self):
         result = self.process(
             "UNREACHABLE",
-            "2026-12-15T23:30:00+07:00",
+            "2026-12-15T23:55:00+07:00",
         )
 
         metrics = result["metrics"]
@@ -373,14 +373,14 @@ class TestHeartbeatEngine(unittest.TestCase):
         )
     def test_103_schedule_end_when_recovered(self):
         incident = self.create_incident(
-            start="2026-12-16T22:48:30+07:00"
+            start="2026-12-16T23:48:30+07:00"
         )
 
         self.assertEqual(
             incident["event"]["event"], "INCIDENT"
         )
 
-        timestamp = "2026-12-16T22:50:00+07:00"
+        timestamp = "2026-12-16T23:50:00+07:00"
 
         result = self.process("OK", timestamp)
 
@@ -408,7 +408,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
         next_result = self.process(
             "OK",
-            "2026-12-16T22:50:30+07:00",
+            "2026-12-16T23:50:30+07:00",
         )
 
         self.assertIsNone(next_result["event"])
@@ -423,7 +423,7 @@ class TestHeartbeatEngine(unittest.TestCase):
                 )
 
                 incident = self.create_incident(
-                    start="2026-12-16T22:48:30+07:00"
+                    start="2026-12-16T23:48:30+07:00"
                 )
 
                 self.assertEqual(
@@ -432,7 +432,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
                 result = self.process(
                     status,
-                    "2026-12-16T22:50:00+07:00",
+                    "2026-12-16T23:50:00+07:00",
                 )
 
                 self.assertEqual(
@@ -454,7 +454,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
                 next_result = self.process(
                     status,
-                    "2026-12-16T22:50:30+07:00",
+                    "2026-12-16T23:50:30+07:00",
                 )
 
                 self.assertIsNone(next_result["event"])
@@ -468,7 +468,7 @@ class TestHeartbeatEngine(unittest.TestCase):
         )
 
         incident = self.create_incident(
-            start="2026-12-15T23:30:00+07:00"
+            start="2026-12-15T23:55:00+07:00"
         )
 
         self.assertEqual(
@@ -477,7 +477,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
         result = self.process(
             "OK",
-            "2026-12-16T16:15:00+07:00",
+            "2026-12-16T15:15:00+07:00",
         )
 
         self.assertTrue(result["alerting_enabled"])
@@ -495,7 +495,7 @@ class TestHeartbeatEngine(unittest.TestCase):
         )
 
         incident = self.create_incident(
-            start="2026-12-15T23:30:00+07:00"
+            start="2026-12-15T23:55:00+07:00"
         )
 
         self.assertEqual(
@@ -522,7 +522,7 @@ class TestHeartbeatEngine(unittest.TestCase):
         )
 
         incident = self.create_incident(
-            start="2026-12-15T23:30:00+07:00"
+            start="2026-12-15T23:55:00+07:00"
         )
 
         self.assertEqual(
@@ -559,7 +559,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
         result = self.process(
             "OK",
-            "2026-12-16T16:15:00+07:00",
+            "2026-12-16T15:15:00+07:00",
         )
 
         self.assertTrue(result["alerting_enabled"])
@@ -570,7 +570,7 @@ class TestHeartbeatEngine(unittest.TestCase):
     def test_116_override_ends_at_schedule_start(self):
         self.write_override(
             "active-until",
-            "2026-12-16T16:15:00+07:00",
+            "2026-12-16T15:15:00+07:00",
         )
 
         incident = self.create_incident(
@@ -583,7 +583,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
         result = self.process(
             "OK",
-            "2026-12-16T16:15:00+07:00",
+            "2026-12-16T15:15:00+07:00",
         )
 
         self.assertEqual(
@@ -693,7 +693,7 @@ class TestHeartbeatEngine(unittest.TestCase):
         )
 
         incident = self.create_incident(
-            start="2026-12-15T23:30:00+07:00"
+            start="2026-12-15T23:55:00+07:00"
         )
 
         self.assertEqual(
@@ -726,7 +726,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
     def test_124_v05_reset_at_schedule_start(self):
         start = datetime.fromisoformat(
-            "2026-12-15T16:10:00+07:00"
+            "2026-12-15T15:10:00+07:00"
         )
 
         for i in range(5):
@@ -740,7 +740,7 @@ class TestHeartbeatEngine(unittest.TestCase):
             self.assertIsNone(result["event"])
 
         start = datetime.fromisoformat(
-            "2026-12-15T16:15:00+07:00"
+            "2026-12-15T15:15:00+07:00"
         )
 
         for i in range(3):
@@ -928,16 +928,16 @@ class TestHeartbeatEngine(unittest.TestCase):
     def test_130_v05_active_expiration_ends_incident(self):
         self.write_override(
             "active-until",
-            "2026-12-15T23:30:00+07:00",
+            "2026-12-15T23:55:00+07:00",
         )
 
         self.create_incident(
-            start="2026-12-15T23:10:00+07:00"
+            start="2026-12-15T23:51:00+07:00"
         )
 
         result = self.process(
             "UNREACHABLE",
-            "2026-12-15T23:30:00+07:00",
+            "2026-12-15T23:55:00+07:00",
         )
 
         self.assertFalse(result["alerting_enabled"])
@@ -961,7 +961,7 @@ class TestHeartbeatEngine(unittest.TestCase):
 
         result = self.process(
             "OK",
-            "2026-12-15T23:30:30+07:00",
+            "2026-12-15T23:55:30+07:00",
         )
 
         self.assertIsNone(result["event"])
@@ -969,12 +969,12 @@ class TestHeartbeatEngine(unittest.TestCase):
     def test_131_v05_no_end_event_without_incident(self):
         self.process(
             "UNREACHABLE",
-            "2026-12-15T22:49:30+07:00",
+            "2026-12-15T23:49:30+07:00",
         )
 
         result = self.process(
             "UNREACHABLE",
-            "2026-12-15T22:50:00+07:00",
+            "2026-12-15T23:50:00+07:00",
         )
 
         self.assertFalse(result["alerting_enabled"])

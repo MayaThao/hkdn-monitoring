@@ -69,7 +69,7 @@ class TestHeartbeatOverrides(unittest.TestCase):
 
     def test_43_no_override_outside_window(self):
         result = self.evaluate(
-            "2026-12-15T23:00:00+07:00"
+            "2026-12-15T23:50:00+07:00"
         )
 
         self.assertEqual(
@@ -110,7 +110,7 @@ class TestHeartbeatOverrides(unittest.TestCase):
     def test_46_pause_until_exceeds_shutdown(self):
         self.write_override(
             "pause-until",
-            "2026-12-15T23:00:01+07:00",
+            "2026-12-15T23:59:01+07:00",
         )
 
         with self.assertLogs(
@@ -133,7 +133,7 @@ class TestHeartbeatOverrides(unittest.TestCase):
         )
 
         result = self.evaluate(
-            "2026-12-15T23:30:00+07:00"
+            "2026-12-15T23:55:00+07:00"
         )
 
         self.assertEqual(
@@ -239,7 +239,7 @@ class TestHeartbeatOverrides(unittest.TestCase):
             level="ERROR",
         ):
             result = self.evaluate(
-                "2026-12-15T23:30:00+07:00"
+                "2026-12-15T23:55:00+07:00"
             )
 
         self.assertEqual(

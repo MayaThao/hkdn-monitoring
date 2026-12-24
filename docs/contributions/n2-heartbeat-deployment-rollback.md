@@ -1,5 +1,24 @@
 # TÀI LIỆU CẤU HÌNH, TRIỂN KHAI VÀ ROLLBACK HEARTBEAT
 
+> **Cập nhật ngày 24/12/2026 – Lịch Heartbeat và chu kỳ kiểm tra**
+>
+> - Lịch vận hành VM1: 15:00–00:00, UTC+7.
+> - Cấu hình Heartbeat: start_time = 15:00, end_time = 23:59.
+> - Start grace: 15 phút; end grace: 9 phút.
+> - Khung gửi cảnh báo: từ 15:15 đến trước 23:50.
+> - pause-until không vượt quá 23:59 cùng ngày tạo file.
+> - Runner tính chu kỳ 30 giây từ thời điểm bắt đầu xử lý,
+>   sử dụng time.monotonic() để loại trừ thời gian xử lý khỏi thời gian chờ.
+> - Nếu xử lý vượt 30 giây, chu kỳ tiếp theo bắt đầu ngay,
+>   không thực thi chồng lặp.
+> - Kiểm thử Heartbeat: 170 passed, 13 subtests passed.
+> - Kiểm thử toàn repository: 403 passed, 13 subtests passed.
+> - Chưa triển khai thay đổi lên VM2. Sương sẽ cập nhật sau khi PR được merge.
+>
+> Các kết quả kiểm thử lịch sử tiếp tục phản ánh cấu hình
+> và phiên bản mã nguồn tại thời điểm thực hiện.
+
+
 ## 1. Thông tin nhiệm vụ
 
 | Thông tin | Chi tiết |
@@ -396,7 +415,7 @@ File cấu hình trong repository:
 
 Phiên bản tham chiếu: SCRUM-101, commit 88bfe55, RD-2 v0.7.
 
-Nội dung cấu hình hiện tại:
+Nội dung cấu hình tham chiếu lịch sử của SCRUM-103:
 
 ```json
 {
