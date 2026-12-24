@@ -1,0 +1,27 @@
+# [N3-3B] – Grafana Dashboard provisioning (FR-15, AC13)
+#
+# Grafana tự nạp dashboard trong thư mục options.path khi khởi động, không cần nhập tay.
+# Thư mục này chứa linux-server-monitoring.json (monitoring/grafana/dashboards/).
+#
+# Triển khai trên VM1 (chạy trong thư mục repo, sau khi git pull):
+#   # Sao lưu dashboard đang chạy trước khi thay
+#   curl -s -u admin http://localhost:3000/api/dashboards/uid/adzpbhk > ~/backup-adzpbhk.json
+#   sudo mkdir -p /var/lib/grafana/dashboards/hkdn-monitoring
+#   sudo cp monitoring/grafana/dashboards/linux-server-monitoring.json /var/lib/grafana/dashboards/hkdn-monitoring/
+#   sudo cp monitoring/grafana/provisioning/dashboards/hkdn-monitoring.yml /etc/grafana/provisioning/dashboards/hkdn-monitoring.yml
+#   sudo chown -R grafana:grafana /var/lib/grafana/dashboards
+#   sudo systemctl restart grafana-server
+#
+# Kiểm tra: mở Dashboards → Linux Server Monitoring, bấm Save sẽ thấy báo dashboard được provisioning.
+# Cập nhật dashboard: chép lại file JSON vào thư mục trên, Grafana tự nạp sau khoảng 30 giây.
+
+apiVersion: 1
+
+providers:
+  - name: hkdn-monitoring
+    orgId: 1
+    type: file
+    folder: ''
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards/hkdn-monitoring
