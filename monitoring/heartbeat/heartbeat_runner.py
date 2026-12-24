@@ -3,6 +3,7 @@
 import logging
 import signal
 import threading
+import time
 
 from monitoring.heartbeat.heartbeat_engine import HeartbeatEngine
 from monitoring.heartbeat.heartbeat_notification import (
@@ -80,6 +81,8 @@ def main():
     )
 
     while not stop_event.is_set():
+        cycle_started_at = time.monotonic()
+
         try:
             result = run_cycle_once(
                 engine,
@@ -97,8 +100,12 @@ def main():
         except Exception:
             LOGGER.exception("Heartbeat cycle failed.")
 
-        # Wait interruptibly instead of using time.sleep().
-        stop_event.wait(interval)
+        # Measure the interval from the beginning of the cycle.
+        elapsed = time.monotonic() - cycle_started_at
+        remaining = max(0, interval - elapsed)
+
+        # Keep the wait interruptible for graceful shutdown.
+        stop_event.wait(remaining)
 
     LOGGER.info("RD-2 Heartbeat Runner stopped.")
 

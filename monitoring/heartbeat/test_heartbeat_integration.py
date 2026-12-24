@@ -219,7 +219,7 @@ class TestHeartbeatIntegration(unittest.TestCase):
 
     def test_99_schedule_end_notification(self):
         self.now = datetime.fromisoformat(
-            "2026-12-16T22:48:00+07:00"
+            "2026-12-16T23:48:00+07:00"
         )
 
         self.trigger_incident()
@@ -310,7 +310,7 @@ class TestHeartbeatIntegration(unittest.TestCase):
             )
 
         self.now = datetime.fromisoformat(
-            "2026-12-16T23:00:00+07:00"
+            "2026-12-16T23:50:00+07:00"
         )
 
         result, sent = self.run_cycle(OK)
@@ -330,7 +330,7 @@ class TestHeartbeatIntegration(unittest.TestCase):
 
     def test_114_recovery_notification_at_schedule_end(self):
         self.now = datetime.fromisoformat(
-            "2026-12-16T22:48:30+07:00"
+            "2026-12-16T23:48:30+07:00"
         )
 
         incident, sent = self.trigger_incident()

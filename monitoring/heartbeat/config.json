@@ -8,9 +8,9 @@
     "reminder_interval_seconds": 1800,
     "schedule": {
         "timezone": "Asia/Ho_Chi_Minh",
-        "start_time": "16:00",
-        "end_time": "23:00",
+        "start_time": "15:00",
+        "end_time": "23:59",
         "start_grace_minutes": 15,
-        "end_grace_minutes": 10
+        "end_grace_minutes": 9
     }
 }
