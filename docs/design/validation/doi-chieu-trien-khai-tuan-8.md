@@ -6,7 +6,7 @@
 **Người thực hiện:** Ngô Thảo My  
 **Ngày tạo:** 23/12/2026  
 **Người review:** Lê Minh Đức (3C), Chung Tiểu Phi (Nhóm 2)  
-**Trạng thái:** Draft – phiên bản 0.1
+**Trạng thái:** Draft – phiên bản 0.2
 
 ---
 
@@ -19,7 +19,7 @@ File này so prototype Tuần 8 (20/12 – 26/12/2026) với tài liệu thiết
 - **Chưa kiểm:** chưa có minh chứng để kết luận.
 - **Chưa triển khai:** chưa có trên `main` hoặc chưa đưa lên máy đang chạy.
 
-Tài liệu đối chiếu: `baseline.md` mục 2.5, `alert-scenarios.md` v0.3, `requirements-fr-nfr.md`, `acceptance_criteria.md` 0.4, `rd2-rd3-specification.md` v0.8.
+Tài liệu đối chiếu: `baseline.md` mục 2.5, `alert-scenarios.md` v0.3, `requirements-fr-nfr.md`, `acceptance_criteria.md` 0.4, `rd2-rd3-specification.md` v0.9.
 
 "Khớp" không có nghĩa là đạt nghiệm thu. Đến 23/12/2026 chưa tiêu chí nào có đủ phiên đo theo `acceptance_criteria.md` mục 2.2 và 2.4.
 
@@ -33,7 +33,7 @@ Tài liệu đối chiếu: `baseline.md` mục 2.5, `alert-scenarios.md` v0.3, 
 | `monitoring/prometheus/alert_rules.yml` | `f9be0a8170147b70771e25edee8e2d2f5ce2bfecded83efffc427e0dad8d8043` | **Khớp** – 21/12, SCRUM-111; 17/17 rule `health=ok` |
 | `monitoring/alertmanager/alertmanager.yml` | `05d5bae10d81d6ebdae3400194d69155f4118e130afcaa828c87df54417fc48e` | **Khớp** – 21/12, SCRUM-111 |
 
-Ba file trên `main` không đổi từ 21/12 đến 23/12. VM1 chưa được đối chiếu lại sau 21/12.
+Ba file trên `main` không đổi từ 21/12 đến 23/12. Ngày 23/12 Nhóm 4 ghi lại mã của ba file trên VM1 trước lượt AS-08, AS-09, trùng với bảng trên (PR #97, chưa merge).
 
 Kiểm tra tĩnh trên `main` (Nhóm 1 chạy ngày 23/12):
 
@@ -57,8 +57,8 @@ Kiểm tra tĩnh trên `main` (Nhóm 1 chạy ngày 23/12):
 | 17 rule trên VM1 | Khớp | SCRUM-111: Prometheus Rules API |
 | Nhãn của `Watchdog` | Khớp | Đã có `site`, `rack`, `role: monitoring`, không còn `environment`; lệch của Tuần 7 đã sửa |
 | `HeartbeatStale` (RD-2 mục 3.5) | Khớp cấu hình; chưa thử firing | Rule trên VM1 ở trạng thái `inactive`; HB-5 chưa chạy |
-| IH-1 khi tắt thật một VM | Khớp | VM3 lúc 15:20:55 và VM2 lúc 15:39:33 ngày 21/12: cảnh báo phụ `suppressed`, chỉ một tin Host Down (SCRUM-113) |
-| IH-2 khi có cả warning và critical | Khớp cấu hình; chưa kiểm tin gửi | AS-08 ngày 22/12 có cả hai mức firing trong Prometheus, chưa có ảnh Telegram |
+| IH-1 khi tắt thật một VM | Khớp | Ngày 21/12, SCRUM-113. VM3 lúc 15:20:55. VM2: ảnh `07a-ih1-vm2-as05-suppression.png` (AS-05, ảnh không có giờ) và `07b-ih1-vm2-as09-suppression.png` (AS-09, lúc 15:39:33). Cảnh báo phụ `suppressed`, chỉ một tin Host Down |
+| IH-2 khi có cả warning và critical | Khớp cấu hình; chưa kết luận tin gửi | 22/12: AS-08 có cả hai mức Firing, ảnh Telegram chỉ thấy tin critical. 23/12: Telegram có tin warning đã hết của AS-08 (StartsAt 22:38:01) dù tỷ lệ là 95 %. Cần đủ ảnh Telegram và trạng thái Alertmanager của lượt 23/12 (PR #97) |
 | Tin sự cố và tin phục hồi, dòng đầu theo NFR-14 | Khớp | Tin thật của AS-04 (VM2, VM3) và AS-09 ngày 21/12 |
 | Đường dẫn Dashboard trong tin (FR-22, nên có) | Chưa triển khai | Mẫu tin trong `alertmanager.yml` chưa có |
 
@@ -69,7 +69,7 @@ Kiểm tra tĩnh trên `main` (Nhóm 1 chạy ngày 23/12):
 | Trạng thái máy, dịch vụ, cảnh báo khi có sự cố | Khớp | 10 ảnh trước, trong và sau khi tắt VM3 ngày 21/12 (SCRUM-117) |
 | Bộ lọc Môi trường, Site, Rack, Máy chủ (FR-13) | Khớp | Lọc `rack-02` đúng phạm vi trong cả ba giai đoạn (SCRUM-117) |
 | Thời gian phản hồi Web, số kết nối Database (FR-12, AC02) | **Lệch** | `linux-server-monitoring.json` không có panel nào dùng hai chỉ số này. Nhóm 3 (3B) bổ sung |
-| Số lần gửi thông báo thất bại (FR-14) | **Lệch** | Chưa có panel. Nhóm 3 (3B) bổ sung |
+| Số lần gửi thông báo thất bại; cảnh báo Pending (FR-14) | **Lệch** | Chưa có panel số lần gửi thất bại. Bảng cảnh báo lọc `alertstate="firing"` nên chưa hiện Pending. Nhóm 3 (3B) bổ sung |
 | Năm chỉ số heartbeat (RD-2 mục 3.4a, 3.5) | **Lệch** | Prometheus đã thu, Dashboard chưa hiển thị. Nhóm 3 (3B) bổ sung |
 | Dashboard nạp bằng provisioning (FR-15, AC13) | **Lệch** | Trong Git chỉ có file provisioning cho datasource, chưa có file khai báo nguồn dashboard (`provisioning/dashboards/`). Grafana trên VM1 nhập dashboard bằng tay. Nhóm 3 (3B) thêm file, người phụ trách VM1 triển khai |
 
@@ -139,14 +139,15 @@ Thời gian phát hiện tính từ lúc tạo sự cố đến lúc cảnh báo
 | AS-05 | 22/12 | 74 giây | 3 phút (BL-13.5) | Không – PR #97 chưa merge |
 | AS-06 | 22/12 | 328 giây | 7 phút (BL-13.8) | Không – PR #97 chưa merge |
 | AS-07 | 22/12 | 91 giây | 3 phút (BL-13.6) | Không – PR #97 chưa merge |
-| AS-08 | 22/12 | 304 giây | 7 phút (BL-13.9) | Không – cần làm rõ giá trị `max_connections` khi thử |
+| AS-08 | 22/12 | 304 giây | 7 phút (BL-13.9) | Không – PR #97 chưa merge; chưa có nhật ký giá trị `max_connections` lúc thử |
 | AS-09, Node Exporter VM2 | 22/12 | Không kết luận | 4 phút (BL-13.7) | Không – mốc bắt đầu ghi muộn hơn lúc cảnh báo Pending 45 giây |
+| AS-09, Node Exporter VM2 (chạy lại) | 23/12 | 130 giây | 4 phút (BL-13.7) | Không – PR #97 chưa merge |
 
-Số liệu ngày 22/12 do Nhóm 1 tính từ ảnh trong PR #97: `Active Since` cộng `for`, trừ `INCIDENT_START_UTC`.
+Số liệu ngày 22/12 và 23/12 do Nhóm 1 tính từ ảnh trong PR #97: `Active Since` cộng `for`, trừ `INCIDENT_START_UTC`, làm tròn đến giây.
 
 **Quyết định: giữ nguyên `X_*` và `W`.** Các lượt có số liệu đều phát hiện sớm hơn giới hạn, nhưng mỗi tình huống mới có 1 – 2 lượt và chưa có mốc gửi tin chính xác đến giây.
 
-**Điểm cần theo dõi khi đo AC11.** Ở lượt tắt VM3, AS-07 chuyển Firing trước AS-04 13 giây. IH-1 vẫn chặn kịp vì Alertmanager chờ 30 giây trước tin đầu tiên, nên chỉ còn dư 17 giây. Nhóm 4 ghi khoảng cách này ở mọi lượt AS-04. Nếu vượt 30 giây thì tin phụ sẽ được gửi đi và phải xem lại `for` hoặc `group_wait`.
+**Điểm cần theo dõi khi đo AC11.** Ở lượt tắt VM3, AS-07 chuyển Firing trước AS-04 13 giây, theo mốc Firing trên Prometheus. Nếu AS-04 đến Alertmanager sau khi hết `group_wait` của nhóm AS-07 thì có nguy cơ gửi tin phụ. Khi đo AC11, Nhóm 4 ghi thêm mốc Alertmanager nhận AS-07, AS-04 và đối chiếu với tin thực tế trên Telegram. Nếu có tin phụ thì xem lại `for` hoặc `group_wait`.
 
 ## 6. Việc cần làm trước khi đo nghiệm thu
 
@@ -156,7 +157,7 @@ Số liệu ngày 22/12 do Nhóm 1 tính từ ảnh trong PR #97: `Active Since`
 | Đổi `config.json` sang khung mới, sửa chu kỳ kiểm tra và test; cập nhật VM2 | Phi, Sương | Mục 3.3; AC25, AC26, AC31 |
 | Thêm file provisioning cho dashboard, nạp trên VM1 | Nguyệt, Phi | Mục 3.2; FR-15, AC13 |
 | Bổ sung panel còn thiếu | Nguyệt | Mục 3.2; FR-12, FR-14, AC02 |
-| Sửa PR #97, chạy lại AS-09 | Du | Mục 5 |
+| Sửa PR #97; làm rõ tin warning của AS-08 ngày 23/12 (IH-2) | Du | Mục 3.1, 5 |
 | Tắt VM2 hoặc VM3 đột ngột trong khung đo để kiểm AC03, AC11 | Nhóm 4 | Mục 5 |
 | Kiểm mật khẩu Grafana trên VM1 | Phi | Mục 3.5; AC24 |
 | Cấu hình C3, job `correlator`, rule `CorrelatorDown` (Tuần 10) | Nhóm 3 | Mục 3.4; AC27, AC28 |
@@ -166,3 +167,4 @@ Số liệu ngày 22/12 do Nhóm 1 tính từ ảnh trong PR #97: `Active Since`
 | Ngày | Phiên bản | Nội dung |
 | --- | --- | --- |
 | 23/12/2026 | 0.1 | Tạo bản đối chiếu Tuần 8 (SCRUM-131) theo `main` `70289a0` và minh chứng 21 – 23/12. |
+| 24/12/2026 | 0.2 | Theo góp ý của Đức trên PR #98: sửa đoạn AC11 ở mục 5, dẫn đủ ảnh IH-1 của VM2, thêm phần thiếu Pending của FR-14. Cập nhật IH-2, mã cấu hình VM1 và AS-09 theo PR #97. |
