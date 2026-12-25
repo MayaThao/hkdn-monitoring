@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Giám sát 3 máy chủ: tổng quan trạng thái máy chủ, dịch vụ và cảnh báo; chi tiết CPU, RAM, Disk, Network theo từng máy.",
+  "description": "Giám sát 3 máy chủ: tổng quan trạng thái máy chủ, dịch vụ và cảnh báo; thời gian phản hồi Web, số kết nối Database; thông báo gửi thất bại và heartbeat; chi tiết CPU, RAM, Disk, Network theo từng máy.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
@@ -37,7 +37,7 @@
     {
       "type": "canvas",
       "id": 10,
-      "title": "Số VM đang UP",
+      "title": "🖥️ Số VM đang UP",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -85,7 +85,7 @@
                     "type": "value",
                     "options": {
                       "0": {
-                        "text": "✔ Tất cả máy chủ hoạt động",
+                        "text": "● Máy chủ Online",
                         "color": "#96D98D",
                         "index": 0
                       }
@@ -501,20 +501,6 @@
           "name": "Element root",
           "elements": [
             {
-              "type": "rectangle",
-              "name": "Vòng cung",
-              "config": {
-                "text": {
-                  "mode": "fixed",
-                  "fixed": ""
-                },
-                "color": {
-                  "fixed": "#d8d9da"
-                },
-                "size": 14,
-                "align": "center",
-                "valign": "middle"
-              },
               "background": {
                 "color": {
                   "fixed": "transparent"
@@ -525,38 +511,38 @@
                   "field": "Số máy tắt",
                   "fixed": "#96D98D"
                 },
-                "width": 12,
-                "radius": 90
+                "radius": 90,
+                "width": 12
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
               },
               "constraint": {
                 "horizontal": "center",
                 "vertical": "top"
               },
+              "name": "Vòng cung",
               "placement": {
+                "height": 180,
                 "left": 0,
                 "top": 40,
-                "width": 180,
-                "height": 180
-              }
+                "width": 180
+              },
+              "type": "rectangle"
             },
             {
-              "type": "rectangle",
-              "name": "Khe dưới vòng cung",
-              "config": {
-                "text": {
-                  "mode": "fixed",
-                  "fixed": ""
-                },
-                "color": {
-                  "fixed": "#d8d9da"
-                },
-                "size": 14,
-                "align": "center",
-                "valign": "middle"
-              },
               "background": {
                 "color": {
-                  "fixed": "#181b1f"
+                  "fixed": "#0e1729"
                 }
               },
               "border": {
@@ -565,30 +551,32 @@
                 },
                 "width": 0
               },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
               "constraint": {
                 "horizontal": "center",
                 "vertical": "top"
               },
+              "name": "Khe dưới vòng cung",
               "placement": {
+                "height": 36,
                 "left": 0,
                 "top": 186,
-                "width": 84,
-                "height": 36
-              }
+                "width": 84
+              },
+              "type": "rectangle"
             },
             {
-              "type": "icon",
-              "name": "Icon máy chủ",
-              "config": {
-                "path": {
-                  "mode": "fixed",
-                  "fixed": "https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/server.svg"
-                },
-                "fill": {
-                  "field": "Số máy tắt",
-                  "fixed": "#96D98D"
-                }
-              },
               "background": {
                 "color": {
                   "fixed": "transparent"
@@ -599,58 +587,70 @@
                   "fixed": "transparent"
                 }
               },
+              "config": {
+                "fill": {
+                  "field": "Số máy tắt",
+                  "fixed": "#96D98D"
+                },
+                "path": {
+                  "fixed": "https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/server.svg",
+                  "mode": "fixed"
+                }
+              },
               "constraint": {
                 "horizontal": "center",
                 "vertical": "top"
               },
+              "name": "Icon máy chủ",
               "placement": {
+                "height": 44,
                 "left": 0,
                 "top": 72,
-                "width": 44,
-                "height": 44
-              }
+                "width": 44
+              },
+              "type": "icon"
             },
             {
-              "type": "metric-value",
-              "name": "Số VM",
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
               "config": {
-                "text": {
-                  "mode": "field",
-                  "field": "Đang UP",
-                  "fixed": ""
-                },
+                "align": "center",
                 "color": {
                   "fixed": "#ffffff"
                 },
                 "size": 46,
-                "align": "center",
+                "text": {
+                  "field": "Đang UP",
+                  "fixed": "",
+                  "mode": "field"
+                },
                 "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "transparent"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                }
               },
               "constraint": {
                 "horizontal": "center",
                 "vertical": "top"
               },
+              "name": "Số VM",
               "placement": {
+                "height": 56,
                 "left": 0,
                 "top": 122,
-                "width": 150,
-                "height": 56
-              }
+                "width": 150
+              },
+              "type": "metric-value"
             }
           ],
           "background": {
             "color": {
-              "fixed": "transparent"
+              "fixed": "#0e1729"
             }
           },
           "border": {
@@ -663,7 +663,12 @@
             "vertical": "top"
           },
           "placement": {}
-        }
+        },
+        "tooltip": {
+          "disableForOneClick": false,
+          "mode": "single"
+        },
+        "zoomToContent": false
       },
       "targets": [
         {
@@ -688,12 +693,13 @@
           "instant": true,
           "range": false
         }
-      ]
+      ],
+      "pluginVersion": "13.4.0"
     },
     {
       "type": "canvas",
       "id": 11,
-      "title": "Trạng thái máy chủ",
+      "title": "🗂️ Trạng thái máy chủ",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -774,12 +780,12 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#13233f"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#4f8fe6"
                 },
                 "width": 1,
                 "radius": 8
@@ -957,12 +963,12 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#1f1836"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#9b6fe0"
                 },
                 "width": 1,
                 "radius": 8
@@ -1140,12 +1146,12 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#2a1f12"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#e09a3c"
                 },
                 "width": 1,
                 "radius": 8
@@ -1309,7 +1315,7 @@
           ],
           "background": {
             "color": {
-              "fixed": "transparent"
+              "fixed": "#0e1729"
             }
           },
           "border": {
@@ -1322,7 +1328,12 @@
             "vertical": "top"
           },
           "placement": {}
-        }
+        },
+        "tooltip": {
+          "disableForOneClick": false,
+          "mode": "single"
+        },
+        "zoomToContent": false
       },
       "targets": [
         {
@@ -1336,12 +1347,13 @@
           "instant": true,
           "range": false
         }
-      ]
+      ],
+      "pluginVersion": "13.4.0"
     },
     {
       "type": "canvas",
       "id": 12,
-      "title": "Trạng thái dịch vụ",
+      "title": "⚙️ Trạng thái dịch vụ",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1405,7 +1417,6 @@
                 "id": "mappings",
                 "value": [
                   {
-                    "type": "value",
                     "options": {
                       "0": {
                         "color": "#FF7383",
@@ -1419,7 +1430,8 @@
                         "color": "transparent",
                         "index": 2
                       }
-                    }
+                    },
+                    "type": "value"
                   }
                 ]
               }
@@ -1435,7 +1447,6 @@
                 "id": "mappings",
                 "value": [
                   {
-                    "type": "value",
                     "options": {
                       "0": {
                         "color": "transparent",
@@ -1449,7 +1460,8 @@
                         "color": "transparent",
                         "index": 2
                       }
-                    }
+                    },
+                    "type": "value"
                   }
                 ]
               }
@@ -1465,24 +1477,54 @@
                 "id": "mappings",
                 "value": [
                   {
-                    "type": "value",
                     "options": {
                       "0": {
-                        "text": " ",
                         "color": "transparent",
+                        "index": 0,
+                        "text": " "
+                      },
+                      "1": {
+                        "color": "transparent",
+                        "index": 1,
+                        "text": " "
+                      },
+                      "2": {
+                        "color": "#8e8e8e",
+                        "index": 2,
+                        "text": "Ngoài bộ lọc"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* · bg$"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#3d1420",
                         "index": 0
                       },
                       "1": {
-                        "text": " ",
-                        "color": "transparent",
+                        "color": "#111a2e",
                         "index": 1
                       },
                       "2": {
-                        "text": "Ngoài bộ lọc",
-                        "color": "#8e8e8e",
+                        "color": "#111622",
                         "index": 2
                       }
-                    }
+                    },
+                    "type": "value"
                   }
                 ]
               }
@@ -1554,15 +1596,16 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#152242",
+                  "field": "Prometheus · bg"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#24365a"
                 },
                 "width": 1,
-                "radius": 6
+                "radius": 8
               },
               "constraint": {
                 "horizontal": "scale",
@@ -1776,15 +1819,16 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#152242",
+                  "field": "Alertmanager · bg"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#24365a"
                 },
                 "width": 1,
-                "radius": 6
+                "radius": 8
               },
               "constraint": {
                 "horizontal": "scale",
@@ -1998,15 +2042,16 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#152242",
+                  "field": "MySQL · bg"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#24365a"
                 },
                 "width": 1,
-                "radius": 6
+                "radius": 8
               },
               "constraint": {
                 "horizontal": "scale",
@@ -2220,15 +2265,16 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#152242",
+                  "field": "Nginx · bg"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#24365a"
                 },
                 "width": 1,
-                "radius": 6
+                "radius": 8
               },
               "constraint": {
                 "horizontal": "scale",
@@ -2442,15 +2488,16 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#152242",
+                  "field": "TCP 3306 · bg"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#24365a"
                 },
                 "width": 1,
-                "radius": 6
+                "radius": 8
               },
               "constraint": {
                 "horizontal": "scale",
@@ -2664,15 +2711,16 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#152242",
+                  "field": "Ping vm-db · bg"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#24365a"
                 },
                 "width": 1,
-                "radius": 6
+                "radius": 8
               },
               "constraint": {
                 "horizontal": "scale",
@@ -2886,15 +2934,16 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#1f2228"
+                  "fixed": "#152242",
+                  "field": "Ping vm-web · bg"
                 }
               },
               "border": {
                 "color": {
-                  "fixed": "#2c2f36"
+                  "fixed": "#24365a"
                 },
                 "width": 1,
-                "radius": 6
+                "radius": 8
               },
               "constraint": {
                 "horizontal": "scale",
@@ -3360,7 +3409,7 @@
           ],
           "background": {
             "color": {
-              "fixed": "transparent"
+              "fixed": "#0e1729"
             }
           },
           "border": {
@@ -3373,279 +3422,351 @@
             "vertical": "top"
           },
           "placement": {}
-        }
+        },
+        "tooltip": {
+          "disableForOneClick": false,
+          "mode": "single"
+        },
+        "zoomToContent": false
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "Prometheus",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "A"
         },
         {
-          "refId": "A_bar",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "Prometheus · bar",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "A_bar"
         },
         {
-          "refId": "A_dot",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "Prometheus · dot",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "A_dot"
         },
         {
-          "refId": "B",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "Alertmanager",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "B"
         },
         {
-          "refId": "B_bar",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "Alertmanager · bar",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "B_bar"
         },
         {
-          "refId": "B_dot",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "Alertmanager · dot",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "B_dot"
         },
         {
-          "refId": "C",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (mysql_up{job=\"mysql\"}) and on () max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "MySQL",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "C"
         },
         {
-          "refId": "C_bar",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (mysql_up{job=\"mysql\"}) and on () max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "MySQL · bar",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "C_bar"
         },
         {
-          "refId": "C_dot",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (mysql_up{job=\"mysql\"}) and on () max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "MySQL · dot",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "C_dot"
         },
         {
-          "refId": "F",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (probe_success{job=\"blackbox-tcp\"}) and on () max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "TCP 3306",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "F"
         },
         {
-          "refId": "F_bar",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (probe_success{job=\"blackbox-tcp\"}) and on () max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "TCP 3306 · bar",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "F_bar"
         },
         {
-          "refId": "F_dot",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (probe_success{job=\"blackbox-tcp\"}) and on () max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "TCP 3306 · dot",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "F_dot"
         },
         {
-          "refId": "D",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (probe_success{job=\"blackbox-http\"}) and on () max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "Nginx",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "D"
         },
         {
-          "refId": "D_bar",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (probe_success{job=\"blackbox-http\"}) and on () max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "Nginx · bar",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "D_bar"
         },
         {
-          "refId": "D_dot",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (probe_success{job=\"blackbox-http\"}) and on () max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
           "legendFormat": "Nginx · dot",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "D_dot"
         },
         {
-          "refId": "E",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max by (host) (probe_success{job=\"blackbox-icmp\"}) and on (host) max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max by (host) (up{job=\"blackbox-icmp\"}) * 0 + 2))",
+          "instant": true,
           "legendFormat": "Ping {{host}}",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "E"
         },
         {
-          "refId": "E_bar",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max by (host) (probe_success{job=\"blackbox-icmp\"}) and on (host) max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max by (host) (up{job=\"blackbox-icmp\"}) * 0 + 2))",
+          "instant": true,
           "legendFormat": "Ping {{host}} · bar",
-          "instant": true,
-          "range": false
+          "range": false,
+          "refId": "E_bar"
         },
         {
-          "refId": "E_dot",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max by (host) (probe_success{job=\"blackbox-icmp\"}) and on (host) max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max by (host) (up{job=\"blackbox-icmp\"}) * 0 + 2))",
-          "legendFormat": "Ping {{host}} · dot",
           "instant": true,
-          "range": false
+          "legendFormat": "Ping {{host}} · dot",
+          "range": false,
+          "refId": "E_dot"
         },
         {
-          "refId": "A_out",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
-          "legendFormat": "Prometheus · out",
           "instant": true,
-          "range": false
+          "legendFormat": "Prometheus · out",
+          "range": false,
+          "refId": "A_out"
         },
         {
-          "refId": "B_out",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
-          "legendFormat": "Alertmanager · out",
           "instant": true,
-          "range": false
+          "legendFormat": "Alertmanager · out",
+          "range": false,
+          "refId": "B_out"
         },
         {
-          "refId": "C_out",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (mysql_up{job=\"mysql\"}) and on () max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
-          "legendFormat": "MySQL · out",
           "instant": true,
-          "range": false
+          "legendFormat": "MySQL · out",
+          "range": false,
+          "refId": "C_out"
         },
         {
-          "refId": "F_out",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (probe_success{job=\"blackbox-tcp\"}) and on () max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
-          "legendFormat": "TCP 3306 · out",
           "instant": true,
-          "range": false
+          "legendFormat": "TCP 3306 · out",
+          "range": false,
+          "refId": "F_out"
         },
         {
-          "refId": "D_out",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max (probe_success{job=\"blackbox-http\"}) and on () max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
-          "legendFormat": "Nginx · out",
           "instant": true,
-          "range": false
+          "legendFormat": "Nginx · out",
+          "range": false,
+          "refId": "D_out"
         },
         {
-          "refId": "E_out",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "expr": "((max by (host) (probe_success{job=\"blackbox-icmp\"}) and on (host) max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max by (host) (up{job=\"blackbox-icmp\"}) * 0 + 2))",
-          "legendFormat": "Ping {{host}} · out",
           "instant": true,
-          "range": false
+          "legendFormat": "Ping {{host}} · out",
+          "range": false,
+          "refId": "E_out"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"prometheus\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"prometheus\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
+          "legendFormat": "Prometheus · bg",
+          "range": false,
+          "refId": "A_bg"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) or (max (up{job=\"alertmanager\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"alertmanager\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
+          "legendFormat": "Alertmanager · bg",
+          "range": false,
+          "refId": "B_bg"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "((max (mysql_up{job=\"mysql\"}) and on () max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"mysql\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
+          "legendFormat": "MySQL · bg",
+          "range": false,
+          "refId": "C_bg"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "((max (probe_success{job=\"blackbox-tcp\"}) and on () max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-tcp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-tcp\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
+          "legendFormat": "TCP 3306 · bg",
+          "range": false,
+          "refId": "F_bg"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "((max (probe_success{job=\"blackbox-http\"}) and on () max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max (up{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max (up{job=\"blackbox-http\"}) * 0 + 2)) or vector(0)",
+          "instant": true,
+          "legendFormat": "Nginx · bg",
+          "range": false,
+          "refId": "D_bg"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "((max by (host) (probe_success{job=\"blackbox-icmp\"}) and on (host) max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"})) or (max by (host) (up{job=\"blackbox-icmp\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}) * 0) or (max by (host) (up{job=\"blackbox-icmp\"}) * 0 + 2))",
+          "instant": true,
+          "legendFormat": "Ping {{host}} · bg",
+          "range": false,
+          "refId": "E_bg"
         }
-      ]
+      ],
+      "pluginVersion": "13.4.0"
     },
     {
       "type": "table",
       "id": 13,
-      "title": "Cảnh báo đang bật",
+      "title": "🛡️ Cảnh báo đang bật",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -3653,7 +3774,7 @@
       "pluginVersion": "13.3.1",
       "description": "ALERTS{alertstate=\"firing\"} theo bộ lọc Môi trường / Site / Rack, ẩn Watchdog. Mức độ: critical chữ đỏ, warning chữ cam.",
       "gridPos": {
-        "h": 7,
+        "h": 6,
         "w": 24,
         "x": 0,
         "y": 10
@@ -3799,13 +3920,13 @@
     {
       "id": 15,
       "gridPos": {
-        "h": 8,
+        "h": 7,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 16
       },
       "type": "table",
-      "title": "Máy chủ và dịch vụ theo bộ lọc",
+      "title": "🗄️ Máy chủ và dịch vụ theo bộ lọc",
       "description": "Mọi target Prometheus (up) khớp bộ lọc Môi trường / Site / Rack, kèm nhãn baseline mục 2.5. Dùng để kiểm tra bộ lọc: đổi bộ lọc thì danh sách đổi theo.",
       "datasource": {
         "type": "prometheus",
@@ -3880,10 +4001,26 @@
             "cellOptions": {
               "type": "auto"
             },
-            "inspect": false
+            "inspect": false,
+            "footer": {
+              "reducers": []
+            }
           },
           "noValue": "Không có target nào khớp bộ lọc",
-          "mappings": []
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
         },
         "overrides": [
           {
@@ -3896,19 +4033,19 @@
                 "id": "mappings",
                 "value": [
                   {
-                    "type": "value",
                     "options": {
                       "0": {
-                        "text": "▼ DOWN",
                         "color": "#FF7383",
-                        "index": 0
+                        "index": 0,
+                        "text": "▼ DOWN"
                       },
                       "1": {
-                        "text": "● UP",
                         "color": "#96D98D",
-                        "index": 1
+                        "index": 1,
+                        "text": "▲ UP"
                       }
-                    }
+                    },
+                    "type": "value"
                   }
                 ]
               },
@@ -3935,6 +4072,27 @@
                 "value": "(không gắn – hệ thống giám sát)"
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Máy"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#8AB8FF",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
           }
         ]
       },
@@ -3948,8 +4106,2598 @@
           ],
           "countRows": false,
           "fields": ""
+        },
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.1"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "id": 16,
+      "panels": [],
+      "title": "🛢️ Dịch vụ Web và Database",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "probe_duration_seconds của Blackbox (module http_2xx tới Web). Vạch đỏ 1 s là ngưỡng AS-06 (WebResponseTimeHigh, for 5m). FR-12, AC02.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#B877D9"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "s",
+          "noValue": "Không có dữ liệu (Blackbox HTTP không thu hoặc bộ lọc không gồm vm-web)"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "id": 17,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
         }
-      }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "probe_duration_seconds{job=\"blackbox-http\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}",
+          "legendFormat": "{{host}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "title": "Thời gian phản hồi Web",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Số kết nối đang mở tới MySQL (mysql_global_status_threads_connected). Tỷ lệ so với max_connections xem ở ô bên cạnh. FR-12, AC02.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "stepAfter",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "axisSoftMax": 5
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "short",
+          "noValue": "Không có dữ liệu (mysqld exporter không trả số liệu hoặc bộ lọc không gồm vm-db)",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 12,
+        "y": 24
+      },
+      "id": 18,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "mysql_global_status_threads_connected{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}",
+          "legendFormat": "{{host}}",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "title": "Số kết nối Database",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Phần trăm kết nối so với max_connections, cùng biểu thức rule AS-08: tím từ 80 % (warning), hồng từ 90 % (critical).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "N/A",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4FD1C5",
+                "value": null
+              },
+              {
+                "color": "#B877D9",
+                "value": 80
+              },
+              {
+                "color": "#FF7EB6",
+                "value": 90
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 20,
+        "y": 24
+      },
+      "id": 19,
+      "options": {
+        "minVizHeight": 75,
+        "minVizWidth": 75,
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "100 * mysql_global_status_threads_connected{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"} / mysql_global_variables_max_connections{job=\"mysql\", environment=~\"$environment\", site=~\"$site\", rack=~\"$rack\"}",
+          "legendFormat": "{{host}}",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Kết nối DB (%)",
+      "type": "gauge"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "id": 20,
+      "panels": [],
+      "title": "🔔 Giám sát hệ thống cảnh báo",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "heartbeat_status: heartbeat trên VM2 kiểm tra VM1 (Alertmanager :9093). OK = VM1 phản hồi; LỖI = UNREACHABLE hoặc STALE, heartbeat sẽ tự gửi Telegram (RD-2 mục 3.4). Không theo bộ lọc.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "index": 0,
+                  "text": "OK",
+                  "color": "#96D98D"
+                },
+                "0": {
+                  "index": 1,
+                  "text": "LỖI",
+                  "color": "#FF7383"
+                },
+                "-1": {
+                  "index": 2,
+                  "text": "No data",
+                  "color": "#8e8e8e"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#96D98D",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · nền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "index": 0,
+                        "color": "#13233F"
+                      },
+                      "0": {
+                        "index": 1,
+                        "color": "#3A1A22"
+                      },
+                      "-1": {
+                        "index": 2,
+                        "color": "#13233F"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#13233F",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · viền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "index": 0,
+                        "color": "#8AB8FF"
+                      },
+                      "0": {
+                        "index": 1,
+                        "color": "#FF7383"
+                      },
+                      "-1": {
+                        "index": 2,
+                        "color": "#8AB8FF"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#8AB8FF",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 33
+      },
+      "id": 22,
+      "options": {
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Element root",
+          "background": {
+            "color": {
+              "fixed": "#0e1729"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {},
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "Khung",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · nền",
+                  "fixed": "#13233F"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#8AB8FF"
+                },
+                "width": 1,
+                "radius": 8
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1,
+                "right": 1,
+                "top": 2,
+                "bottom": 2
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Thanh màu",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 2
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 91,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "text",
+              "name": "Mô tả",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "heartbeat trên VM2 kiểm tra"
+                },
+                "color": {
+                  "fixed": "#c7d0d9"
+                },
+                "size": 13,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 12,
+                "bottom": 62
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Số liệu",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Giá trị",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 38,
+                "bottom": 16
+              }
+            }
+          ]
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_status{job=\"node\"}) or vector(-1)",
+          "legendFormat": "Giá trị",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_status{job=\"node\"}) or vector(-1)",
+          "legendFormat": "Giá trị · nền",
+          "refId": "B",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_status{job=\"node\"}) or vector(-1)",
+          "legendFormat": "Giá trị · viền",
+          "refId": "C",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "1 · Tín hiệu VM1",
+      "type": "canvas"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Thời gian từ lần kiểm tra cuối của heartbeat (time() - heartbeat_last_check_timestamp_seconds). Đỏ từ 90 s, cùng ngưỡng rule HeartbeatStale. Chỉ số do heartbeat trên VM2 ghi vào textfile của Node Exporter (RD-2 mục 3.5); không theo bộ lọc.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "index": 0,
+                  "text": "No data",
+                  "color": "#FF7383"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#96D98D",
+                "value": null
+              },
+              {
+                "color": "#FF7383",
+                "value": 90
+              }
+            ]
+          },
+          "decimals": 0,
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · nền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "color": "#3A1A22"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#13233F",
+                      "value": null
+                    },
+                    {
+                      "color": "#3A1A22",
+                      "value": 90
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · viền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "color": "#FF7383"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#8AB8FF",
+                      "value": null
+                    },
+                    {
+                      "color": "#FF7383",
+                      "value": 90
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 33
+      },
+      "id": 23,
+      "options": {
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Element root",
+          "background": {
+            "color": {
+              "fixed": "#0e1729"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {},
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "Khung",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · nền",
+                  "fixed": "#13233F"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#8AB8FF"
+                },
+                "width": 1,
+                "radius": 8
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1,
+                "right": 1,
+                "top": 2,
+                "bottom": 2
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Thanh màu",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 2
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 91,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "text",
+              "name": "Mô tả",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "cập nhật cách đây"
+                },
+                "color": {
+                  "fixed": "#c7d0d9"
+                },
+                "size": 13,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 12,
+                "bottom": 62
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Số liệu",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Giá trị",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 38,
+                "bottom": 16
+              }
+            }
+          ]
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(time() - max(heartbeat_last_check_timestamp_seconds{job=\"node\"})) or vector(-1)",
+          "legendFormat": "Giá trị",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(time() - max(heartbeat_last_check_timestamp_seconds{job=\"node\"})) or vector(-1)",
+          "legendFormat": "Giá trị · nền",
+          "refId": "B",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(time() - max(heartbeat_last_check_timestamp_seconds{job=\"node\"})) or vector(-1)",
+          "legendFormat": "Giá trị · viền",
+          "refId": "C",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "2 · Heartbeat",
+      "type": "canvas"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "heartbeat_alerting_enabled: 1 = trong khoảng gửi tin hoặc active-until, 0 = ngoài khung hoặc pause-until. Nhóm 4 xem phiên đo có nằm trong khoảng gửi tin không. Chỉ số do bộ heartbeat trên VM2 ghi vào textfile của Node Exporter (RD-2 mục 3.4a, 3.5). Không theo bộ lọc vì heartbeat giám sát chính hệ thống giám sát.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "index": 0,
+                  "text": "Đang gửi",
+                  "color": "#96D98D"
+                },
+                "0": {
+                  "index": 1,
+                  "text": "Không gửi",
+                  "color": "#8AB8FF"
+                },
+                "-1": {
+                  "index": 2,
+                  "text": "No data",
+                  "color": "#8e8e8e"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#96D98D",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · nền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "index": 0,
+                        "color": "#13233F"
+                      },
+                      "0": {
+                        "index": 1,
+                        "color": "#13233F"
+                      },
+                      "-1": {
+                        "index": 2,
+                        "color": "#13233F"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#13233F",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · viền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "index": 0,
+                        "color": "#8AB8FF"
+                      },
+                      "0": {
+                        "index": 1,
+                        "color": "#8AB8FF"
+                      },
+                      "-1": {
+                        "index": 2,
+                        "color": "#8AB8FF"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#8AB8FF",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 33
+      },
+      "id": 24,
+      "options": {
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Element root",
+          "background": {
+            "color": {
+              "fixed": "#0e1729"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {},
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "Khung",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · nền",
+                  "fixed": "#13233F"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#8AB8FF"
+                },
+                "width": 1,
+                "radius": 8
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1,
+                "right": 1,
+                "top": 2,
+                "bottom": 2
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Thanh màu",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 2
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 91,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "text",
+              "name": "Mô tả",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "khung gửi tin"
+                },
+                "color": {
+                  "fixed": "#c7d0d9"
+                },
+                "size": 13,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 12,
+                "bottom": 62
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Số liệu",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Giá trị",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 38,
+                "bottom": 16
+              }
+            }
+          ]
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_alerting_enabled{job=\"node\"}) or vector(-1)",
+          "legendFormat": "Giá trị",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_alerting_enabled{job=\"node\"}) or vector(-1)",
+          "legendFormat": "Giá trị · nền",
+          "refId": "B",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_alerting_enabled{job=\"node\"}) or vector(-1)",
+          "legendFormat": "Giá trị · viền",
+          "refId": "C",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "3 · Lịch gửi tin",
+      "type": "canvas"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "heartbeat_telegram_up: 1 = token hợp lệ, gọi getMe được; 0 = lỗi. Kiểm tra khi khởi động và mỗi 10 phút. Chỉ số do bộ heartbeat trên VM2 ghi vào textfile của Node Exporter (RD-2 mục 3.4a, 3.5). Không theo bộ lọc vì heartbeat giám sát chính hệ thống giám sát.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "index": 0,
+                  "text": "OK",
+                  "color": "#96D98D"
+                },
+                "0": {
+                  "index": 1,
+                  "text": "LỖI",
+                  "color": "#FF7383"
+                },
+                "-1": {
+                  "index": 2,
+                  "text": "No data",
+                  "color": "#8e8e8e"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#96D98D",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · nền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "index": 0,
+                        "color": "#13233F"
+                      },
+                      "0": {
+                        "index": 1,
+                        "color": "#3A1A22"
+                      },
+                      "-1": {
+                        "index": 2,
+                        "color": "#13233F"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#13233F",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · viền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "index": 0,
+                        "color": "#8AB8FF"
+                      },
+                      "0": {
+                        "index": 1,
+                        "color": "#FF7383"
+                      },
+                      "-1": {
+                        "index": 2,
+                        "color": "#8AB8FF"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#8AB8FF",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 12,
+        "y": 33
+      },
+      "id": 25,
+      "options": {
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Element root",
+          "background": {
+            "color": {
+              "fixed": "#0e1729"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {},
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "Khung",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · nền",
+                  "fixed": "#13233F"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#8AB8FF"
+                },
+                "width": 1,
+                "radius": 8
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1,
+                "right": 1,
+                "top": 2,
+                "bottom": 2
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Thanh màu",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#8AB8FF"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 2
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 91,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "text",
+              "name": "Mô tả",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "kiểm tra getMe"
+                },
+                "color": {
+                  "fixed": "#c7d0d9"
+                },
+                "size": 13,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 12,
+                "bottom": 62
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Số liệu",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Giá trị",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 38,
+                "bottom": 16
+              }
+            }
+          ]
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_telegram_up{job=\"node\"}) or vector(-1)",
+          "legendFormat": "Giá trị",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_telegram_up{job=\"node\"}) or vector(-1)",
+          "legendFormat": "Giá trị · nền",
+          "refId": "B",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_telegram_up{job=\"node\"}) or vector(-1)",
+          "legendFormat": "Giá trị · viền",
+          "refId": "C",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "4 · Bot Telegram",
+      "type": "canvas"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Số lần sendMessage của heartbeat thất bại (heartbeat_telegram_failures_total) trong khoảng thời gian đang chọn. Chỉ số do bộ heartbeat trên VM2 ghi vào textfile của Node Exporter (RD-2 mục 3.4a, 3.5). Không theo bộ lọc vì heartbeat giám sát chính hệ thống giám sát.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "index": 0,
+                  "text": "No data",
+                  "color": "#8e8e8e"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#96D98D",
+                "value": null
+              },
+              {
+                "color": "#FF7383",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · nền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "color": "#201A38"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#201A38",
+                      "value": null
+                    },
+                    {
+                      "color": "#3A1A22",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · viền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "color": "#CA95E5"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#CA95E5",
+                      "value": null
+                    },
+                    {
+                      "color": "#FF7383",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 16,
+        "y": 33
+      },
+      "id": 26,
+      "options": {
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Element root",
+          "background": {
+            "color": {
+              "fixed": "#0e1729"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {},
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "Khung",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · nền",
+                  "fixed": "#201A38"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#CA95E5"
+                },
+                "width": 1,
+                "radius": 8
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1,
+                "right": 1,
+                "top": 2,
+                "bottom": 2
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Thanh màu",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#CA95E5"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 2
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 91,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "text",
+              "name": "Mô tả",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "lần gửi thất bại"
+                },
+                "color": {
+                  "fixed": "#c7d0d9"
+                },
+                "size": 13,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 12,
+                "bottom": 62
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Số liệu",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Giá trị",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 38,
+                "bottom": 16
+              }
+            }
+          ]
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(heartbeat_telegram_failures_total{job=\"node\"}[$__range]))) or vector(-1)",
+          "legendFormat": "Giá trị",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(heartbeat_telegram_failures_total{job=\"node\"}[$__range]))) or vector(-1)",
+          "legendFormat": "Giá trị · nền",
+          "refId": "B",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(heartbeat_telegram_failures_total{job=\"node\"}[$__range]))) or vector(-1)",
+          "legendFormat": "Giá trị · viền",
+          "refId": "C",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "5 · Gửi tin lỗi",
+      "type": "canvas"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Số lần Alertmanager gửi Telegram thất bại trong khoảng thời gian đang chọn, cộng mọi lý do lỗi (reason). Cùng chỉ số với rule AS-10. Chỉ số của job alertmanager không có nhãn environment nên panel không theo bộ lọc. FR-14.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "index": 0,
+                  "text": "No data",
+                  "color": "#8e8e8e"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#96D98D",
+                "value": null
+              },
+              {
+                "color": "#FF7383",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · nền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "color": "#2C2116"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#2C2116",
+                      "value": null
+                    },
+                    {
+                      "color": "#3A1A22",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giá trị · viền"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "color": "#FFB357"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#FFB357",
+                      "value": null
+                    },
+                    {
+                      "color": "#FF7383",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 33
+      },
+      "id": 21,
+      "options": {
+        "inlineEditing": false,
+        "showAdvancedTypes": true,
+        "panZoom": false,
+        "infinitePan": false,
+        "root": {
+          "type": "frame",
+          "name": "Element root",
+          "background": {
+            "color": {
+              "fixed": "#0e1729"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "placement": {},
+          "elements": [
+            {
+              "type": "rectangle",
+              "name": "Khung",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · nền",
+                  "fixed": "#2C2116"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#FFB357"
+                },
+                "width": 1,
+                "radius": 8
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 1,
+                "right": 1,
+                "top": 2,
+                "bottom": 2
+              }
+            },
+            {
+              "type": "rectangle",
+              "name": "Thanh màu",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#d8d9da"
+                },
+                "size": 14,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "field": "Giá trị · viền",
+                  "fixed": "#FFB357"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0,
+                "radius": 2
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 91,
+                "bottom": 4
+              }
+            },
+            {
+              "type": "text",
+              "name": "Mô tả",
+              "config": {
+                "text": {
+                  "mode": "fixed",
+                  "fixed": "lần gửi Telegram thất bại"
+                },
+                "color": {
+                  "fixed": "#c7d0d9"
+                },
+                "size": 13,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 12,
+                "bottom": 62
+              }
+            },
+            {
+              "type": "metric-value",
+              "name": "Số liệu",
+              "config": {
+                "text": {
+                  "mode": "field",
+                  "field": "Giá trị",
+                  "fixed": ""
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "size": 24,
+                "align": "center",
+                "valign": "middle"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "placement": {
+                "left": 3,
+                "right": 3,
+                "top": 38,
+                "bottom": 16
+              }
+            }
+          ]
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(alertmanager_notifications_failed_total{job=\"alertmanager\", integration=\"telegram\"}[$__range]))) or vector(-1)",
+          "legendFormat": "Giá trị",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(alertmanager_notifications_failed_total{job=\"alertmanager\", integration=\"telegram\"}[$__range]))) or vector(-1)",
+          "legendFormat": "Giá trị · nền",
+          "refId": "B",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(alertmanager_notifications_failed_total{job=\"alertmanager\", integration=\"telegram\"}[$__range]))) or vector(-1)",
+          "legendFormat": "Giá trị · viền",
+          "refId": "C",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Alertmanager",
+      "type": "canvas"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Trạng thái heartbeat theo thời gian: xanh ngọc nhạt = OK, tím = đang gửi tin, xanh dương nhạt = ngoài khung gửi tin, hồng nhạt = lỗi, trắng = không có số liệu. Rê chuột để xem mốc. Dùng đối chiếu khi Nhóm 4 đo HB-1 – HB-3. Chỉ số do heartbeat trên VM2 ghi vào textfile của Node Exporter (RD-2 mục 3.4a, 3.5). Không theo bộ lọc.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#2F3238"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "OK",
+                  "color": "#8EE3F0",
+                  "index": 0
+                },
+                "0": {
+                  "text": "LỖI",
+                  "color": "#F7A1C4",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "No data",
+                  "color": "#FFFFFF",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "noValue": "N/A",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Khung gửi tin"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Đang gửi tin",
+                        "color": "#C9B3F2",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "Ngoài khung gửi tin",
+                        "color": "#8AB8FF",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "No data",
+                        "color": "#FFFFFF",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 38
+      },
+      "id": 27,
+      "options": {
+        "alignValue": "center",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": true,
+        "rowHeight": 0.4,
+        "showValue": "never",
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_status{job=\"node\"})",
+          "legendFormat": "Kết quả kiểm tra",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_alerting_enabled{job=\"node\"})",
+          "legendFormat": "Khung gửi tin",
+          "refId": "B",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(heartbeat_telegram_up{job=\"node\"})",
+          "legendFormat": "Telegram (getMe)",
+          "refId": "C",
+          "range": true
+        }
+      ],
+      "title": "📊 Heartbeat theo thời gian",
+      "type": "state-timeline"
     },
     {
       "type": "row",
@@ -3961,7 +6709,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 25
+        "y": 45
       }
     },
     {
@@ -4002,7 +6750,7 @@
         "h": 3,
         "w": 6,
         "x": 0,
-        "y": 26
+        "y": 46
       },
       "id": 1,
       "options": {
@@ -4081,7 +6829,7 @@
         "h": 3,
         "w": 6,
         "x": 6,
-        "y": 26
+        "y": 46
       },
       "id": 2,
       "options": {
@@ -4160,7 +6908,7 @@
         "h": 3,
         "w": 6,
         "x": 12,
-        "y": 26
+        "y": 46
       },
       "id": 3,
       "options": {
@@ -4238,7 +6986,7 @@
         "h": 3,
         "w": 6,
         "x": 18,
-        "y": 26
+        "y": 46
       },
       "id": 4,
       "options": {
@@ -4288,8 +7036,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "dark-blue",
-            "mode": "palette-classic",
+            "fixedColor": "#5794F2",
+            "mode": "fixed",
             "seriesBy": "last"
           },
           "custom": {
@@ -4353,7 +7101,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 29
+        "y": 49
       },
       "id": 5,
       "options": {
@@ -4395,7 +7143,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "semi-dark-green",
+            "fixedColor": "#F28CB8",
             "mode": "fixed",
             "seriesBy": "last"
           },
@@ -4456,7 +7204,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 29
+        "y": 49
       },
       "id": 6,
       "options": {
@@ -4635,7 +7383,7 @@
         "h": 7,
         "w": 14,
         "x": 0,
-        "y": 35
+        "y": 55
       },
       "id": 7,
       "options": {
@@ -4702,12 +7450,12 @@
             {
               "options": {
                 "0": {
-                  "color": "red",
+                  "color": "#FF7383",
                   "index": 1,
                   "text": "OFFLINE"
                 },
                 "1": {
-                  "color": "green",
+                  "color": "#7DC975",
                   "index": 0,
                   "text": "ONLINE"
                 }
@@ -4752,7 +7500,7 @@
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "blue",
+                  "fixedColor": "#8AB8FF",
                   "mode": "fixed"
                 }
               }
@@ -4764,11 +7512,11 @@
         "h": 7,
         "w": 10,
         "x": 14,
-        "y": 35
+        "y": 55
       },
       "id": 8,
       "options": {
-        "colorMode": "background_solid",
+        "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "center",
         "orientation": "vertical",
@@ -4783,7 +7531,7 @@
         "showPercentChange": false,
         "text": {
           "titleSize": 14,
-          "valueSize": 30
+          "valueSize": 26
         },
         "textMode": "value_and_name",
         "wideLayout": true
