@@ -1,95 +1,148 @@
 #!/usr/bin/env python3
-"""AS-03 Disk: chỉ dùng filesystem thử nghiệm riêng /mnt/testfs."""
-import argparse, os, shutil, sys, time
+
+import argparse
+import os
+import re
+import signal
+import subprocess
+import tempfile
+import time
 from pathlib import Path
+from datetime import datetime, timezone
 
-EXPECTED_MOUNT = "/mnt/testfs"
-WARNING_THRESHOLD = 85
-TARGET_PERCENT = 88
-F_DISK_SECONDS = 120
-DEFAULT_DURATION = F_DISK_SECONDS + 180
+def utc():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+def disk_info(path):
+    info = os.statvfs(path)
+    total = info.f_blocks * info.f_frsize
+    available = info.f_bavail * info.f_frsize
+    usage = 100 * (1 - available / total)
+    return total, available, usage
 
-def get_mount_source(mountpoint):
-    target = os.path.realpath(mountpoint)
-    source = None
-    with open("/proc/mounts", "r", encoding="utf-8") as mounts:
-        for line in mounts:
-            f = line.split()
-            if len(f) >= 2 and os.path.realpath(f[1]) == target:
-                source = f[0]   # lấy mount cuối cùng (đang nằm trên cùng)
-    return source
+def stop_handler(signum, frame):
+    raise KeyboardInterrupt
 
+signal.signal(signal.SIGTERM, stop_handler)
 
-def simulate_disk(directory, duration):
-    directory = os.path.realpath(directory)
-    if directory != os.path.realpath(EXPECTED_MOUNT):
-        raise RuntimeError(f"Chỉ cho phép chạy trên {EXPECTED_MOUNT}.")
-    source = get_mount_source(directory)
-    if not source or not source.startswith("/dev/loop"):
-        raise RuntimeError(f"{directory} không phải loop device riêng (source: {source}).")
+parser = argparse.ArgumentParser()
+parser.add_argument("--directory", default="/mnt/testfs")
+parser.add_argument("--duration", type=int, default=300)
+parser.add_argument("--execute", action="store_true")
+args = parser.parse_args()
 
-    usage = shutil.disk_usage(directory)
-    total = usage.total
-    used = total - usage.free
-    required = max(0, int(total * TARGET_PERCENT / 100) - used)
-    allocation = min(required, int(usage.free * 0.90))
+mount = Path(args.directory).resolve()
 
-    print("[AS-03] Disk test trên filesystem riêng.")
-    print(f"Mountpoint: {directory} ({source})")
-    print(f"Usage hiện tại: {used * 100 / total:.1f}%")
-    print(f"Ngưỡng Warning: >{WARNING_THRESHOLD}%, mục tiêu: {TARGET_PERCENT}%")
-    print(f"Dung lượng sẽ cấp phát: {allocation // (1024 * 1024)} MB")
+if mount != Path("/mnt/testfs"):
+    parser.error("Invalid mountpoint")
 
-    if required <= 0:
-        print("Đã đạt mục tiêu, không tạo thêm file.")
-        return
-    if allocation < required:
-        raise RuntimeError("Không đủ dung lượng an toàn. Không tạo file.")
+if not os.path.ismount(mount):
+    parser.error("Filesystem is not mounted")
 
-    file_path = Path(directory) / "as03_disk_test.tmp"
-    if file_path.exists():
-        raise RuntimeError(f"File {file_path} đã tồn tại; hãy kiểm tra trước.")
+if args.duration < 120:
+    parser.error("Duration must be at least 120 seconds")
 
-    fd = None
-    try:
-        fd = os.open(file_path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
-        os.posix_fallocate(fd, 0, allocation)
-        os.close(fd)
-        fd = None
-        cur = shutil.disk_usage(directory)
-        print(f"[AS-03] Usage sau cấp phát: {(cur.total - cur.free) * 100 / cur.total:.1f}%")
-        print(f"[AS-03] Giữ trạng thái trong {duration} giây...")
-        time.sleep(duration)
-    finally:
-        if fd is not None:
-            os.close(fd)
-        if file_path.exists():
-            file_path.unlink()
+source, fstype = subprocess.check_output(
+    ["findmnt", "-n", "-o", "SOURCE,FSTYPE",
+     "--mountpoint", str(mount)],
+    text=True
+).strip().split()
 
+if not re.fullmatch(r"/dev/loop[0-9]+", source) or fstype != "ext4":
+    parser.error("Not an isolated loop filesystem")
 
-def main():
-    p = argparse.ArgumentParser(description="AS-03 Disk test")
-    p.add_argument("--directory", default=EXPECTED_MOUNT)
-    p.add_argument("--duration", type=int, default=DEFAULT_DURATION)
-    p.add_argument("--execute", action="store_true", help="Thực sự tạo file; bỏ qua = DRY-RUN")
-    a = p.parse_args()
+backing = Path(
+    (Path("/sys/class/block") / Path(source).name /
+     "loop/backing_file").read_text().strip()
+)
 
-    if not a.execute:
-        u = shutil.disk_usage(a.directory)
-        print("Chế độ DRY-RUN: không tạo file.")
-        print(f"Usage hiện tại: {(u.total - u.free) * 100 / u.total:.1f}%")
-        return 0
+if backing != Path("/var/tmp/testfs.img"):
+    parser.error("Unexpected loop backing file")
 
-    print(time.strftime("INCIDENT_START_UTC=%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-    try:
-        simulate_disk(a.directory, a.duration)
-    except RuntimeError as e:
-        print(f"[LỖI] {e}")
-        return 1
-    print(time.strftime("RECOVERY_UTC=%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-    return 0
+total, available, usage = disk_info(mount)
+target = 90
+required = max(0, available - total * (100 - target) // 100)
+
+root_total, root_available, _ = disk_info(backing.parent)
+root_remaining = root_available - required
+
+print("[AS-03] Real disk load test")
+print("Mountpoint:", mount)
+print("Device:", source)
+print(f"Current disk usage: {usage:.2f}%")
+print(f"Target disk usage: {target}%")
+print(f"Required allocation: {required / 1024**2:.2f} MiB")
+print(f"Duration: {args.duration} seconds")
+print("OBSERVED_UTC=" + utc())
+
+if usage >= 85 or required <= 0:
+    parser.error("Invalid disk baseline")
+
+if root_remaining < 1024**3:
+    parser.error("Insufficient backing filesystem space")
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+if 100 * (1 - root_remaining / root_total) >= 80:
+    parser.error("Backing filesystem would exceed safety threshold")
+
+if not args.execute:
+    print("[DRY-RUN] No disk data changed.")
+    raise SystemExit(0)
+
+test_file = None
+exit_code = 0
+mount_device = os.stat(mount).st_dev
+
+print("INCIDENT_START_UTC=" + utc(), flush=True)
+
+try:
+    with tempfile.NamedTemporaryFile(
+        prefix="as03-load-",
+        suffix=".bin",
+        dir=mount
+    ) as f:
+        test_file = Path(f.name)
+        print("TEST_FILE=" + str(test_file), flush=True)
+
+        if os.fstat(f.fileno()).st_dev != mount_device:
+            raise RuntimeError("Filesystem changed")
+
+        os.posix_fallocate(f.fileno(), 0, required)
+        os.fsync(f.fileno())
+
+        _, _, actual = disk_info(mount)
+        print(f"Disk usage: {actual:.2f}%", flush=True)
+
+        if not 85 < actual < 95:
+            raise RuntimeError("Disk usage outside expected range")
+
+        print("LOAD_READY_UTC=" + utc(), flush=True)
+        print(f"Holding disk load for {args.duration} seconds...")
+
+        end = time.monotonic() + args.duration
+
+        while time.monotonic() < end:
+            if disk_info(mount)[2] >= 95:
+                raise RuntimeError("Disk safety threshold exceeded")
+            time.sleep(2)
+
+    print("[RESULT] Disk test process completed.")
+
+except KeyboardInterrupt:
+    print("[INTERRUPTED] Test stopped.")
+    exit_code = 130
+
+except (OSError, RuntimeError) as exc:
+    print("[ERROR]", exc)
+    exit_code = 1
+
+finally:
+    if test_file is not None and not test_file.exists():
+        print("TEST FILE REMOVED")
+        print("RECOVERY_UTC=" + utc(), flush=True)
+        print(f"Disk usage after recovery: {disk_info(mount)[2]:.2f}%")
+    else:
+        print("[CHECK] Verify test file cleanup.")
+        exit_code = 1
+
+raise SystemExit(exit_code)

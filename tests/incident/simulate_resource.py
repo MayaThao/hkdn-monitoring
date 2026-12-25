@@ -4,6 +4,12 @@ import shutil
 import subprocess
 import sys
 import time
+from urllib.request import urlopen
+from pathlib import Path
+from datetime import datetime, timezone
+
+def utc_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 def get_memory_info():
     """Return (total_bytes, available_bytes) using Linux /proc/meminfo."""
     values = {}
@@ -38,10 +44,10 @@ def simulate_cpu(workers, duration, execute):
         stress_ng,
         "--cpu", str(workers),
         "--cpu-load", "95",
+        "--cpu-method", "matrixprod",
         "--timeout", f"{duration}s",
         "--metrics-brief",
     ]
-
     if not execute:
         print("[DRY-RUN] Chưa tạo tải CPU. Lệnh dự kiến:")
         print(" ".join(command))
@@ -49,90 +55,140 @@ def simulate_cpu(workers, duration, execute):
         return 0
 
     print("[AS-01] Bắt đầu tạo tải CPU...")
+    print(f"INCIDENT_START_UTC={utc_now()}", flush=True)    
+    exit_code = 0
+
     try:
         subprocess.run(command, check=True)
+
     except subprocess.CalledProcessError as exc:
-        print(f"[AS-01] stress-ng kết thúc với mã lỗi {exc.returncode}.")
-        return exc.returncode or 1
+        print(f"[ERROR] stress-ng exit code: {exc.returncode}")
+        exit_code = exc.returncode or 1
+
     except KeyboardInterrupt:
-        print("\n[AS-01] Đã nhận yêu cầu dừng từ người dùng.")
-        return 130
+        print("\n[INTERRUPTED] Test interrupted.")
+        exit_code = 130
 
-    print("[AS-01] Hoàn tất tạo tải CPU.")
-    return 0
+    finally:
+        print(f"PROCESS_END_UTC={utc_now()}", flush=True)
 
+    if exit_code == 0:
+        print("[RESULT] CPU test process completed.")
+    else:
+        print("[RESULT] CPU test incomplete.")
 
+    return exit_code
 def simulate_ram(target_percent, duration, max_available_percent, execute):
-    """AS-02: allocate and hold RAM while respecting an available-memory cap."""
-    print("\n[AS-02] Mô phỏng sự cố RAM")
+    import mmap
 
-    try:
-        total, available = get_memory_info()
-    except RuntimeError as exc:
-        print(f"LỖI: {exc}")
+    mib = 1024 * 1024
+    total, available = get_memory_info()
+    usage = 100 * (1 - available / total)
+
+    reserve = max(400 * mib, int(total * 0.12))
+    target_available = int(total * (100 - target_percent) / 100)
+    required = max(0, available - target_available)
+    limit = min(int(available * max_available_percent / 100),
+                available - reserve)
+
+    print("[AS-02] RAM load test")
+    print(f"Current RAM usage: {usage:.2f}%")
+    print(f"Target RAM usage: {target_percent}%")
+    print(f"Required allocation: {required // mib} MiB")
+    print(f"Allocation limit: {limit // mib} MiB")
+    print(f"Safety reserve: {reserve // mib} MiB")
+    print(f"Duration: {duration} seconds")
+
+    if target_available < reserve + 32 * mib:
+        print("[BLOCKED] Target leaves insufficient RAM reserve.")
         return 1
 
-    current_used = total - available
-    target_used = int(total * target_percent / 100)
-    required_bytes = max(0, target_used - current_used)
-
-    # Limit allocation to a portion of currently available RAM to reduce OOM risk.
-    safe_limit = int(available * max_available_percent / 100)
-    allocation = min(required_bytes, safe_limit)
-
-    mb = 1024 * 1024
-    current_percent = current_used * 100 / total
-    planned_percent = (current_used + allocation) * 100 / total
-
-    print(f"Tổng RAM: {total // mb} MB")
-    print(f"RAM khả dụng: {available // mb} MB")
-    print(f"Mức sử dụng hiện tại: {current_percent:.1f}%")
-    print(f"Mục tiêu cấu hình: {target_percent}% (Baseline Y_RAM=85%)")
-    print(f"Dự kiến cấp phát: {allocation // mb} MB")
-    print(f"Mức sử dụng dự kiến: khoảng {planned_percent:.1f}%")
-    print(f"Giới hạn cấp phát: {max_available_percent}% RAM khả dụng")
-    print(f"Thời lượng giữ RAM: {duration} giây (Baseline F_RAM=5 phút)")
-
-    if allocation <= 0:
-        print("[AS-02] Không cần cấp phát thêm RAM.")
-        return 0
-    if allocation < required_bytes:
-        print(
-            "[CẢNH BÁO] Giới hạn an toàn khiến mức RAM có thể không đạt "
-            "mục tiêu cấu hình."
-        )
+    if required <= 0 or required > limit:
+        print("[BLOCKED] Allocation outside permitted limit.")
+        return 1
 
     if not execute:
-        print("[DRY-RUN] Chưa cấp phát RAM. Thêm --execute để thực thi.")
+        print("[DRY-RUN] No RAM allocated.")
         return 0
 
-    print("[AS-02] Bắt đầu cấp phát RAM...")
-    memory_block = None
+    def swap_free():
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("SwapFree:"):
+                    return int(line.split()[1]) * 1024
+        raise RuntimeError("Cannot read SwapFree")
+
+    initial_swap = swap_free()
+
+    def safety_check():
+        _, current = get_memory_info()
+        if current < reserve:
+            raise RuntimeError("RAM available below safety reserve")
+        if initial_swap - swap_free() > 32 * mib:
+            raise RuntimeError("Swap usage increased excessively")
+        return current
+
+    blocks = []
+    allocated = 0
+    exit_code = 0
+
+    print(f"INCIDENT_START_UTC={utc_now()}", flush=True)
 
     try:
-        # Allocate once, then touch one byte per page so the OS commits the pages.
-        memory_block = bytearray(allocation)
-        page_size = os.sysconf("SC_PAGE_SIZE")
-        for offset in range(0, allocation, page_size):
-            memory_block[offset] = 1
+        while True:
+            current = safety_check()
 
-        print("[AS-02] Đã cấp phát RAM. Đang giữ bộ nhớ theo thời lượng...")
-        time.sleep(duration)
+            if current <= target_available + mmap.PAGESIZE:
+                break
 
-    except MemoryError:
-        print("[AS-02] Không đủ bộ nhớ để cấp phát; dừng bài test an toàn.")
-        return 1
+            amount = min(32 * mib, current - target_available,
+                         limit - allocated)
+
+            amount = amount // mmap.PAGESIZE * mmap.PAGESIZE
+
+            if amount <= 0:
+                raise RuntimeError("Allocation limit reached")
+
+            region = mmap.mmap(
+                -1, amount,
+                flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS
+            )
+            blocks.append(region)
+
+            for offset in range(0, amount, mmap.PAGESIZE):
+                region[offset] = 1
+
+            allocated += amount
+            time.sleep(0.25)
+
+        print(f"RAM_ALLOCATED_MIB={allocated // mib}", flush=True)
+        print(f"LOAD_READY_UTC={utc_now()}", flush=True)
+        print(f"Holding RAM for {duration} seconds...", flush=True)
+
+        end_time = time.monotonic() + duration
+
+        while time.monotonic() < end_time:
+            safety_check()
+            time.sleep(2)
+
+        print("[RESULT] RAM test process completed.")
+
     except KeyboardInterrupt:
-        print("\n[AS-02] Đã nhận yêu cầu dừng từ người dùng.")
-        return 130
+        print("[INTERRUPTED] Test stopped.")
+        exit_code = 130
+
+    except (RuntimeError, OSError, MemoryError) as exc:
+        print(f"[STOP] {exc}")
+        exit_code = 1
+
     finally:
-        if memory_block is not None:
-            del memory_block
-            print("[AS-02] Đã giải phóng vùng RAM mô phỏng.")
+        for region in blocks:
+            region.close()
 
-    print("[AS-02] Hoàn tất mô phỏng RAM.")
-    return 0
+        print("RAM RELEASED")
+        print(f"RECOVERY_UTC={utc_now()}", flush=True)
 
+    return exit_code
 
 def parse_args():
     parser = argparse.ArgumentParser(
@@ -166,7 +222,7 @@ def parse_args():
         "--max-available-percent",
         type=int,
         default=50,
-        help="Tỷ lệ RAM khả dụng tối đa được phép cấp phát, từ 10 đến 50.",
+        help="Tỷ lệ RAM khả dụng tối đa được phép cấp phát, từ 10 đến 95.",
     )
     parser.add_argument(
         "--execute",
@@ -195,8 +251,8 @@ def main():
         print("LỖI: --target-percent phải nằm trong khoảng 86–93.")
         return 1
 
-    if not 10 <= args.max_available_percent <= 50:
-        print("LỖI: --max-available-percent phải nằm trong khoảng 10–50.")
+    if not 10 <= args.max_available_percent <= 95:
+        print("LỖI: --max-available-percent phải nằm trong khoảng 10–95.")
         return 1
 
     if not args.execute:
